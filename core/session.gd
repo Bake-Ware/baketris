@@ -330,7 +330,7 @@ func _settled() -> void:
 			game.buried()
 	else:
 		game.next_piece()
-	if not game.over:
+	if not game.over and not game.topped:
 		resumed_play.emit()
 
 
@@ -360,7 +360,7 @@ func on_lock(cleared: int, rows: Array[int], spin: int, b2b: bool, combo: int, p
 			energy.clear(cleared, spin, b2b, combo, pc)
 	if cleared >= 4:
 		hitstop = 210.0
-		if game.mode == Rules.BAKETRIS and chain < CHAIN_MAX:
+		if (game.mode == Rules.BAKETRIS or game.mode == Rules.ZEN) and chain < CHAIN_MAX:
 			var cy := 0.0
 			for r in rows:
 				cy += (r + 0.5) / rows.size()

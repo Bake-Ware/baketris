@@ -8,7 +8,7 @@ It is the Baketris from the Rook Deck app, on its own and in 3D.
 | Mode | |
 |---|---|
 | **BAKETRIS** | A 4-line clear blows every block left off the stack. They tumble and land as the new stack; rows they fill clear, and may blast again (two blasts in a row at most). Levels as in Marathon, no line limit. |
-| **ZEN** | Endless at the level-1 speed. No levels, goal or timer. Topping out clears the well with a soft blast and play goes on. |
+| **ZEN** | The BAKETRIS blast too, endless at the level-1 speed. No levels, goal or timer. Topping out clears the well with a soft blast and play goes on. |
 | **MARATHON** | 150 lines, faster every ten. |
 | **SPRINT** | 40 lines against the clock. |
 | **ULTRA** | Two minutes. |

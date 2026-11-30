@@ -222,7 +222,28 @@ func test_smash_session() -> void:
 	s.queue_free()
 
 func test_baketris_mode() -> void:
-	var s := session(Rules.BAKETRIS)
+	for mode in [Rules.BAKETRIS, Rules.ZEN]:
+		await quad_blast(mode)
+	await zen_blast_top()
+	await zen_chain()
+	var m := session(Rules.MARATHON)
+	m.game.grid = board(4, 9, 0.5)
+	for r in 4:
+		for c in 10:
+			m.game.grid[r * 10 + c] = 0 if c == 9 else 3
+	for r in range(4, 9):
+		m.game.grid[r * 10 + 9] = 0
+	m.game.cur = Rules.I
+	m.game.rot = 1
+	m.game.px = 7
+	m.game.py = 18
+	m.press("hard")
+	TestLib.ok(not m.busy() and m.game.lines == 4, "Marathon's 4-line clear does not blast")
+	m.queue_free()
+
+func quad_blast(mode: int) -> void:
+	var s := session(mode)
+	var g0 := s.game.gravity_ms()
 	s.game.grid = board(4, 9, 0.5)
 	for r in 4:
 		for c in 10:
@@ -245,21 +266,69 @@ func test_baketris_mode() -> void:
 	TestLib.ok(t2 > 0 and t2 < 3.5 and s.game.cur >= 0, "and is back after (%.2f s)" % t2)
 	TestLib.eq(landed[0], above, "every block above landed")
 	TestLib.ok(s.blasts <= Session.CHAIN_MAX, "chains are bounded")
+	TestLib.ok(s.game.level == 1 and s.game.gravity_ms() == g0 or mode != Rules.ZEN, "ZEN: the speed is the same after it")
 	s.queue_free()
-	var m := session(Rules.MARATHON)
-	m.game.grid = board(4, 9, 0.5)
-	for r in 4:
+
+## ZEN: a landing that buries the spawn is a top-out (a soft blast), not the end.
+func zen_blast_top() -> void:
+	var s := session(Rules.ZEN)
+	var topped := [0]
+	s.zen_topped.connect(func() -> void: topped[0] += 1)
+	s.game.grid.fill(0)
+	for r in 24:
 		for c in 10:
-			m.game.grid[r * 10 + c] = 0 if c == 9 else 3
-	for r in range(4, 9):
-		m.game.grid[r * 10 + 9] = 0
-	m.game.cur = Rules.I
-	m.game.rot = 1
-	m.game.px = 7
-	m.game.py = 18
-	m.press("hard")
-	TestLib.ok(not m.busy() and m.game.lines == 4, "Marathon's 4-line clear does not blast")
-	m.queue_free()
+			if c != (r % 10) and (r >= 4 or c != 9):
+				s.game.grid[r * 10 + c] = 3
+	for r in 4:
+		for c in 9:
+			s.game.grid[r * 10 + c] = 3
+		s.game.grid[r * 10 + 9] = 0
+	for r in range(4, 24):
+		s.game.grid[r * 10 + 9] = 0
+	s.game.cur = Rules.I
+	s.game.rot = 1
+	s.game.px = 7
+	s.game.py = 26
+	s.press("hard")
+	TestLib.ok(s.busy(), "ZEN: a 4-line clear on a tall stack blasts")
+	var t: float = await run_until(s, func() -> bool: return s.can_play(), 12.0)
+	TestLib.ok(t > 0 and not s.game.over, "ZEN always comes back (%.2f s, topped %d)" % [t, topped[0]])
+	s.game.grid.fill(0)                                # and straight: the stash's place is taken
+	for i in range(17 * 10, 23 * 10):
+		s.game.grid[i] = 2 if i % 10 else 0
+	s.stash = [Rules.T, 0, 3, 20]
+	s.game.cur = -1
+	var before: int = topped[0]
+	s._settled()
+	TestLib.ok(topped[0] == before + 1 and not s.game.over and s.busy(), "ZEN: buried by the landing is a soft blast")
+	t = await run_until(s, func() -> bool: return s.can_play(), 6.0)
+	TestLib.ok(t > 0 and s.game.blocks() == 0, "and play goes on")
+	s.queue_free()
+
+## ZEN chains as BAKETRIS does, two blasts at most.
+func zen_chain() -> void:
+	for mode in [Rules.ZEN, Rules.BAKETRIS]:
+		var most := 0
+		for sd in 4:
+			var s := session(mode)
+			s.start(mode, 50 + sd)
+			s.go()
+			s.game.grid = board(20 + sd, 14, 0.85)
+			for r in 14:
+				s.game.grid[r * 10 + 9] = 0
+				if r < 4:
+					for c in 9:
+						s.game.grid[r * 10 + c] = 1
+			s.game.cur = Rules.I
+			s.game.rot = 1
+			s.game.px = 7
+			s.game.py = 20
+			s.press("hard")
+			await run_until(s, func() -> bool: return not s.busy(), 8.0)
+			TestLib.ok(s.blasts >= 1 and s.blasts <= Session.CHAIN_MAX, "chains bounded (%d)" % s.blasts)
+			most = maxi(most, s.blasts)
+			s.queue_free()
+		TestLib.eq(most, Session.CHAIN_MAX, "%s chains" % Rules.MODE_NAMES[mode])
 
 func test_zen() -> void:
 	var s := session(Rules.ZEN)
