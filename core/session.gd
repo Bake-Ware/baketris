@@ -19,6 +19,7 @@ signal resumed_play                      # the piece is back after a blast
 
 const CHAIN_MAX := 2                     # blasts in a row at most (a landing can fill rows again)
 const SMASH_STOP := 190.0                # the hit's freeze: the piece dives through in this
+const SETTLE := 170.0                    # ms the landed blocks take to slide square into their cells
 const DROP_GAP := 120.0
 
 var game := Rules.new()
@@ -44,7 +45,7 @@ var last_drop := -1000.0
 var clock := 0.0
 var last_level := 1
 var smash_fixed := PackedInt32Array()
-var smash_points := 0
+var settle_t := 0.0
 var smashes := 0
 var blasts := 0
 
@@ -69,6 +70,7 @@ func start(mode: int, seed_value: int) -> void:
 	stash = []
 	heat = 0
 	hitstop = 0.0
+	settle_t = 0.0
 	last_level = 1
 	smashes = 0
 	blasts = 0
@@ -94,7 +96,7 @@ func clear_inputs() -> void:
 
 ## A blast is on, or about to be: the piece is held off.
 func busy() -> bool:
-	return not blast.done or blast.used > 0 or not pending.is_empty()
+	return blast.used > 0 or settle_t > 0 or not pending.is_empty()
 
 
 func smash_allowed() -> bool:
@@ -113,7 +115,12 @@ func tick(dt: float) -> void:
 	if busy():
 		if game.mode == Rules.ULTRA or game.mode == Rules.SPRINT:
 			game.time_ms += dt                    # a smash is no time out
-		if hitstop > 0:
+		if settle_t > 0:
+			settle_t -= dt
+			if settle_t <= 0:
+				settle_t = 0.0
+				_settled()
+		elif hitstop > 0:
 			hitstop -= dt
 		elif not pending.is_empty():
 			_start_blast()
@@ -252,7 +259,6 @@ func drop() -> void:
 
 
 func _smash() -> void:
-	var before := game.score
 	var res: Dictionary = game.smash_drop()
 	smashes += 1
 	energy.piece()
@@ -263,7 +269,6 @@ func _smash() -> void:
 	hitstop = SMASH_STOP
 	chain = 0
 	pending = {"kind": Blast.SMASH, "centre": Vector2(cx, 0.0), "fixed": cells}
-	smash_points = game.score - before
 
 
 # -- the blasts -------------------------------------------------------------------------
@@ -302,7 +307,12 @@ func _blast_over() -> void:
 		moves.append([flown[m[0]], m[1], blast.colors[m[0]]])
 	blast.clear()
 	smash_fixed = PackedInt32Array()
+	settle_t = SETTLE
 	blast_landed.emit(moves)
+
+
+## The pile has settled into its cells: rows it filled clear (and may blast again).
+func _settled() -> void:
 	game.settle_clear()                          # may set pending again: a chain
 	if game.over or not pending.is_empty():
 		return

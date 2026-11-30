@@ -1,0 +1,809 @@
+class_name BoardView
+extends Node3D
+## The game in 3D: the well, the blocks, the falling piece, the blasts, the effects and
+## the camera. Follows a Session; holds no rules.
+
+const MAX_BLOCKS := 440
+const FOV := 50.0
+const CAM_D := 23.6
+const CAM_Y := 10.25
+const DIVE := 0.12                  # s the smash takes to the floor
+const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
+
+var ses: Session
+var theme := 0
+var pal: Array[Color] = []          # linear
+var pal_ui: Array[Color] = []
+var tdata := {}
+var time := 0.0
+var heat_s := 0.0                   # the energy step, smoothed
+var armed_s := 0.0
+var beat := 0.0                     # set by main from the music
+var menu_k := 1.0                   # 1: the menu's camera, 0: the game's
+var menu_to := 1.0
+var show_ghost := true
+var show_piece := true
+var shake_m := 1.0
+var post: ShaderMaterial
+
+var cam := Camera3D.new()
+var theme_root := Node3D.new()
+var well_root := Node3D.new()
+var stack_mm: MultiMeshInstance3D
+var piece_mm: MultiMeshInstance3D
+var ghost_mm: MultiMeshInstance3D
+var chunks: GPUParticles3D
+var sparks: GPUParticles3D
+var meter_mat: ShaderMaterial
+var beams: Array[MeshInstance3D] = []
+var rings := []                     # [node, t, dur, size]
+var bars := []                      # [node, t, dur]
+var trail := []                     # [node, t]
+var light_pop: OmniLight3D
+var panels: Array[MeshInstance3D] = []
+
+var trauma := 0.0
+var kick := Vector3.ZERO            # camera offset on a spring
+var kick_v := Vector3.ZERO
+var punch := 0.0
+var wave_t := -1.0
+var wave_k := 1.0
+var wave_at := Vector2(0.5, 0.5)
+var flash := 0.0
+var flash_col := Color.WHITE
+var aberr := 0.0
+var row_off := PackedFloat32Array()
+var row_t := 0.0
+var moves := []                     # the blast's landing: [xf, index, colour]
+var move_t := 0.0
+var dive := {}
+var last_grid := PackedByteArray()
+var dirty := true
+var pvis := Vector2.ZERO            # where the piece is drawn
+var plast := -2
+var squash := 0.0
+var rng := RandomNumberGenerator.new()
+
+
+func setup(s: Session, theme_: int) -> void:
+	ses = s
+	add_child(theme_root)
+	add_child(well_root)
+	cam.fov = FOV
+	cam.near = 0.5
+	cam.far = 150.0
+	add_child(cam)
+	cam.make_current()
+	row_off.resize(Rules.H)
+	stack_mm = _mm(MAX_BLOCKS)
+	piece_mm = _mm(64)
+	ghost_mm = _mm(8)
+	ghost_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunks = _particles(1400, 1.15)
+	sparks = _particles(1400, 0.75)
+	light_pop = OmniLight3D.new()
+	light_pop.omni_range = 26
+	light_pop.light_energy = 0
+	light_pop.position = Vector3(0, 5, 5)
+	add_child(light_pop)
+	for k in 4:
+		var b := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		b.mesh = q
+		b.material_override = Themes.shader_mat("beam")
+		b.visible = false
+		add_child(b)
+		beams.append(b)
+	for k in 5:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.972
+		tm.outer_radius = 1.0
+		tm.rings = 40
+		tm.ring_segments = 4
+		rings.append([_glow_node(tm, 0), 9.0, 1.0, 1.0])
+	for k in 8:
+		bars.append([_glow_node(QuadMesh.new(), 0), 9.0, 1.0])
+	for k in 4:
+		trail.append([_glow_node(QuadMesh.new(), 1), 9.0])
+	ses.hard_dropped.connect(_on_hard)
+	ses.locked.connect(_on_locked)
+	ses.smashed.connect(_on_smash)
+	ses.blast_started.connect(_on_blast)
+	ses.blast_landed.connect(_on_landed)
+	ses.zen_topped.connect(_on_zen_top)
+	ses.energy_step.connect(_on_step)
+	ses.overdrive_entered.connect(_on_overdrive)
+	ses.ended.connect(_on_end)
+	set_theme(theme_)
+
+
+func _glow_node(mesh: Mesh, shape: int) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = Themes.shader_mat("glow", {"shape": shape, "beat_k": 0.0, "heat_k": 0.0})
+	n.visible = false
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
+
+
+func _mm(n: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.instance_count = n
+	mm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.custom_aabb = AABB(Vector3(-25, -5, -10), Vector3(50, 50, 30))
+	add_child(mi)
+	return mi
+
+
+func _particles(n: int, life: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = n
+	p.lifetime = life
+	p.emitting = false
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.fixed_fps = 0
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-40, -20, -30), Vector3(80, 70, 60))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
+
+
+func set_theme(t: int) -> void:
+	theme = t
+	pal.clear()
+	pal_ui = Themes.palette(t)
+	for c in pal_ui:
+		pal.append(c.srgb_to_linear())
+	tdata = Themes.build(t, theme_root)
+	var mesh := Themes.block_mesh(t)
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm, ghost_mm]:
+		m.multimesh.mesh = mesh
+	stack_mm.material_override = Themes.block_material(t, 0.0)
+	piece_mm.material_override = Themes.block_material(t, 1.0)
+	ghost_mm.material_override = Themes.shader_mat("ghost")
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm]:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var fx: Dictionary = Themes.FX[t]
+	chunks.process_material = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
+	chunks.draw_pass_1 = Themes.chunk_mesh(t)
+	chunks.material_override = Themes.shader_mat("chunk", {"emis": fx.emis, "metal": fx.metal, "rough": 0.45})
+	sparks.process_material = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
+	sparks.draw_pass_1 = QuadMesh.new()
+	sparks.material_override = Themes.shader_mat("spark", {"power": fx.spower})
+	_build_well()
+	dirty = true
+	if post:
+		post.set_shader_parameter("crt", tdata.post)
+		post.set_shader_parameter("vignette", tdata.vignette)
+
+
+func _build_well() -> void:
+	for c in well_root.get_children():
+		c.queue_free()
+	panels.clear()
+	var w: Dictionary = tdata.well
+	var f: Dictionary = tdata.frame
+	var q := QuadMesh.new()
+	q.size = Vector2(10, 20)
+	var back := MeshInstance3D.new()
+	back.mesh = q
+	back.material_override = Themes.shader_mat("well_back", w)
+	back.position = Vector3(0, 10, -0.56)
+	well_root.add_child(back)
+	# something for the blocks' shadows to fall on, drawn under the lines
+	var mat := Themes.shader_mat("frame", f)
+	var parts := [[Vector3(0.42, 21.2, 1.5), Vector3(-5.24, 10.1, 0)], [Vector3(0.42, 21.2, 1.5), Vector3(5.24, 10.1, 0)],
+		[Vector3(11.4, 0.5, 1.9), Vector3(0, -0.28, 0)]]
+	match theme:
+		0:
+			parts += [[Vector3(0.7, 0.5, 1.9), Vector3(-5.3, 20.7, 0)], [Vector3(0.7, 0.5, 1.9), Vector3(5.3, 20.7, 0)], [Vector3(12.4, 0.35, 2.4), Vector3(0, -0.7, 0)]]
+		1:
+			parts = [[Vector3(0.12, 21.2, 0.12), Vector3(-5.12, 10.1, 0.5)], [Vector3(0.12, 21.2, 0.12), Vector3(5.12, 10.1, 0.5)],
+				[Vector3(0.12, 21.2, 0.12), Vector3(-5.12, 10.1, -0.5)], [Vector3(0.12, 21.2, 0.12), Vector3(5.12, 10.1, -0.5)],
+				[Vector3(10.36, 0.12, 0.12), Vector3(0, -0.1, 0.5)], [Vector3(10.36, 0.12, 0.12), Vector3(0, -0.1, -0.5)]]
+		4:
+			parts = []
+			for k in 22:
+				for s in [-1, 1]:
+					parts.append([Vector3(0.44, 0.88, 1.2), Vector3(s * 5.26, -0.3 + k, 0)])
+			for k in 11:
+				parts.append([Vector3(0.88, 0.44, 1.2), Vector3(k - 5.0, -0.26, 0)])
+	for p: Array in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = BlockMesh.rounded(0.5, 0.12, 2) if theme in [3, 5] else BlockMesh.box(Vector3.ONE)
+		mi.scale = p[0]
+		mi.position = p[1]
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		well_root.add_child(mi)
+	# the hold and next panels, behind their pieces
+	for d: Array in [[Vector3(-9.15, 18.5, -1.0), Vector2(5.3, 4.1)], [Vector3(9.15, 12.45, -1.0), Vector2(5.3, 14.2)]]:
+		var pq := QuadMesh.new()
+		pq.size = d[1]
+		var pm := StandardMaterial3D.new()
+		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pm.albedo_color = Themes.ui(theme, "panel")
+		pm.albedo_color.a = 0.86
+		var pn := MeshInstance3D.new()
+		pn.mesh = pq
+		pn.material_override = pm
+		pn.position = d[0]
+		pn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		well_root.add_child(pn)
+		panels.append(pn)
+	# the energy meter, a tube up the left of the well
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.15
+	cy.bottom_radius = 0.15
+	cy.height = 18.0
+	cy.radial_segments = 10
+	meter_mat = Themes.shader_mat("meter")
+	var m := MeshInstance3D.new()
+	m.mesh = cy
+	m.position = Vector3(-5.85, 10, 0.2)
+	m.material_override = meter_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	well_root.add_child(m)
+
+
+# -- the frame ------------------------------------------------------------------------------
+func update(dt: float, playing: bool) -> void:
+	time += dt
+	heat_s = lerpf(heat_s, float(ses.heat), 1.0 - exp(-dt * 4.0))
+	armed_s = move_toward(armed_s, 1.0 if ses.smash.armed and ses.smash_allowed() else 0.0, dt * 4.0)
+	RenderingServer.global_shader_parameter_set("heat", heat_s)
+	RenderingServer.global_shader_parameter_set("beat", beat)
+	RenderingServer.global_shader_parameter_set("armed", armed_s)
+	for f: Callable in tdata.tick:
+		f.call(time, heat_s, beat)
+	meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
+	for pn in panels:
+		pn.visible = menu_k < 0.5
+	_effects(dt)
+	_stack(dt)
+	_piece(dt, playing)
+	_camera(dt)
+
+
+func _effects(dt: float) -> void:
+	for r: Array in rings:
+		if r[1] < r[2]:
+			r[1] += dt
+			var k: float = minf(1.0, r[1] / r[2])
+			r[0].visible = k < 1.0
+			r[0].scale = Vector3.ONE * lerpf(0.3, r[3], 1.0 - pow(1.0 - k, 3.0))
+			(r[0].material_override as ShaderMaterial).set_shader_parameter("power", 1.5 * pow(1.0 - k, 2.4))
+	for b: Array in bars:
+		if b[1] < b[2]:
+			b[1] += dt
+			var k: float = clampf(b[1] / b[2], 0.0, 1.0)
+			b[0].visible = k < 1.0
+			b[0].scale = Vector3(10.0 + 6.0 * k, 1.0 * (1.0 - k) + 0.02, 1)
+			(b[0].material_override as ShaderMaterial).set_shader_parameter("power", 2.6 * (1.0 - k))
+	for t: Array in trail:
+		if t[1] < 0.2:
+			t[1] += dt
+			t[0].visible = t[1] < 0.2
+			(t[0].material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * (1.0 - t[1] / 0.2))
+	light_pop.light_energy = maxf(0.0, light_pop.light_energy - dt * 26.0)
+	flash = maxf(0.0, flash - dt * 3.2)
+	aberr = maxf(0.0, aberr - dt * 2.2)
+	if wave_t >= 0.0:
+		wave_t += dt * 1.5
+		if wave_t > 1.0:
+			wave_t = -1.0
+	if post:
+		post.set_shader_parameter("flash", flash)
+		post.set_shader_parameter("flash_col", flash_col)
+		post.set_shader_parameter("aberr", aberr + 0.15 * maxf(0.0, heat_s - 2.0) * beat)
+		post.set_shader_parameter("wave", wave_t)
+		post.set_shader_parameter("wave_at", wave_at)
+		post.set_shader_parameter("wave_k", wave_k)
+
+
+func _put(mm: MultiMesh, n: int, xf: Transform3D, c: Color, seed_: float) -> void:
+	mm.set_instance_transform(n, xf)
+	mm.set_instance_custom_data(n, Color(c.r, c.g, c.b, seed_))
+
+
+func _stack(dt: float) -> void:
+	var g := ses.game.grid
+	var flying := ses.blast.used > 0
+	if not dive.is_empty():
+		_dive(dt)
+	if row_t > 0:
+		row_t = maxf(0.0, row_t - dt)
+		dirty = true
+	if move_t > 0:
+		move_t = maxf(0.0, move_t - dt)
+		dirty = true
+		if move_t == 0:
+			moves = []
+	if not (dirty or flying or not dive.is_empty() or g != last_grid):
+		return
+	last_grid = g.duplicate()
+	dirty = flying or row_t > 0 or move_t > 0 or not dive.is_empty()
+	var mm := stack_mm.multimesh
+	var n := 0
+	var hide := {}
+	if not dive.is_empty():
+		for i: int in dive.cells:
+			hide[i] = true
+		for h: Array in dive.hit:
+			if h.size() < 3 and n < MAX_BLOCKS:
+				_put(mm, n, Transform3D(Basis(), Blast.cell_pos(h[0])), pal[h[1] - 1], fmod(h[0] * 0.377, 1.0))
+				n += 1
+	var k := 1.0 - move_t / 0.17 if move_t > 0 else 1.0
+	k = k * k
+	for m: Array in moves:
+		hide[m[1]] = true
+		if n < MAX_BLOCKS:
+			var x: Transform3D = m[0]
+			var to := Blast.cell_pos(m[1])
+			var q := x.basis.orthonormalized().get_rotation_quaternion().slerp(_square(x.basis), k)
+			_put(mm, n, Transform3D(Basis(q), x.origin.lerp(to, k)), pal[m[2] - 1], fmod(m[1] * 0.377, 1.0))
+			n += 1
+	# rows above a clear hang for a moment, then fall
+	var fall := 0.0
+	if row_t > 0:
+		fall = 1.0 - pow(clampf((0.26 - row_t - 0.09) / 0.15, 0.0, 1.0), 2.0)
+	for i in g.size():
+		var v := g[i]
+		if v == 0 or hide.has(i):
+			continue
+		if n >= MAX_BLOCKS:
+			break
+		var p := Blast.cell_pos(i)
+		if fall > 0:
+			p.y += row_off[i / Rules.W] * fall
+		_put(mm, n, Transform3D(Basis(), p), pal[v - 1], fmod(i * 0.377, 1.0))
+		n += 1
+	if flying:
+		var soft := ses.blast.kind == Blast.SOFT
+		var sc := 1.0
+		if soft:
+			sc = sqrt(clampf(1.0 - ses.blast.t / ses.blast.t_max, 0.0, 1.0))
+		for b in ses.blast.used:
+			if n >= MAX_BLOCKS:
+				break
+			var x := ses.blast.xf(b)
+			if soft:
+				x.basis = x.basis.scaled(Vector3.ONE * maxf(sc, 0.01))
+			_put(mm, n, x, pal[ses.blast.colors[b] - 1], fmod(b * 0.377, 1.0))
+			n += 1
+	mm.visible_instance_count = n
+
+
+static func _square(b: Basis) -> Quaternion:
+	# the nearest orientation square to the axes (a cube looks the same in all of them)
+	var q := b.orthonormalized()
+	var xm := q.x.abs().max_axis_index()
+	var nx := Vector3.ZERO
+	nx[xm] = signf(q.x[xm])
+	var ya := q.y.abs()
+	ya[xm] = -1.0
+	var ym := ya.max_axis_index()
+	var ny := Vector3.ZERO
+	ny[ym] = signf(q.y[ym]) if q.y[ym] != 0 else 1.0
+	return Basis(nx, ny, nx.cross(ny)).get_rotation_quaternion()
+
+
+func _cells(mm: MultiMesh, n: int, t: int, r: int, at: Vector3, scl: float, dim := 1.0, basis := Basis()) -> int:
+	var cl: PackedInt32Array = Rules.CELLS[t][r]
+	var c := pal[t] * dim
+	for k in range(0, 8, 2):
+		var off := basis * (Vector3(cl[k], -cl[k + 1], 0) * scl)
+		_put(mm, n, Transform3D(basis.scaled(Vector3.ONE * scl), at + off), c, fmod(t * 0.31 + k * 0.17, 1.0))
+		n += 1
+	return n
+
+
+## A piece shown beside the well, centred on at.
+func _mini(mm: MultiMesh, n: int, t: int, at: Vector3, scl: float, dim := 1.0) -> int:
+	var cl: PackedInt32Array = Rules.CELLS[t][0]
+	var c := Vector3.ZERO
+	for k in range(0, 8, 2):
+		c += Vector3(cl[k], -cl[k + 1], 0) / 4.0
+	var b := Basis(Vector3.UP, sin(time * 0.9 + at.y) * 0.22 + 0.0) * Basis(Vector3.RIGHT, 0.12)
+	# centre on the bounding box, not the mean
+	var lo := Vector2(9, 9)
+	var hi := Vector2(-9, -9)
+	for k in range(0, 8, 2):
+		lo = lo.min(Vector2(cl[k], -cl[k + 1]))
+		hi = hi.max(Vector2(cl[k], -cl[k + 1]))
+	var mid := (lo + hi) * 0.5
+	return _cells(mm, n, t, 0, at - b * (Vector3(mid.x, mid.y, 0) * scl), scl, dim, b)
+
+
+func _piece(dt: float, playing: bool) -> void:
+	var g := ses.game
+	var mm := piece_mm.multimesh
+	var n := 0
+	var gm := ghost_mm.multimesh
+	gm.visible_instance_count = 0
+	for b in beams:
+		b.visible = false
+	squash = maxf(0.0, squash - dt * 9.0)
+	if not show_piece:
+		mm.visible_instance_count = 0
+		return
+	if g.cur >= 0 and not g.over and not g.topped and dive.is_empty() and ses.blast.used == 0:
+		var want := Vector2(g.px, g.py)
+		if plast != g.pieces * 8 + g.cur:
+			plast = g.pieces * 8 + g.cur
+			pvis = want
+		pvis = pvis.lerp(want, 1.0 - exp(-dt * 45.0))
+		if pvis.distance_to(want) > 3.0:
+			pvis = want
+		n = _cells(mm, n, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, 0), 1.0)
+		if playing:
+			var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
+			if ses.smash.armed and ses.smash_allowed():
+				# where it will go through
+				var done := {}
+				var bi := 0
+				for k in range(0, 8, 2):
+					var col := g.px + cl[k]
+					if done.has(col):
+						continue
+					done[col] = true
+					var top := 0.0
+					for j in range(0, 8, 2):
+						if cl[j] == cl[k]:
+							top = maxf(top, g.py - cl[j + 1])
+					var b := beams[bi]
+					bi += 1
+					b.visible = true
+					(b.mesh as QuadMesh).size = Vector2(1, maxf(0.1, top))
+					b.position = Vector3(col + 0.5 - 5.0, top * 0.5, 0.56)
+				var fy := g.floor_y()
+				if show_ghost:
+					_cells(gm, 0, g.cur, g.rot, Vector3(g.px + 0.5 - 5.0, fy + 0.5, 0), 1.0)
+					gm.visible_instance_count = 4
+			elif show_ghost:
+				var gy := g.ghost_y()
+				if gy != g.py:
+					_cells(gm, 0, g.cur, g.rot, Vector3(g.px + 0.5 - 5.0, gy + 0.5, 0), 1.0)
+					gm.visible_instance_count = 4
+	if not dive.is_empty():
+		n = _cells(mm, n, dive.type, dive.rot, Vector3(dive.x + 0.5 - 5.0, dive.y + 0.5, 0), 1.0)
+	if menu_k < 0.5:
+		if g.hold >= 0:
+			n = _mini(mm, n, g.hold, Vector3(-8.75, 17.75, 0), 0.74, 0.35 if g.hold_used else 1.0)
+		for k in mini(5, g.queue.size()):
+			n = _mini(mm, n, g.queue[k], Vector3(8.75, 17.75 - k * 2.5 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
+	mm.visible_instance_count = n
+
+
+func _dive(dt: float) -> void:
+	dive.t += dt
+	var k := clampf(dive.t / DIVE, 0.0, 1.0)
+	dive.y = lerpf(dive.from, dive.to, k * k * 0.6 + k * 0.4)
+	var bottom: float = dive.y - 2.0
+	for h: Array in dive.hit:
+		if h.size() < 3 and (h[0] / Rules.W >= bottom or k >= 1.0):
+			h.append(true)
+			_shatter(Blast.cell_pos(h[0]), pal_ui[h[1] - 1], 6, 4, 16.0, Vector3(0, 4, 6))
+	if k >= 1.0 and not dive.hit_floor:
+		dive.hit_floor = true
+		_smash_impact()
+	if dive.t > DIVE + 0.06:
+		dive = {}
+		dirty = true
+
+
+# -- the camera ------------------------------------------------------------------------------
+func _camera(dt: float) -> void:
+	menu_k = lerpf(menu_k, menu_to, 1.0 - exp(-dt * 3.5))
+	if absf(menu_k - menu_to) < 0.002:
+		menu_k = menu_to
+	trauma = maxf(0.0, trauma - dt * 1.35)
+	punch = lerpf(punch, 0.0, 1.0 - exp(-dt * 6.5))
+	# the kick: a stiff spring
+	var steps := maxi(1, ceili(dt / 0.008))
+	for k in steps:
+		var h := dt / steps
+		kick_v += (-kick * 420.0 - kick_v * 24.0) * h
+		kick += kick_v * h
+	var m := trauma * trauma * shake_m
+	var sh := Vector3(_noise(1.0), _noise(2.0), _noise(3.0) * 0.6) * m * 0.75
+	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35)
+	var game_pos := Vector3(0, CAM_Y + 0.35, CAM_D - heat_s * 0.14 - beat * heat_s * 0.05) + sway
+	var mpos := Vector3(-11.5 + sin(time * 0.2) * 1.2, 7.0 + sin(time * 0.13), 22.5)
+	var pos := game_pos.lerp(mpos, smoothstep(0.0, 1.0, menu_k))
+	var look := Vector3(0, CAM_Y, 0).lerp(Vector3(-4.6, 10.2, 0), smoothstep(0.0, 1.0, menu_k))
+	cam.position = pos + sh + kick
+	cam.fov = FOV * (1.0 - punch)
+	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)
+	cam.rotate_object_local(Vector3.BACK, _noise(4.0) * m * 0.035)
+
+
+func _noise(k: float) -> float:
+	return sin(time * 41.0 + k * 17.0) * 0.6 + sin(time * 67.0 + k * 31.0) * 0.4
+
+
+func add_trauma(t: float) -> void:
+	trauma = minf(1.0, trauma + t * (1 + 0.25 * ses.heat) * (1.0 if shake_m > 0 else 0.0))
+
+
+# -- effects ---------------------------------------------------------------------------------
+func _emit(p: GPUParticles3D, at: Vector3, vel: Vector3, size: float, life: float, c: Color) -> void:
+	var f := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM
+	p.emit_particle(Transform3D(Basis(), at), vel, c.srgb_to_linear(), Color(size, 0.0, life, rng.randf()), f)
+
+
+func _shatter(at: Vector3, c: Color, n: int, sp: int, speed: float, bias: Vector3) -> void:
+	var fx: Dictionary = Themes.FX[theme]
+	for k in n:
+		var d := Vector3(rng.randf() - 0.5, rng.randf() - 0.35, rng.randf() - 0.3)
+		_emit(chunks, at + d * 0.7, d * speed * (0.6 + rng.randf()) + bias, fx.size * (0.6 + rng.randf() * 0.9), 0.6 + rng.randf() * 0.4,
+			c if k else c.lightened(0.5))
+	for k in sp:
+		var d := Vector3(rng.randf() - 0.5, rng.randf() - 0.4, rng.randf() - 0.3).normalized()
+		_emit(sparks, at, d * speed * (0.8 + rng.randf() * 1.2) + bias * 0.5, 0.10 + rng.randf() * 0.12, 0.4 + rng.randf() * 0.6,
+			Color(fx.spark).lerp(c, rng.randf() * 0.6))
+
+
+func _ring(at: Vector3, size: float, dur: float, c: Color, flat := false) -> void:
+	for r: Array in rings:
+		if r[1] >= r[2]:
+			r[1] = 0.0
+			r[2] = dur
+			r[3] = size
+			r[0].position = at
+			r[0].rotation = Vector3(0 if flat else PI / 2, 0, 0)
+			(r[0].material_override as ShaderMaterial).set_shader_parameter("col", c)
+			r[0].visible = true
+			return
+
+
+func _bar(row: float, c: Color, dur: float) -> void:
+	for b: Array in bars:
+		if b[1] >= b[2]:
+			b[1] = 0.0
+			b[2] = dur
+			b[0].position = Vector3(0, row + 0.5, 0.62)
+			(b[0].material_override as ShaderMaterial).set_shader_parameter("col", c)
+			return
+
+
+func _screen(at: Vector3) -> Vector2:
+	return cam.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
+
+
+func wave(at: Vector3, k: float) -> void:
+	wave_t = 0.0
+	wave_k = k
+	wave_at = _screen(at)
+
+
+func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
+	var dist := from - to
+	add_trauma(0.26 + minf(dist, 20) * 0.013)
+	kick_v += Vector3(0, -(9.0 + minf(dist, 20) * 0.55), -4.0) * shake_m
+	squash = 1.0
+	var cl: PackedInt32Array = Rules.CELLS[t][r]
+	var low := {}
+	var high := {}
+	for k in range(0, 8, 2):
+		low[cl[k]] = maxi(low.get(cl[k], -9), cl[k + 1])
+		high[cl[k]] = mini(high.get(cl[k], 9), cl[k + 1])
+	var ti := 0
+	for c: int in low:
+		var wx := x + c + 0.5 - 5.0
+		var fy: float = to - low[c]
+		for k in 5:
+			var s := -1.0 if rng.randf() < 0.5 else 1.0
+			_emit(chunks, Vector3(wx + s * 0.3, fy + 0.08, rng.randf() * 0.8 - 0.2), Vector3(s * (2 + rng.randf() * 6), 2 + rng.randf() * 6, rng.randf() * 7),
+				Themes.FX[theme].size * (0.3 + rng.randf() * 0.4), 0.3 + rng.randf() * 0.25, pal_ui[t] if k % 2 else Color("a8acb4"))
+		for k in 3 + ses.heat:
+			_emit(sparks, Vector3(wx, fy + 0.05, 0.4), Vector3((rng.randf() - 0.5) * 26, 3 + rng.randf() * 8, rng.randf() * 8), 0.09, 0.35 + rng.randf() * 0.3, Color(Themes.FX[theme].spark))
+		if dist > 1 and ti < trail.size():
+			var top: float = from - high[c] + 1
+			var bot: float = to - high[c] + 1
+			var tr: Array = trail[ti]
+			ti += 1
+			tr[1] = 0.0
+			var node: MeshInstance3D = tr[0]
+			(node.mesh as QuadMesh).size = Vector2(0.96, maxf(0.1, top - bot))
+			node.position = Vector3(wx, (top + bot) * 0.5, 0.1)
+			(node.material_override as ShaderMaterial).set_shader_parameter("col", pal_ui[t])
+			node.visible = true
+
+
+func _on_locked(i: Dictionary) -> void:
+	var rows: Array = i.rows
+	var cleared: int = i.cleared
+	if cleared == 0:
+		if not i.hard:
+			add_trauma(0.08)
+			kick_v += Vector3(0, -2.0, 0) * shake_m
+		return
+	# what is above hangs, then drops
+	var old := 0
+	var w := 0
+	for r in Rules.H:
+		if rows.has(r):
+			old += 1
+			continue
+		row_off[w] = old
+		w += 1
+	while w < Rules.H:
+		row_off[w] = 0
+		w += 1
+	row_t = 0.26
+	dirty = true
+	var big := cleared >= 4
+	var per := 6 if big else (4 if i.spin == 2 else 3) + ses.heat
+	if rows.size() > 6:
+		per = 3
+	var mid := 0.0
+	for r: int in rows:
+		mid += (r + 0.5) / rows.size()
+	for k in rows.size():
+		var r: int = rows[k]
+		var cols: PackedByteArray = i.colors[k]
+		for c in Rules.W:
+			var at := Vector3(c + 0.5 - 5.0, r + 0.5, 0)
+			var out := Vector3((c - 4.5) * (2.2 if big else 1.2), (r + 0.5 - mid) * 3.0 + (7.0 if big else 3.5), 7.0 if big else 3.0)
+			_shatter(at, pal_ui[cols[c] - 1], per, 3 if big else 2, 20.0 if big else 11.0, out)
+		if k < 8:
+			_bar(r, Color.WHITE.lerp(Color(Themes.FX[theme].spark), 0.4), 0.34 if big else 0.25)
+	var at := Vector3(0, mid, 0)
+	if big:
+		kaboom(at)
+	else:
+		add_trauma(0.2 * cleared + (0.35 if i.spin == 2 else 0.0))
+		kick_v += Vector3(0, -3.0 * cleared, -2.0 * cleared) * shake_m
+		light_pop.position = at + Vector3(0, 0, 4)
+		light_pop.light_color = Color(Themes.FX[theme].spark)
+		light_pop.light_energy = 2.0 * cleared
+		if i.spin == 2:
+			_ring(at, 9.0, 0.5, pal_ui[Rules.T])
+			flash = maxf(flash, 0.25)
+			flash_col = pal_ui[Rules.T]
+	if i.pc:
+		add_trauma(0.6)
+		_ring(Vector3(0, 2, 0), 18.0, 1.0, Color(Themes.FX[theme].spark))
+		flash = maxf(flash, 0.5)
+		flash_col = Color.WHITE
+		for k in 80:
+			_emit(sparks, Vector3(rng.randf_range(-5, 5), 0.2, 0), Vector3((rng.randf() - 0.5) * 6, 10 + rng.randf() * 25, rng.randf() * 6), 0.16, 0.8 + rng.randf() * 0.5, pal_ui[k % 7])
+
+
+## Four lines: the big one.
+func kaboom(at: Vector3) -> void:
+	trauma = maxf(trauma, shake_m if shake_m > 0 else 0.0)
+	kick_v += Vector3(0, -22, 26) * shake_m
+	punch = 0.10 * maxf(0.35, shake_m)
+	flash = 0.75
+	flash_col = Color(Themes.FX[theme].spark).lerp(Color.WHITE, 0.6)
+	aberr = 1.0
+	wave(at, 1.0)
+	var c := Color(Themes.FX[theme].spark)
+	_ring(at, 22.0, 0.7, Color.WHITE)
+	_ring(at, 16.0, 0.9, c)
+	_ring(at + Vector3(0, 0, 0.6), 11.0, 1.1, Themes.ui(theme, "hot"))
+	light_pop.position = at + Vector3(0, 1, 5)
+	light_pop.light_color = c
+	light_pop.light_energy = 14.0
+	for k in 90:
+		var a := rng.randf() * TAU
+		var s := 18 + rng.randf() * 34
+		_emit(sparks, at, Vector3(cos(a) * s, sin(a) * s, (rng.randf() - 0.2) * 22), 0.16 + rng.randf() * 0.12, 0.6 + rng.randf() * 0.5, c.lerp(Color.WHITE, rng.randf() * 0.5))
+
+
+func _on_smash(i: Dictionary) -> void:
+	var hit := []
+	for h: Array in i.hit:
+		hit.append([h[0], h[1]])
+	var cells := []
+	var cl: PackedInt32Array = Rules.CELLS[i.type][i.rot]
+	for k in range(0, 8, 2):
+		cells.append((i.to - cl[k + 1]) * Rules.W + i.x + cl[k])
+	dive = {"type": i.type, "rot": i.rot, "x": i.x, "from": i.from, "to": i.to, "y": float(i.from), "t": 0.0, "hit": hit, "cells": cells, "hit_floor": false}
+	flash = 0.35
+	flash_col = Color("ff7a2a")
+	kick_v += Vector3(0, -6, 0) * shake_m
+	dirty = true
+
+
+func _smash_impact() -> void:
+	var cx: float = dive.x + 0.5 - 5.0 + (0.5 if dive.type == Rules.O else 1.5 if dive.type == Rules.I else 1.0)
+	var at := Vector3(clampf(cx, -4.5, 4.5), 0.5, 0)
+	trauma = 1.0 if shake_m > 0 else 0.0
+	kick_v += Vector3(0, -38, 18) * shake_m
+	punch = 0.13 * maxf(0.35, shake_m)
+	flash = 0.8
+	flash_col = Color("ffb060")
+	aberr = 1.0
+	wave(at, 1.3)
+	_ring(at, 20.0, 0.6, Color("ffb050"))
+	_ring(at, 13.0, 0.9, Color("ff4a18"))
+	_ring(at + Vector3(0, -0.3, 0), 16.0, 0.7, Color("ff8a30"), true)
+	light_pop.position = at + Vector3(0, 2, 5)
+	light_pop.light_color = Color("ff7a30")
+	light_pop.light_energy = 18.0
+	for k in 130:
+		var a := rng.randf() * PI
+		var s := 14 + rng.randf() * 36
+		_emit(sparks, at, Vector3(cos(a) * s, sin(a) * s, (rng.randf() - 0.3) * 24), 0.18, 0.6 + rng.randf() * 0.6, Color("ff5a1a").lerp(Color("ffe08a"), rng.randf()))
+	for k in 40:
+		_emit(chunks, at, Vector3((rng.randf() - 0.5) * 26, 5 + rng.randf() * 22, rng.randf() * 16), Themes.FX[theme].size * (0.5 + rng.randf()), 1.0, pal_ui[dive.type])
+
+
+func _on_blast(kind: int, _chain: int, centre: Vector2) -> void:
+	dirty = true
+	var at := Vector3(centre.x, centre.y, 0)
+	if kind == Blast.SOFT:
+		_ring(at, 20.0, 1.3, Themes.ui(theme, "accent"))
+		add_trauma(0.2)
+		for k in 70:
+			_emit(sparks, Vector3(rng.randf_range(-5, 5), rng.randf_range(0, 20), 0), Vector3((rng.randf() - 0.5) * 5, 2 + rng.randf() * 6, rng.randf() * 4), 0.16, 1.0, Themes.ui(theme, "accent"))
+		return
+	add_trauma(0.5)
+	kick_v += Vector3(0, 10, 14) * shake_m
+	wave(at, 0.8)
+	_ring(at, 15.0, 0.6, Color(Themes.FX[theme].spark))
+
+
+func _on_landed(m: Array) -> void:
+	moves = m
+	move_t = 0.17 if m else 0.0
+	dirty = true
+	if m:
+		add_trauma(0.22)
+		kick_v += Vector3(0, -9, 0) * shake_m
+
+
+func _on_zen_top() -> void:
+	flash = 0.3
+	flash_col = Themes.ui(theme, "accent")
+
+
+func _on_step(step: int, up: bool) -> void:
+	if up:
+		flash = maxf(flash, 0.12 + 0.05 * step)
+		flash_col = HEAT_COL[step]
+		kick_v += Vector3(0, 0, 4.0 * step) * shake_m
+
+
+func _on_overdrive(_armed: bool) -> void:
+	flash = 0.55
+	flash_col = Color("ff5c3c")
+	aberr = 0.9
+	punch = maxf(punch, 0.07)
+	add_trauma(0.45)
+	wave(Vector3(0, 10, 0), 0.9)
+	_ring(Vector3(0, 10, 0), 22.0, 0.8, Color("ff5c3c"))
+	for s in [-1, 1]:
+		for k in 40:
+			_emit(sparks, Vector3(s * 5.3, rng.randf() * 20, 0.5), Vector3(s * (4 + rng.randf() * 16), 4 + rng.randf() * 12, rng.randf() * 8), 0.16, 0.7 + rng.randf() * 0.5, Color("ff6a2a").lerp(Color("ffd070"), rng.randf()))
+
+
+func _on_end(win: bool) -> void:
+	if win:
+		flash = 0.6
+		flash_col = Color.WHITE
+		for k in 160:
+			_emit(sparks, Vector3(rng.randf_range(-5, 5), rng.randf_range(0, 4), 0), Vector3((rng.randf() - 0.5) * 12, 12 + rng.randf() * 24, rng.randf() * 8), 0.2, 1.0, pal_ui[k % 7])
+	else:
+		add_trauma(0.7)
+
+
+func reset_fx() -> void:
+	dive = {}
+	moves = []
+	move_t = 0.0
+	row_t = 0.0
+	trauma = 0.0
+	plast = -2
+	dirty = true

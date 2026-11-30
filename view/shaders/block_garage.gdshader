@@ -1,0 +1,39 @@
+shader_type spatial;
+render_mode cull_back;
+#include "common.gdshaderinc"
+uniform float piece = 0.0;    // 1: the falling piece
+varying flat vec4 inst;       // rgb the colour, a a seed
+varying vec3 op;
+varying vec3 on;
+void vertex() {
+	inst = INSTANCE_CUSTOM;
+	op = VERTEX;
+	on = NORMAL;
+}
+void fragment() {
+	vec3 col = inst.rgb;
+	float sd = inst.a * 57.0;
+	vec2 uv = face_uv(op, on);
+	float edge = edge_of(op);
+	float grime = fbm(uv * 4.0 + sd);
+	float scr = smoothstep(0.72, 0.80, vnoise(vec2(uv.x * 3.0 + uv.y * 9.0, uv.y * 46.0 - uv.x * 30.0) + sd));
+	float chip = smoothstep(0.80, 0.97, edge + (fbm(uv * 7.0 + sd) - 0.5) * 0.55);
+	float bare = clamp(chip + scr * 0.55, 0.0, 1.0);
+	vec3 paint = col * mix(0.45, 1.05, smoothstep(0.25, 0.65, grime));
+	vec3 steel = vec3(0.42, 0.41, 0.40) * (0.75 + 0.5 * vnoise(uv * vec2(60.0, 4.0)));
+	vec3 rust = vec3(0.23, 0.10, 0.04);
+	steel = mix(steel, rust, smoothstep(0.5, 0.7, fbm(uv * 5.0 + sd + 9.0)) * 0.8);
+	ALBEDO = mix(paint, steel, bare);
+	METALLIC = mix(0.15, 0.85, bare);
+	ROUGHNESS = mix(0.42 + 0.3 * (1.0 - grime), 0.38, bare);
+	EMISSION = col * heat * 0.03 * (0.6 + beat);
+	// armed: the piece burns
+	float a = armed * piece;
+	if (a > 0.0) {
+		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.85, 0.35), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		EMISSION = mix(EMISSION, fire * 1.7, a * (0.55 + 0.45 * f));
+		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
+	}
+	EMISSION += col * piece * 0.10;
+}

@@ -1,0 +1,501 @@
+class_name Themes
+extends RefCounted
+## Six themes, each its own block shape and material, lights, sky, surroundings, motes,
+## particles, well and UI. build() makes one under a Node3D; the shaders follow the
+## global uniforms heat (the energy), beat and armed.
+
+const COUNT := 6
+const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX"]
+# I O T S Z J L
+const PALETTES := [
+	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
+	["ff2f9e", "2fa8ff", "ffbe24", "18ffc4", "9c4cff", "9aff2c", "ff5526"],
+	["ff3f74", "58a8ff", "ffb021", "35e0a8", "a868ff", "b4e032", "ff4d12"],
+	["ff6fc0", "4cb8ff", "ffd25c", "52f0d4", "a47cff", "b0f060", "ff7f5a"],
+	["ff3f9f", "3f9fff", "ffcf2f", "2fefbf", "9f5fff", "9fef2f", "ff5f2f"],
+	["e0588f", "3f93d4", "f0b02c", "36ad95", "8460c0", "8dbb3c", "e2592f"]]
+const UI := [
+	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "panel": "14110ecc", "line": "6b5a3c"},
+	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "panel": "0a0820c0", "line": "3f7dff"},
+	{"text": "ffe9d0", "dim": "a07a62", "accent": "ff9a2a", "hot": "ff3a10", "panel": "140806cc", "line": "7a2c10"},
+	{"text": "f2fbff", "dim": "86a8bc", "accent": "6fe8ff", "hot": "ff6a8a", "panel": "06182acc", "line": "4a90b8"},
+	{"text": "d8ffe8", "dim": "5f9a86", "accent": "ffe04a", "hot": "ff4a6a", "panel": "04100cdd", "line": "2fbf8f"},
+	{"text": "3a2a22", "dim": "8a6a55", "accent": "d8542a", "hot": "e02a4a", "panel": "fff4e2d8", "line": "c89a68"}]
+# what flies off: gravity, chunk size, glow, spark colour, spark gravity
+const FX := [
+	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
+	{"grav": 14.0, "size": 0.18, "emis": 1.6, "metal": 0.0, "spark": "7fe8ff", "sgrav": 2.0, "spower": 2.6},
+	{"grav": 24.0, "size": 0.26, "emis": 0.9, "metal": 0.2, "spark": "ff7a1e", "sgrav": -7.0, "spower": 3.0},
+	{"grav": 26.0, "size": 0.22, "emis": 0.30, "metal": 0.0, "spark": "d8f6ff", "sgrav": 5.0, "spower": 1.6},
+	{"grav": 34.0, "size": 0.25, "emis": 0.6, "metal": 0.0, "spark": "a8ffd8", "sgrav": 0.0, "spower": 1.6},
+	{"grav": 18.0, "size": 0.20, "emis": 0.05, "metal": 0.0, "spark": "fff2b8", "sgrav": 8.0, "spower": 0.9}]
+const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox"]
+
+static var _mesh_cache := {}
+
+
+static func palette(t: int) -> Array[Color]:
+	var out: Array[Color] = []
+	for h: String in PALETTES[t]:
+		out.append(Color(h))
+	return out
+
+
+static func ui(t: int, k: String) -> Color:
+	return Color(UI[t][k])
+
+
+static func block_mesh(t: int) -> ArrayMesh:
+	if _mesh_cache.has(t):
+		return _mesh_cache[t]
+	var m: ArrayMesh
+	match t:
+		0: m = BlockMesh.paneled(0.485, 0.05, 0.13, -0.055, 0.045)
+		1: m = BlockMesh.paneled(0.475, 0.07, 0.07, -0.14, 0.0, 0.07)
+		2: m = BlockMesh.paneled(0.48, 0.11, 0.02, 0.07, 0.0, 0.17)
+		3: m = BlockMesh.rounded(0.485, 0.17, 4)
+		4: m = BlockMesh.voxels(0.485, 3, 0.012)
+		_: m = BlockMesh.rounded(0.48, 0.085, 2)
+	_mesh_cache[t] = m
+	return m
+
+
+static func shader_mat(path: String, params := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/%s.gdshader" % path)
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	return m
+
+
+static func block_material(t: int, piece: float) -> ShaderMaterial:
+	return shader_mat("block_" + SHADERS[t], {"piece": piece})
+
+
+static func chunk_mesh(t: int) -> Mesh:
+	match t:
+		2: return BlockMesh.rock(3, Vector3.ONE * 0.6, 0.7, 4)
+		3:
+			var p := PrismMesh.new()                   # shards
+			p.size = Vector3(0.6, 1.5, 0.3)
+			return p
+		5:
+			return BlockMesh.box(Vector3(0.9, 0.9, 0.12))     # confetti
+		0: return BlockMesh.box(Vector3(1.0, 0.8, 0.3))
+		1: return BlockMesh.box(Vector3(0.22, 1.5, 0.22))     # bits of tube
+	return BlockMesh.box(Vector3.ONE)
+
+
+# -- the surroundings ---------------------------------------------------------------------
+static func build(t: int, root: Node3D) -> Dictionary:
+	for c in root.get_children():
+		c.queue_free()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 4.0
+	env.glow_enabled = true
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	root.add_child(we)
+	var out := {"env": env, "tick": [], "post": 0.0, "vignette": 0.3, "shadow": true}
+	match t:
+		0: _garage(root, env, out)
+		1: _neon(root, env, out)
+		2: _forge(root, env, out)
+		3: _glacier(root, env, out)
+		4: _voxel(root, env, out)
+		5: _toybox(root, env, out)
+	return out
+
+
+static func _sky(env: Environment, shader: String, params := {}, ambient := 0.5) -> void:
+	var sky := Sky.new()
+	sky.sky_material = shader_mat(shader, params)
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY        # the reflections once; the visible sky still moves
+	env.sky = sky
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = ambient
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+
+
+static func _mesh(root: Node3D, mesh: Mesh, mat: Material, at := Vector3.ZERO, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation = rot
+	mi.scale = scl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
+
+
+static func _quad(size: Vector2) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = size
+	return q
+
+
+static func _std(col: Color, metal := 0.0, rough := 0.8, emis := Color.BLACK, e := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = metal
+	m.roughness = rough
+	if e > 0:
+		m.emission_enabled = true
+		m.emission = emis
+		m.emission_energy_multiplier = e
+	return m
+
+
+static func _sun(root: Node3D, col: Color, energy: float, rot_deg: Vector3, shadow := true) -> DirectionalLight3D:
+	var l := DirectionalLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.rotation_degrees = rot_deg
+	l.shadow_enabled = shadow
+	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	l.directional_shadow_max_distance = 48.0
+	l.shadow_blur = 1.4
+	l.shadow_bias = 0.05
+	root.add_child(l)
+	return l
+
+
+static func _omni(root: Node3D, col: Color, energy: float, at: Vector3, rng: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.position = at
+	l.omni_range = rng
+	root.add_child(l)
+	return l
+
+
+static func _motes(root: Node3D, n: int, params: Dictionary) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _quad(Vector2.ONE)
+	mm.instance_count = n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in n:
+		mm.set_instance_transform(i, Transform3D())
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = shader_mat("ambient", params)
+	mi.custom_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 60, 80))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+static func _multi(root: Node3D, mesh: Mesh, mat: Material, xfs: Array, custom := []) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = not custom.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		if not custom.is_empty():
+			mm.set_instance_custom_data(i, custom[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
+	env.background_color = Color("0b0908")
+	env.ambient_light_color = Color("5a4a3c")
+	env.ambient_light_energy = 0.55
+	env.glow_intensity = 0.5
+	_sun(root, Color("ffd2a0"), 1.25, Vector3(-42, 24, 0))
+	_mesh(root, _quad(Vector2(60, 36)), shader_mat("bg_brick"), Vector3(0, 10, -7))
+	_mesh(root, _quad(Vector2(60, 34)), shader_mat("bg_concrete"), Vector3(0, -1.6, 6), Vector3(-PI / 2, 0, 0))
+	var steel := _std(Color("3a3631"), 0.8, 0.45)
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = 0.32
+	pipe.bottom_radius = 0.32
+	pipe.height = 60
+	_mesh(root, pipe, steel, Vector3(0, 19.2, -6.2), Vector3(0, 0, PI / 2))
+	_mesh(root, pipe, _std(Color("5c2f1c"), 0.5, 0.7), Vector3(-13.6, 10, -6.2))
+	_mesh(root, pipe, steel, Vector3(13.2, 10, -6.3))
+	var valve := TorusMesh.new()
+	valve.inner_radius = 0.55
+	valve.outer_radius = 0.85
+	_mesh(root, valve, _std(Color("a3231a"), 0.3, 0.5), Vector3(13.2, 13.0, -5.7), Vector3(PI / 2, 0, 0))
+	var drum := CylinderMesh.new()
+	drum.top_radius = 1.5
+	drum.bottom_radius = 1.5
+	drum.height = 4.2
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 1.45
+	hoop.outer_radius = 1.62
+	for d: Array in [[-12.4, "27506b"], [-15.0, "7a2a1a"], [12.6, "6b5a1f"]]:
+		_mesh(root, drum, _std(Color(d[1]), 0.45, 0.5), Vector3(d[0], 0.5, -3.2))
+		for hy in [-0.6, 0.5, 1.6]:
+			_mesh(root, hoop, _std(Color(d[1]).darkened(0.35), 0.5, 0.5), Vector3(d[0], hy, -3.2))
+	var tyre := TorusMesh.new()
+	tyre.inner_radius = 0.95
+	tyre.outer_radius = 1.9
+	for k in 3:
+		_mesh(root, tyre, _std(Color("0f0f10"), 0.0, 0.95), Vector3(15.2 + 0.2 * (k % 2), -1.1 + 0.95 * k, -2.6))
+	# the lamp, swinging
+	var arm := Node3D.new()
+	arm.position = Vector3(-9.8, 24, -2.0)
+	root.add_child(arm)
+	var cable := CylinderMesh.new()
+	cable.top_radius = 0.04
+	cable.bottom_radius = 0.04
+	cable.height = 4.5
+	_mesh(arm, cable, _std(Color("111111")), Vector3(0, -2.2, 0))
+	var shade := CylinderMesh.new()
+	shade.top_radius = 0.3
+	shade.bottom_radius = 1.35
+	shade.height = 0.95
+	_mesh(arm, shade, _std(Color("2c4a3a"), 0.6, 0.4), Vector3(0, -4.7, 0))
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.42
+	bulb.height = 0.84
+	_mesh(arm, bulb, _std(Color.WHITE, 0, 1, Color("ffce80"), 5.0), Vector3(0, -5.15, 0))
+	_mesh(arm, _quad(Vector2(5, 5)), shader_mat("glow", {"col": Color("ffb45a"), "power": 0.22, "shape": 2, "beat_k": 0.1}), Vector3(0, -5.2, 0.3))
+	var lamp := _omni(arm, Color("ffb469"), 5.0, Vector3(0.6, -5.6, 1.5), 24.0)
+	var red := _omni(root, Color("ff3a12"), 0.0, Vector3(12, 6, 3), 26.0)
+	var beacon := _mesh(root, bulb, _std(Color("300a06"), 0, 0.5, Color("ff2a10"), 0.3), Vector3(13.4, 17.2, -5.6))
+	_motes(root, 220, {"col": Color("ffd8a0"), "col2": Color("8a7a68"), "size": 0.075, "power": 0.4, "drift": Vector3(0.15, -0.12, 0.05)})
+	out.tick.append(func(time: float, heat: float, beat: float) -> void:
+		arm.rotation.z = sin(time * (1.1 + heat * 0.25)) * (0.05 + 0.05 * heat)
+		lamp.light_energy = 5.0 + heat * 0.8 + beat * heat * 0.6 - (2.5 if fmod(time * 7.3, 23.0) < 0.5 else 0.0)
+		red.light_energy = maxf(0.0, heat - 0.5) * 1.6 * (0.5 + 0.5 * sin(time * 6.0))
+		(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + red.light_energy * 1.6)
+	out.well = {"base": Color(0.03, 0.026, 0.022, 0.93), "line": Color("4a4034"), "style": 0, "line_w": 0.028}
+	out.frame = {"base": Color("4a3a1c"), "glow": Color("ff9a2a"), "metal": 0.75, "rough": 0.45, "lit": 0.06}
+
+
+static func _neon(root: Node3D, env: Environment, out: Dictionary) -> void:
+	_sky(env, "sky_flat", {"top": Color("05030f"), "mid": Color("2a0a3c"), "low": Color("05030a")}, 0.5)
+	env.glow_intensity = 0.95
+	env.glow_strength = 1.08
+	_sun(root, Color("8f9cff"), 0.55, Vector3(-38, -30, 0))
+	_omni(root, Color("ff2fa0"), 2.2, Vector3(-9, 8, 5), 18.0)
+	_omni(root, Color("2fa8ff"), 2.2, Vector3(9, 12, 5), 18.0)
+	_mesh(root, _quad(Vector2(140, 90)), shader_mat("bg_grid"), Vector3(0, -1.5, -30), Vector3(-PI / 2, 0, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	# a row of light pylons down each side
+	for k in 9:
+		for s in [-1, 1]:
+			var z := -4.0 - k * 5.0
+			var x: float = s * (14.5 + k * 1.1)
+			var c := Color("ff2fa0") if (k + int(s > 0)) % 2 else Color("22b8ff")
+			_mesh(root, BlockMesh.box(Vector3(0.18, 12 + k * 2.2, 0.18)), shader_mat("glow", {"col": c, "power": 0.9, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z))
+			_mesh(root, _quad(Vector2(2.6, 13 + k * 2.2)), shader_mat("glow", {"col": c, "power": 0.18, "shape": 1, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z + 0.1))
+	# turning rings behind the well
+	var rings := Node3D.new()
+	rings.position = Vector3(0, 11, -26)
+	root.add_child(rings)
+	for k in 5:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 8.0 + k * 3.6
+		tm.outer_radius = tm.inner_radius + 0.16
+		tm.rings = 6
+		tm.ring_segments = 5
+		tm.rings = 48
+		var c2 := Color.from_hsv(fmod(0.88 - k * 0.075, 1.0), 0.85, 1.0)
+		_mesh(rings, tm, shader_mat("glow", {"col": c2, "power": 0.55, "beat_k": 0.8, "heat_k": 0.5}), Vector3(0, 0, -k * 2.0), Vector3(PI / 2, 0, 0))
+	_motes(root, 260, {"col": Color("ff5fc0"), "col2": Color("4fc8ff"), "size": 0.09, "power": 0.9, "drift": Vector3(0, 0.8, 0.4), "sway": 0.2, "square": true})
+	out.tick.append(func(time: float, heat: float, beat: float) -> void:
+		rings.rotation.z = time * 0.1 * (1 + heat)
+		var i := 0
+		for r: Node3D in rings.get_children():
+			r.rotation.x = PI / 2 + sin(time * (0.4 + heat * 0.25) + i * 0.7) * (0.12 + heat * 0.14)
+			r.scale = Vector3.ONE * (1.0 + 0.03 * beat * (1 + heat))
+			i += 1)
+	out.well = {"base": Color(0.012, 0.008, 0.035, 0.84), "line": Color("2a3aa8"), "style": 0, "line_w": 0.03}
+	out.frame = {"base": Color("0a0a18"), "glow": Color("ff2fa8"), "metal": 0.4, "rough": 0.25, "lit": 2.2}
+	out.vignette = 0.35
+
+
+static func _forge(root: Node3D, env: Environment, out: Dictionary) -> void:
+	env.background_color = Color("120402")
+	env.ambient_light_color = Color("7a3018")
+	env.ambient_light_energy = 0.6
+	env.glow_intensity = 0.85
+	env.glow_strength = 1.05
+	env.fog_enabled = true
+	env.fog_light_color = Color("3a0d04")
+	env.fog_density = 0.012
+	_sun(root, Color("ffc9a0"), 0.9, Vector3(-40, 28, 0))
+	var low := _omni(root, Color("ff5a14"), 5.0, Vector3(0, -2.5, 5.0), 22.0)
+	_mesh(root, _quad(Vector2(120, 80)), shader_mat("bg_lava"), Vector3(0, -2.2, -22), Vector3(-PI / 2, 0, 0))
+	var rock := shader_mat("bg_rock")
+	_mesh(root, BlockMesh.rock(8, Vector3(44, 34, 7), 0.5, 14), rock, Vector3(0, 12, -34))
+	for d: Array in [[-13.5, -5, 2.6, 13], [-18, -11, 3.6, 18], [14, -6, 2.8, 14], [18.5, -10, 3.8, 18], [-24, -18, 5, 22], [24, -18, 5, 22], [-11, -14, 2.0, 9], [11.5, -15, 2.0, 8]]:
+		_mesh(root, BlockMesh.rock(int(d[0] * 7) + 99, Vector3(d[2], d[3], d[2]), 0.55, 9), rock, Vector3(d[0], d[3] * 0.25 - 2, d[1]))
+	for d: Array in [[-15.5, 26, -12], [15, 27, -10], [-8, 27, -20], [8.5, 28, -22], [0, 29, -26]]:
+		var sp := _mesh(root, BlockMesh.rock(int(d[0]) + 50, Vector3(2.2, 8, 2.2), 0.5, 7), rock, Vector3(d[0], d[1], d[2]))
+		sp.rotation.z = d[0] * 0.01
+	for d: Array in [[-20.5, -22.0], [19.0, -24.0]]:                                     # lava falls
+		_mesh(root, _quad(Vector2(4.2, 34)), shader_mat("bg_lava", {"dir": Vector2(1, 0), "scale": 0.5}), Vector3(d[0], 12, d[1] + 2.5))
+	# anvil-dark plinth under the well
+	_mesh(root, BlockMesh.rock(21, Vector3(9.5, 2.0, 4.0), 0.35, 9), rock, Vector3(0, -2.9, 0))
+	_motes(root, 320, {"col": Color("ff6a1a"), "col2": Color("ffc04a"), "size": 0.10, "power": 1.6, "drift": Vector3(0.3, 2.2, 0.2), "sway": 0.9})
+	out.tick.append(func(time: float, heat: float, beat: float) -> void:
+		low.light_energy = (4.5 + heat * 1.8 + beat * (0.5 + heat)) * (0.9 + 0.1 * sin(time * 7.0) * sin(time * 3.1)))
+	out.well = {"base": Color(0.03, 0.012, 0.008, 0.90), "line": Color("5a2010"), "style": 1, "line_w": 0.05}
+	out.frame = {"base": Color("1c1412"), "glow": Color("ff5a12"), "metal": 0.6, "rough": 0.5, "lit": 0.55}
+	out.vignette = 0.4
+
+
+static func _glacier(root: Node3D, env: Environment, out: Dictionary) -> void:
+	_sky(env, "sky_aurora", {}, 0.9)
+	env.glow_intensity = 0.55
+	env.fog_enabled = true
+	env.fog_light_color = Color("2a5a78")
+	env.fog_density = 0.009
+	env.fog_sky_affect = 0.0
+	_sun(root, Color("d8ecff"), 1.5, Vector3(-46, -28, 0))
+	var aur := _omni(root, Color("3fffc0"), 1.4, Vector3(8, 17, 5), 22.0)
+	_omni(root, Color("7a6aff"), 1.2, Vector3(-9, 4, 5), 20.0)
+	var ice := shader_mat("ice")
+	var snow := _std(Color("c8dcea"), 0.0, 0.95)
+	_mesh(root, BlockMesh.rock(5, Vector3(48, 3.4, 40), 0.35, 14), snow, Vector3(0, -5.0, -24))
+	_mesh(root, BlockMesh.rock(31, Vector3(9.5, 1.6, 4.5), 0.3, 9), snow, Vector3(0, -2.2, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for k in 26:
+		var s := -1 if k % 2 else 1
+		var far := rng.randf()
+		var sp := PrismMesh.new() if k % 3 == 0 else null
+		var m: Mesh
+		if sp:
+			sp.size = Vector3(1.6, 1, 1.6)
+			m = sp
+		else:
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.0
+			cy.bottom_radius = 1.0
+			cy.height = 1.0
+			cy.radial_segments = 5 + k % 3
+			cy.rings = 0
+			m = cy
+		var h := 3.5 + rng.randf() * 9.0 * (0.5 + far)
+		var at := Vector3(s * (10.5 + far * 18 + rng.randf() * 3), -2.8 + h * 0.5, -2.5 - far * 24)
+		_mesh(root, m, ice, at, Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, s * rng.randf_range(-0.25, 0.05)), Vector3(1.0 + h * 0.10, h, 1.0 + h * 0.10))
+	for k in 7:                                                                          # far peaks
+		_mesh(root, BlockMesh.rock(60 + k, Vector3(11, 9 + 5 * (k % 3), 6), 0.6, 8), _std(Color("3d607c"), 0.0, 0.9), Vector3(-42 + k * 14, -3, -52))
+	_motes(root, 420, {"col": Color("ffffff"), "col2": Color("b8dcff"), "size": 0.085, "power": 0.75, "drift": Vector3(0.7, -1.3, 0.1), "sway": 0.8, "centre": Vector3(0, 10, -3), "box": Vector3(40, 28, 18)})
+	out.tick.append(func(time: float, heat: float, beat: float) -> void:
+		aur.light_energy = 1.2 + heat * 0.9 + beat * heat * 0.4
+		aur.light_color = Color.from_hsv(0.44 + 0.14 * sin(time * 0.6) + 0.08 * heat, 0.7, 1.0))
+	out.well = {"base": Color(0.012, 0.045, 0.085, 0.80), "line": Color("2f6a90"), "style": 0, "line_w": 0.022}
+	out.frame = {"base": Color("8fc4dc"), "glow": Color("5fe8ff"), "metal": 0.1, "rough": 0.12, "lit": 0.35}
+
+
+static func _voxel(root: Node3D, env: Environment, out: Dictionary) -> void:
+	env.background_color = Color("02040a")
+	env.ambient_light_color = Color("8090a0")
+	env.ambient_light_energy = 0.35
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_intensity = 0.8
+	env.glow_hdr_threshold = 0.85
+	_sun(root, Color.WHITE, 0.45, Vector3(-40, 26, 0), false)
+	var xfs := []
+	var cus := []
+	for y in 20:
+		for x in 34:
+			xfs.append(Transform3D(Basis().scaled(Vector3(1.3, 1.3, 3.0)), Vector3((x - 16.5) * 1.42, (y - 2.5) * 1.42, -11)))
+			cus.append(Color(x - 16.5, y - 9.5, 0, 0))
+	_multi(root, BlockMesh.box(Vector3.ONE), shader_mat("vox_wall"), xfs, cus)
+	var inv := []                                                                       # two stepped towers
+	for s in [-1, 1]:
+		for y in 9:
+			for x in 3 - y / 3:
+				inv.append(Transform3D(Basis().scaled(Vector3.ONE * 1.4), Vector3(s * (12.0 + x * 1.5), -0.8 + y * 1.5, -4.5)))
+	_multi(root, BlockMesh.voxels(0.49, 3, 0.02), shader_mat("block_voxel"), inv, _towers(inv.size()))
+	_motes(root, 260, {"col": Color("a8ffd8"), "col2": Color("ffd84a"), "size": 0.10, "power": 0.9, "drift": Vector3(0, -2.6, 0), "sway": 0.0, "square": true})
+	out.well = {"base": Color(0.004, 0.012, 0.014, 0.94), "line": Color("127a5a"), "style": 1, "line_w": 0.055}
+	out.frame = {"base": Color("0a3a2c"), "glow": Color("2fffb0"), "metal": 0.0, "rough": 1.0, "lit": 0.65}
+	out.post = 1.0
+	out.vignette = 0.5
+
+
+static func _towers(n: int) -> Array:
+	var pal := palette(4)
+	var out := []
+	for i in n:
+		var c := pal[i % 7].darkened(0.55)
+		out.append(Color(c.r, c.g, c.b, float(i % 5) / 5))
+	return out
+
+
+static func _toybox(root: Node3D, env: Environment, out: Dictionary) -> void:
+	_sky(env, "sky_day", {}, 0.85)
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	env.glow_intensity = 0.25
+	env.glow_hdr_threshold = 1.2
+	var sun := _sun(root, Color("fff0d4"), 1.35, Vector3(-48, 32, 0))
+	_mesh(root, _quad(Vector2(120, 70)), _std(Color("e9c79a"), 0, 0.9), Vector3(0, -1.6, -20), Vector3(-PI / 2, 0, 0))
+	var rug := CylinderMesh.new()
+	rug.top_radius = 13
+	rug.bottom_radius = 13
+	rug.height = 0.1
+	_mesh(root, rug, _std(Color("c9505a"), 0, 1.0), Vector3(0, -1.5, -3))
+	var rug2 := CylinderMesh.new()
+	rug2.top_radius = 10
+	rug2.bottom_radius = 10
+	rug2.height = 0.14
+	_mesh(root, rug2, _std(Color("f3ddb8"), 0, 1.0), Vector3(0, -1.48, -3))
+	var toys := Node3D.new()
+	root.add_child(toys)
+	var ball := SphereMesh.new()
+	ball.radius = 1.9
+	ball.height = 3.8
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 1.7
+	cone.height = 3.6
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.9
+	tor.outer_radius = 2.0
+	var rb := BlockMesh.rounded(1.5, 0.35, 4)
+	var pal := palette(5)
+	for d: Array in [[ball, 1, -12.6, 0.4, -5], [cone, 3, -16.2, 0.2, -8], [rb, 6, -14.4, 0.0, -2.2], [tor, 2, 13.2, -0.5, -4], [tor, 4, 13.2, 0.7, -4],
+			[rb, 5, 16.2, 0, -7], [cone, 0, 16.2, 3.3, -7], [ball, 2, 19, 0.4, -12], [rb, 1, -20, 0, -13], [rb, 2, -20, 3.1, -13]]:
+		var mi := _mesh(toys, d[0], _std(pal[d[1]].lightened(0.12), 0, 0.5), Vector3(d[2], d[3], d[4]))
+		mi.set_meta("y", d[3])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var mob := Node3D.new()                                                              # the mobile overhead
+	mob.position = Vector3(0, 23.5, -9)
+	root.add_child(mob)
+	for k in 6:
+		var a := TAU * k / 6
+		var sh: Mesh = [ball, tor, rb][k % 3]
+		_mesh(mob, sh, _std(pal[k], 0, 0.45), Vector3(cos(a) * 17, -2.0 - (k % 2) * 2.0, sin(a) * 6), Vector3(0.4, a, 0), Vector3.ONE * 0.65)
+	_motes(root, 120, {"col": Color("fff6d8"), "col2": Color("ffd0a0"), "size": 0.12, "power": 0.20, "drift": Vector3(0.1, 0.25, 0.0), "sway": 1.2})
+	out.tick.append(func(time: float, heat: float, beat: float) -> void:
+		mob.rotation.y = time * (0.12 + heat * 0.22)
+		sun.light_energy = 1.35 + 0.08 * heat * beat
+		var i := 0
+		for c: Node3D in toys.get_children():
+			var hop := absf(sin(time * (2.0 + heat) + i * 1.3)) * heat * 0.35
+			c.position.y = float(c.get_meta("y")) + hop
+			c.scale = Vector3(1 + 0.03 * heat * beat, 1 - 0.05 * heat * beat, 1 + 0.03 * heat * beat)
+			i += 1)
+	out.well = {"base": Color(0.24, 0.19, 0.17, 0.95), "line": Color("6a5546"), "style": 2, "line_w": 0.03}
+	out.frame = {"base": Color("c98f52"), "glow": Color("ffb84a"), "metal": 0.0, "rough": 0.6, "lit": 0.0}
+	out.vignette = 0.12

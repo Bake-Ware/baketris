@@ -1,0 +1,146 @@
+extends SceneTree
+## Renders the game's states to PNG (needs a display: run it in a headless compositor).
+##   godot --path . -s tests/shots.gd -- --fresh --nofocus OUT [theme,theme...] [state,state...]
+
+var main: Node
+var out := ""
+
+func frames(n: int) -> void:
+	for k in n:
+		await process_frame
+
+func shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+
+func fill(rows: int, seed_: int, gap := -1) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	main.ses.game.grid.fill(0)
+	for row in rows:
+		var hole := r.randi() % 10 if gap < 0 else gap
+		for c in 10:
+			if c != hole and (row < rows - 3 or r.randf() < 0.65):
+				main.ses.game.grid[row * 10 + c] = 1 + r.randi() % 7
+	main.view.dirty = true
+
+func put(t: int, rot: int, x: int, y: int) -> void:
+	var g: Rules = main.ses.game
+	g.cur = t; g.rot = rot; g.px = x; g.py = y
+	main.view.pvis = Vector2(x, y)
+
+func game(mode: int) -> void:
+	main.start_game(mode)
+	main.ready_t = 0
+	main.view.menu_k = 0.0
+	main.ui.fade = 0.0
+	await frames(3)
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[2]
+	var themes := range(6)
+	if a.size() > 3 and a[3] != "all":
+		themes = []
+		for s in a[3].split(","):
+			themes.append(int(s))
+	var states := "play,armed,over,smash,blast,kaboom,zen,menu,settings,pause,end".split(",")
+	if a.size() > 4:
+		states = a[4].split(",")
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await frames(5)
+	main.settings.path = "user://shots.json"
+	for t: int in themes:
+		main.settings.theme = t
+		main.view.set_theme(t)
+		for s in states:
+			seed(1)
+			main.view.rng.seed = 1
+			match s:
+				"menu":
+					main.go_menu()
+					main.ui.fade = 0
+					fill(7, 3)
+					main.view.menu_k = 1.0
+					await frames(60)
+				"settings":
+					main.go_menu()
+					main.view.menu_k = 1.0
+					main.open_settings(0)
+					await frames(40)
+				"controls":
+					main.go_menu()
+					main.view.menu_k = 1.0
+					main.state = main.CONTROLS
+					await frames(10)
+				"play":
+					await game(Rules.BAKETRIS)
+					fill(8, 2)
+					put(Rules.T, 0, 4, 14)
+					main.ses.game.hold = Rules.I
+					await frames(50)
+				"armed":
+					await game(Rules.BAKETRIS)
+					fill(9, 5)
+					put(Rules.L, 1, 4, 18)
+					main.ses.energy.e = 0.95
+					await frames(150)
+					main.ses.energy.e = 0.95
+					main.view.heat_s = 3.0
+					await frames(3)
+				"over":
+					await game(Rules.BAKETRIS)
+					fill(6, 5)
+					main.ses.energy.e = 0.95
+					await frames(22)
+				"smash", "smash2":
+					await game(Rules.ZEN)
+					fill(11, 5)
+					put(Rules.J, 1, 4, 19)
+					main.ses.energy.e = 0.98
+					main.view.heat_s = 3.0
+					await frames(2)
+					main.ui.ban_t = 9
+					main.ses.press("hard")
+					await frames(6 if s == "smash" else 12)
+				"blast":
+					await game(Rules.BAKETRIS)
+					fill(12, 7, 9)
+					put(Rules.I, 1, 7, 18)
+					main.ses.press("hard")
+					while main.ses.blast.used == 0:
+						await frames(1)
+					await frames(14)
+				"kaboom":
+					await game(Rules.MARATHON)
+					fill(10, 8, 9)
+					put(Rules.I, 1, 7, 18)
+					main.ses.press("hard")
+					await frames(7)
+				"zen":
+					await game(Rules.ZEN)
+					fill(19, 6)
+					for c in range(2, 8):
+						for r in range(18, 22):
+							main.ses.game.grid[r * 10 + c] = 1 + (c + r) % 7
+					main.ses.press("hard")
+					main.ses.clock += 200
+					while main.ses.blast.used == 0:
+						main.ses.clock += 200
+						main.ses.press("hard")
+						await frames(1)
+					await frames(32)
+				"pause":
+					await game(Rules.BAKETRIS)
+					fill(8, 2)
+					await frames(5)
+					main.pause_game()
+					await frames(5)
+				"end":
+					await game(Rules.BAKETRIS)
+					fill(19, 2)
+					main.ses.game._finish(false)
+					await frames(60)
+			await shot("%d_%s" % [t, s])
+	quit()

@@ -1,0 +1,652 @@
+extends Node
+## Baketris: the game's states, the pad, and what each event sounds and shows like.
+
+enum { MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
+const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS", "CONTROLS", "QUIT"]
+const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
+const ROWS := ["THEME", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "TEST VOICE",
+	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
+const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
+const OVER_ITEMS := ["AGAIN", "MENU"]
+const TEST_CALLS := [["overdrive"], ["baketris"], ["triple", "combo"], ["tspin", "backtoback"], ["double", "megacombo"], ["allclear"], ["blast"], ["single"]]
+const PAD := {JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right", JOY_BUTTON_DPAD_DOWN: "soft", JOY_BUTTON_DPAD_UP: "hard_up",
+	JOY_BUTTON_A: "cw", JOY_BUTTON_B: "ccw", JOY_BUTTON_Y: "180", JOY_BUTTON_X: "hold", JOY_BUTTON_LEFT_SHOULDER: "hold",
+	JOY_BUTTON_RIGHT_SHOULDER: "hold", JOY_BUTTON_START: "pause", JOY_BUTTON_BACK: "pause"}
+const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "soft", KEY_UP: "hard", KEY_SPACE: "hard", KEY_X: "cw",
+	KEY_ENTER: "cw", KEY_Z: "ccw", KEY_CTRL: "ccw", KEY_A: "180", KEY_C: "hold", KEY_SHIFT: "hold", KEY_ESCAPE: "pause", KEY_P: "pause"}
+const SHAKE := [0.0, 0.55, 1.0]
+
+var settings := Settings.new()
+var ses: Session
+var view: BoardView
+var ui: GameUI
+var audio: AudioDirector
+var bot := Bot.new()
+var state := MENU
+var back_to := MENU                   # where SETTINGS returns
+var sel := 0
+var mode := Rules.BAKETRIS
+var ready_t := 0.0
+var go_played := false
+var over_t := 0.0
+var new_best := false
+var test_call := -1
+var joy_x := 0
+var joy_y := 0
+var trig_l := false
+var trig_r := false
+var nav_hold := ""
+var nav_t := 0.0
+var pad_dev := 0
+var moved_snd := false
+var demo := false
+var settings_dirty := false
+
+
+func _ready() -> void:
+	if not OS.get_cmdline_user_args().has("--fresh"):
+		settings.load_file()
+	ses = Session.new(settings)
+	add_child(ses)
+	view = BoardView.new()
+	add_child(view)
+	audio = AudioDirector.new()
+	audio.settings = settings
+	add_child(audio)
+	audio.use_theme(settings.theme)
+	var ul := CanvasLayer.new()
+	ul.layer = 1
+	add_child(ul)
+	ui = GameUI.new()
+	ui.main = self
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ul.add_child(ui)
+	var pl := CanvasLayer.new()
+	pl.layer = 10
+	add_child(pl)
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.material = Themes.shader_mat("post")
+	pl.add_child(rect)
+	view.post = rect.material
+	view.shake_m = SHAKE[settings.shake]
+	view.show_ghost = settings.ghost
+	view.setup(ses, settings.theme)
+	ses.moved.connect(func() -> void: moved_snd = true)
+	ses.rotated.connect(func() -> void: audio.play("rot", 0.5))
+	ses.held.connect(func() -> void:
+		audio.play("hold", 0.6)
+		buzz(0))
+	ses.hard_dropped.connect(_on_hard)
+	ses.locked.connect(_on_locked)
+	ses.ended.connect(_on_end)
+	ses.energy_step.connect(_on_step)
+	ses.overdrive_entered.connect(_on_overdrive)
+	ses.smashed.connect(_on_smash)
+	ses.blast_started.connect(_on_blast)
+	ses.blast_landed.connect(_on_landed)
+	ses.zen_topped.connect(_on_zen)
+	ui.fade = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	go_menu()
+
+
+# -- states ----------------------------------------------------------------------------------
+func go_menu() -> void:
+	state = MENU
+	sel = maxi(0, MENU_MODE.find(mode))
+	view.menu_to = 1.0
+	demo = true
+	audio.stop_music()
+	audio.want_layers = 0
+	ses.start(Rules.ZEN, int(Time.get_unix_time_from_system()))
+	ses.go()
+	view.reset_fx()
+	ui.clear()
+
+
+func start_game(m: int) -> void:
+	mode = m
+	demo = false
+	state = READY
+	ready_t = 1300.0
+	go_played = false
+	new_best = false
+	over_t = 0.0
+	view.menu_to = 0.0
+	ses.start(m, int(Time.get_unix_time_from_system() * 1000000.0))
+	view.reset_fx()
+	ui.clear()
+	_start_music()
+	audio.play("tick", 0.6)
+
+
+func _start_music() -> void:
+	audio.cycle = settings.song == Settings.CYCLE
+	if settings.song == Settings.MUSIC_OFF:
+		audio.stop_music()
+		return
+	var i := randi() % 4 if settings.song >= Settings.SHUFFLE else settings.song
+	audio.start_song(i)
+	audio.pause_music(true)
+	ui.toast("♪ " + Settings.SONGS[i])
+
+
+func pause_game() -> void:
+	if state != PLAY and state != READY:
+		return
+	state = PAUSE
+	sel = 0
+	ses.running = false
+	ses.clear_inputs()
+	_clear_axes()
+	audio.pause_music(true)
+
+
+func resume_game() -> void:
+	state = READY
+	ready_t = 450.0
+	go_played = false
+	ses.clear_inputs()
+
+
+func _clear_axes() -> void:
+	joy_x = 0
+	joy_y = 0
+	nav_hold = ""
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_inside_tree() and (state == PLAY or state == READY) and not OS.get_cmdline_user_args().has("--nofocus"):
+			pause_game()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		settings.save()
+
+
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.1)
+	var ms := dt * 1000.0
+	moved_snd = false
+	_nav_repeat(dt)
+	match state:
+		READY:
+			ready_t -= ms
+			if ready_t <= 500 and not go_played:
+				go_played = true
+				audio.play("go", 0.7)
+			if ready_t <= 0:
+				state = PLAY
+				ses.go()
+				audio.pause_music(false)
+		PLAY:
+			ses.tick(ms)
+			audio.want_layers = ses.heat
+		OVER:
+			over_t += dt
+		MENU, SETTINGS, CONTROLS:
+			if demo:
+				bot.tick(ses, ms, 420.0)
+				ses.tick(ms)
+	if moved_snd and not demo:
+		audio.play("move", 0.5)
+	audio.muted = demo and state != SETTINGS and state != MENU
+	view.beat = audio.beat
+	view.update(dt, state == PLAY or demo)
+	ui.tick(dt)
+
+
+# -- events ----------------------------------------------------------------------------------
+func _snd(n: String, vol := 1.0, pitch := 1.0) -> void:
+	if not demo:
+		audio.play(n, vol, pitch)
+
+
+func _on_hard(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
+	_snd("hard", 1.0, 0.95 + randf() * 0.1)
+	buzz(1)
+
+
+func _on_locked(i: Dictionary) -> void:
+	var names := ["", "SINGLE", "DOUBLE", "TRIPLE", "BAKETRIS!"]
+	var c: int = i.cleared
+	var lines := []
+	var w := Themes.ui(settings.theme, "text")
+	var hot := Themes.ui(settings.theme, "hot")
+	var acc := Themes.ui(settings.theme, "accent")
+	if i.spin > 0:
+		lines.append(["T-SPIN" if i.spin == 2 else "T-SPIN MINI", view.pal_ui[Rules.T]])
+		if c > 0:
+			lines.append([names[mini(c, 4)], view.pal_ui[Rules.T]])
+	elif c > 4:
+		lines.append(["%d LINES!" % c, acc])
+	elif c > 1:
+		lines.append([names[c], acc if c == 4 else w])
+	if i.b2b:
+		lines.append(["BACK-TO-BACK", acc])
+	if i.combo >= 1:
+		lines.append(["COMBO %d" % i.combo, hot])
+	if i.pc:
+		lines.append(["ALL CLEAR", acc])
+	if i.level_up:
+		lines.append(["LEVEL %d" % ses.game.level, acc])
+		_snd("level", 0.6)
+	if not demo and lines:
+		ui.pop(lines, 2.2 if c >= 4 else 1.5, c >= 4)
+	if not demo:
+		_call(i)
+	if c >= 4:
+		_snd("kaboom", 1.0, 0.92 + randf() * 0.1)
+		_snd("c4", 0.9)
+		audio.boom(1.3)
+		buzz(4)
+	elif c > 0:
+		_snd("c%d" % c, 1.0, 1.0 + maxi(0, i.combo) * 0.05)
+		if i.spin:
+			_snd("spin", 0.8)
+		buzz(4 if i.spin == 2 else 3 if c >= 2 else 2)
+	else:
+		if i.spin:
+			_snd("spin", 0.7)
+		if not i.hard:
+			_snd("lock", 0.8)
+			buzz(0)
+	if i.pc:
+		_snd("pc", 1.0)
+
+
+func _call(i: Dictionary) -> void:
+	var m: Variant = null
+	if i.pc:
+		m = "allclear"
+	elif i.spin:
+		m = "tspin"
+	elif i.cleared > 0:
+		m = ["", "single", "double", "triple", "baketris"][mini(i.cleared, 4)]
+	if m == null or (audio.voice_q.has("overdrive")):
+		return
+	audio.say([m, "backtoback" if i.b2b else null, "megacombo" if i.combo >= 5 else "combo" if i.combo >= 2 else null])
+
+
+func _on_step(step: int, up: bool) -> void:
+	if demo:
+		return
+	if up:
+		_snd("level", 0.45)
+		if step < 3:
+			ui.toast(Energy.NAMES[step])
+
+
+func _on_overdrive(is_armed: bool) -> void:
+	if demo:
+		return
+	ui.banner("OVERDRIVE", "SMASH ARMED: HARD DROP" if is_armed else "")
+	audio.call_overdrive()
+	_snd("armed", 0.9)
+	buzz(3)
+
+
+func _on_smash(i: Dictionary) -> void:
+	_snd("smash", 1.0)
+	audio.boom(1.2)
+	buzz(5)
+	if not demo:
+		ui.pop([["OVERDRIVE SMASH", Themes.ui(settings.theme, "hot")], ["+%d" % i.points, Themes.ui(settings.theme, "accent")]], 1.8, true)
+
+
+func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
+	if kind == Blast.SOFT:
+		_snd("zen", 0.9)
+		return
+	_snd("blast", 0.9, 1.0 if chain <= 1 else 1.12)
+	buzz(3)
+	if chain >= 2 and not demo:
+		audio.say(["blast"])
+		ui.pop([["CHAIN BLAST", Themes.ui(settings.theme, "hot")]], 1.5, false)
+
+
+func _on_landed(m: Array) -> void:
+	if m:
+		_snd("land", 0.8)
+		buzz(1)
+
+
+func _on_zen() -> void:
+	if not demo:
+		ui.pop([["BREATHE", Themes.ui(settings.theme, "accent")]], 1.8, false)
+
+
+func _on_end(win: bool) -> void:
+	if demo:
+		return
+	state = OVER
+	sel = 0
+	over_t = 0.0
+	_clear_axes()
+	audio.stop_music()
+	new_best = settings.take(mode, ses.game.score, ses.game.time_ms, win)
+	audio.play("win" if win else "over", 1.0)
+	buzz(2 if win else 4)
+
+
+func buzz(kind: int) -> void:
+	if not settings.haptics or demo:
+		return
+	var b: Array = [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]][kind]
+	Input.start_joy_vibration(pad_dev, b[0], b[1], b[2])
+
+
+# -- input -----------------------------------------------------------------------------------
+func in_game() -> bool:
+	return state == PLAY or state == READY
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		pad_dev = e.device
+		pad_button(e.button_index, e.pressed)
+	elif e is InputEventJoypadMotion:
+		pad_dev = e.device
+		match e.axis:
+			JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y:
+				stick(Input.get_joy_axis(e.device, JOY_AXIS_LEFT_X) if e.axis != JOY_AXIS_LEFT_X else e.axis_value,
+					Input.get_joy_axis(e.device, JOY_AXIS_LEFT_Y) if e.axis != JOY_AXIS_LEFT_Y else e.axis_value)
+			JOY_AXIS_TRIGGER_LEFT:
+				trigger(false, e.axis_value)
+			JOY_AXIS_TRIGGER_RIGHT:
+				trigger(true, e.axis_value)
+	elif e is InputEventKey and not e.echo:
+		_key(e)
+
+
+func _key(e: InputEventKey) -> void:
+	var a: String = KEYS.get(e.keycode, "")
+	if in_game():
+		if a == "pause":
+			if e.pressed:
+				pause_game()
+		elif a != "":
+			if e.pressed:
+				ses.press(a)
+			else:
+				ses.release(a)
+		return
+	var nav: String = {KEY_UP: "up", KEY_DOWN: "down", KEY_LEFT: "left", KEY_RIGHT: "right"}.get(e.keycode, "")
+	if nav != "":
+		_nav_key(nav, e.pressed)
+	elif e.pressed and (e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
+		activate()
+	elif e.pressed and e.keycode == KEY_ESCAPE:
+		back()
+
+
+func pad_button(b: int, down: bool) -> void:
+	var a: String = PAD.get(b, "")
+	if in_game():
+		if a == "":
+			return
+		if a == "pause":
+			if down:
+				pause_game()
+			return
+		if a == "hard_up":
+			a = "hard"
+			if not settings.up_drop:
+				return
+		if down:
+			ses.press(a)
+		else:
+			ses.release(a)
+		return
+	match b:
+		JOY_BUTTON_DPAD_UP: _nav_key("up", down)
+		JOY_BUTTON_DPAD_DOWN: _nav_key("down", down)
+		JOY_BUTTON_DPAD_LEFT: _nav_key("left", down)
+		JOY_BUTTON_DPAD_RIGHT: _nav_key("right", down)
+		JOY_BUTTON_A, JOY_BUTTON_START:
+			if down:
+				activate()
+		JOY_BUTTON_B, JOY_BUTTON_BACK:
+			if down:
+				back()
+
+
+## L2 hold, R2 hard drop (pressed past 0.4, let go under 0.25).
+func trigger(right: bool, v: float) -> void:
+	var was := trig_r if right else trig_l
+	var on := v > (0.25 if was else 0.4)
+	if on and not was and in_game():
+		ses.press("hard" if right else "hold")
+	if right:
+		trig_r = on
+	else:
+		trig_l = on
+
+
+func stick(sx: float, sy: float) -> void:
+	var tx := 0.35 if joy_x != 0 else 0.55
+	var nx := -1 if sx < -tx else 1 if sx > tx else 0
+	var ny := -1 if sy < -0.75 else 1 if sy > (0.35 if joy_y == 1 else 0.6) else 0
+	if nx and ny:
+		if absf(sx) >= absf(sy):
+			ny = 0
+		else:
+			nx = 0
+	if nx != joy_x:
+		if joy_x:
+			_axis("left" if joy_x < 0 else "right", false)
+		joy_x = nx
+		if nx:
+			_axis("left" if nx < 0 else "right", true)
+	if ny != joy_y:
+		var was := joy_y
+		joy_y = ny
+		if was == 1:
+			_axis("soft", false)
+		elif was == -1 and not in_game():
+			_nav_key("up", false)
+		if ny == 1:
+			_axis("soft", true)
+		elif ny == -1:
+			if in_game():
+				if settings.up_drop:
+					ses.press("hard")
+			else:
+				_nav_key("up", true)
+
+
+func _axis(a: String, down: bool) -> void:
+	if in_game():
+		if down:
+			ses.press(a)
+		else:
+			ses.release(a)
+	else:
+		_nav_key("down" if a == "soft" else a, down)
+
+
+func _nav_key(d: String, down: bool) -> void:
+	if down:
+		nav_hold = d
+		nav_t = 0.38
+		nav(d)
+	elif nav_hold == d:
+		nav_hold = ""
+
+
+func _nav_repeat(dt: float) -> void:
+	if nav_hold == "" or in_game():
+		return
+	nav_t -= dt
+	if nav_t <= 0:
+		nav_t = 0.09
+		nav(nav_hold)
+
+
+func items() -> Array:
+	match state:
+		MENU: return MENU_ITEMS
+		SETTINGS: return ROWS
+		PAUSE: return PAUSE_ITEMS
+		OVER: return OVER_ITEMS
+	return ["BACK"]
+
+
+func nav(d: String) -> void:
+	var n := items().size()
+	match d:
+		"up":
+			sel = posmod(sel - 1, n)
+			audio.play("move", 0.6)
+		"down":
+			sel = posmod(sel + 1, n)
+			audio.play("move", 0.6)
+		"left", "right":
+			if state == SETTINGS:
+				adjust(1 if d == "right" else -1)
+
+
+func activate() -> void:
+	match state:
+		MENU:
+			audio.play("tick", 0.6)
+			if sel < 5:
+				start_game(MENU_MODE[sel])
+			elif sel == 5:
+				open_settings(MENU)
+			elif sel == 6:
+				state = CONTROLS
+				sel = 0
+			else:
+				settings.save()
+				get_tree().quit()
+		SETTINGS:
+			if ROWS[sel] == "BACK":
+				back()
+			else:
+				adjust(1)
+		CONTROLS:
+			back()
+		PAUSE:
+			match sel:
+				0: resume_game()
+				1: start_game(mode)
+				2: open_settings(PAUSE)
+				3: go_menu()
+		OVER:
+			if over_t > 0.6:
+				if sel == 0:
+					start_game(mode)
+				else:
+					go_menu()
+
+
+func open_settings(from: int) -> void:
+	back_to = from
+	state = SETTINGS
+	sel = 0
+
+
+func back() -> void:
+	match state:
+		SETTINGS:
+			settings.save()
+			state = back_to
+			sel = 5 if back_to == MENU else 2
+			if back_to == MENU:
+				audio.stop_music()
+			else:
+				audio.pause_music(true)
+		CONTROLS:
+			state = MENU
+			sel = 6
+		PAUSE:
+			resume_game()
+		OVER:
+			if over_t > 0.6:
+				go_menu()
+
+
+func value(row: String) -> String:
+	var on := func(b: bool) -> String: return "ON" if b else "OFF"
+	var pct := func(v: int) -> String: return "%d%%" % (v * 10)
+	match row:
+		"THEME": return Themes.NAMES[settings.theme]
+		"SONG": return Settings.SONG_LABELS[settings.song]
+		"MASTER VOLUME": return pct.call(settings.vol_master)
+		"MUSIC VOLUME": return pct.call(settings.vol_music)
+		"EFFECTS VOLUME": return pct.call(settings.vol_sfx)
+		"ANNOUNCER": return on.call(settings.announcer)
+		"ANNOUNCER VOLUME": return pct.call(settings.vol_voice)
+		"TEST VOICE": return "PRESS A"
+		"ENERGY": return on.call(settings.energy)
+		"OVERDRIVE SMASH": return "ALL MODES" if settings.smash_all else "BAKETRIS + ZEN"
+		"GHOST": return on.call(settings.ghost)
+		"DAS": return "%d ms" % settings.das
+		"ARR": return "INSTANT" if settings.arr() == 0 else "%d ms" % settings.arr()
+		"SOFT DROP": return "INSTANT" if settings.sdf_i == 4 else "%dx" % settings.sdf()
+		"D-PAD / STICK UP": return "HARD DROP" if settings.up_drop else "OFF"
+		"SCREEN SHAKE": return ["OFF", "LOW", "MAX"][settings.shake]
+		"RUMBLE": return on.call(settings.haptics)
+	return ""
+
+
+func adjust(d: int) -> void:
+	var s := settings
+	match ROWS[sel]:
+		"THEME":
+			s.theme = posmod(s.theme + d, Themes.COUNT)
+			audio.use_theme(s.theme)
+			view.set_theme(s.theme)
+			view.add_trauma(0.3)
+			audio.play("hard", 0.8)
+			return
+		"SONG":
+			s.song = posmod(s.song + d, 7)
+			if back_to == MENU:
+				if s.song < 4:
+					audio.start_song(s.song)
+				else:
+					audio.stop_music()
+			else:
+				_start_music()
+				if s.song < 4:
+					audio.pause_music(false)
+			return
+		"MASTER VOLUME": s.vol_master = clampi(s.vol_master + d, 0, 10)
+		"MUSIC VOLUME": s.vol_music = clampi(s.vol_music + d, 0, 10)
+		"EFFECTS VOLUME": s.vol_sfx = clampi(s.vol_sfx + d, 0, 10)
+		"ANNOUNCER":
+			s.announcer = not s.announcer
+			if s.announcer:
+				audio.say(["baketris"])
+		"ANNOUNCER VOLUME":
+			s.vol_voice = clampi(s.vol_voice + d, 1, 10)
+			audio.say(["single"], true)
+		"TEST VOICE":
+			test_call = (test_call + 1) % TEST_CALLS.size()
+			audio.say(TEST_CALLS[test_call], true)
+			return
+		"ENERGY":
+			s.energy = not s.energy
+			ses.energy.reset()
+			ses.smash.reset()
+		"OVERDRIVE SMASH": s.smash_all = not s.smash_all
+		"GHOST":
+			s.ghost = not s.ghost
+			view.show_ghost = s.ghost
+		"DAS": s.das = clampi(s.das + d * 10, 40, 300)
+		"ARR": s.arr_i = clampi(s.arr_i + d, 0, Settings.ARRS.size() - 1)
+		"SOFT DROP": s.sdf_i = clampi(s.sdf_i + d, 0, Settings.SDFS.size() - 1)
+		"D-PAD / STICK UP": s.up_drop = not s.up_drop
+		"SCREEN SHAKE":
+			s.shake = clampi(s.shake + d, 0, 2)
+			view.shake_m = SHAKE[s.shake]
+			view.add_trauma(0.6)
+		"RUMBLE":
+			s.haptics = not s.haptics
+			buzz(1)
+		_: return
+	audio.apply()
+	audio.play("tick", 0.4)
