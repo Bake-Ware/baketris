@@ -56,6 +56,7 @@ func _initialize() -> void:
 	await test_zen()
 	await test_allowed()
 	test_settings()
+	test_cycle()
 	quit(TestLib.done("modes"))
 
 func test_energy() -> void:
@@ -409,6 +410,9 @@ func test_settings() -> void:
 	a.path = "user://test_settings.json"
 	a.das = 90
 	a.theme = 3
+	a.theme_cycle = 2
+	a.theme_shuffle = true
+	a.theme_at = 11
 	a.smash_all = true
 	TestLib.ok(a.take(Rules.SPRINT, 0, 61000, true) and not a.take(Rules.SPRINT, 0, 62000, true), "Sprint best: the shorter")
 	TestLib.ok(not a.take(Rules.SPRINT, 0, 100, false), "only a finished Sprint")
@@ -417,7 +421,7 @@ func test_settings() -> void:
 	var b := Settings.new()
 	b.path = a.path
 	b.load_file()
-	TestLib.ok(b.das == 90 and b.theme == 3 and b.smash_all and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
+	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 11 and b.smash_all and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
 	var f := FileAccess.open(a.path, FileAccess.WRITE)
 	f.store_string('{"das": 99999, "theme": "x", "bests": [1, "y"], "ghost": 3}')
 	f.close()
@@ -426,3 +430,38 @@ func test_settings() -> void:
 	c.load_file()
 	TestLib.ok(c.das == 300 and c.theme == 0 and c.ghost and c.bests[0] == 1, "a bad file is held to the ranges")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(a.path))
+
+func test_cycle() -> void:
+	var c := ThemeCycle.new(13)
+	TestLib.eq(c.start(ThemeCycle.OFF, 4, 9, false), 4, "OFF: the picked theme")
+	TestLib.eq(c.start(ThemeCycle.OFF, 4, 9, true), 4, "OFF: whatever the order")
+	var seq := []
+	var t := 11
+	for k in 5:
+		t = c.start(ThemeCycle.EACH_GAME, 4, t, false)
+		seq.append(t)
+	TestLib.eq(seq, [12, 0, 1, 2, 3], "EACH GAME: the next one every game, round the end")
+	TestLib.eq(c.start(ThemeCycle.EVERY_10, 4, 7, false), 7, "EVERY 10 LINES: a game starts in the one that is on")
+	var hits := []
+	for n in [0, 4, 9, 10, 11, 14, 19, 20, 39, 41, 41, 100]:
+		if c.lines(ThemeCycle.EVERY_10, n):
+			hits.append(n)
+	TestLib.eq(hits, [10, 20, 39, 41, 100], "once for each ten lines passed, and once when a blast passes several")
+	c.start(ThemeCycle.EVERY_10, 0, 0, false)
+	TestLib.ok(not c.lines(ThemeCycle.EVERY_10, 9) and c.lines(ThemeCycle.EVERY_10, 10), "a new game counts from nothing")
+	c.start(ThemeCycle.EACH_GAME, 0, 0, false)
+	TestLib.ok(not c.lines(ThemeCycle.EACH_GAME, 10) and not c.lines(ThemeCycle.OFF, 20), "the others do not change in play")
+	for sd in 20:
+		c = ThemeCycle.new(13)
+		c.rng.seed = sd
+		t = 5
+		var first := {}
+		for k in 120:
+			var was := t
+			t = c.next(t, true)
+			TestLib.ok(t != was and t >= 0 and t < 13, "SHUFFLE: never the same twice running")
+			if k < 12:
+				first[t] = true
+		TestLib.eq(first.size(), 12, "SHUFFLE: all the others before any again")
+	var one := ThemeCycle.new(1)
+	TestLib.eq(one.next(0, true), 0, "one theme: that one")

@@ -10,7 +10,8 @@ func _initialize() -> void:
 	var out := OS.get_cmdline_user_args()[2]
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	await wait(0.3)
+	while main.state == main.BOOT:
+		await wait(0.1)
 	main.settings.path = "user://capture.json"
 	var rec := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, rec)

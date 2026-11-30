@@ -7,14 +7,20 @@ const MAX_BLOCKS := 440
 const FOV := 50.0
 const CAM_D := 24.4
 const CAM_Y := 10.5
+const FADE_T := 0.6                 # s: one theme's surroundings into the next's
 const DIVE := 0.12                  # s the smash takes to the floor
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
 var ses: Session
-var theme := 0
+var theme := -1
 var pal: Array[Color] = []          # linear
 var pal_ui: Array[Color] = []
 var tdata := {}
+var built := {}                     # theme -> what prepare() made
+var we := WorldEnvironment.new()
+var snap: SubViewport               # the last frame, kept for the fade between themes
+var fade_t := 0.0
+var fade_n := 0
 var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
@@ -69,6 +75,7 @@ var rng := RandomNumberGenerator.new()
 
 func setup(s: Session, theme_: int) -> void:
 	ses = s
+	add_child(we)
 	add_child(theme_root)
 	add_child(well_root)
 	cam.fov = FOV
@@ -81,9 +88,11 @@ func setup(s: Session, theme_: int) -> void:
 	piece_mm = _mm(16)
 	mini_mm = _mm(40)
 	ghost_mm = _mm(8)
+	ghost_mm.multimesh.mesh = BlockMesh.rounded(0.47, 0.03, 1)
 	ghost_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunks = _particles(1400, 1.15)
 	sparks = _particles(1400, 0.75)
+	sparks.draw_pass_1 = QuadMesh.new()
 	light_pop = OmniLight3D.new()
 	light_pop.omni_range = 26
 	light_pop.light_energy = 0
@@ -158,35 +167,83 @@ func _particles(n: int, life: float) -> GPUParticles3D:
 	return p
 
 
-func set_theme(t: int) -> void:
+## Builds a theme, hidden: its surroundings, well and materials. All of them are built while
+## the game starts and kept, so going to another is only showing it.
+func prepare(t: int) -> void:
+	if built.has(t):
+		return
+	var b := {"root": Node3D.new(), "well": Node3D.new()}
+	theme_root.add_child(b.root)
+	well_root.add_child(b.well)
+	b.data = Themes.build(t, b.root)
+	b.mesh = Themes.block_mesh(t)
+	b.stack = Themes.block_material(t, 0.0)
+	b.piece = Themes.block_material(t, 1.0)
+	b.mini = Themes.block_material(t, 0.35)
+	b.ghost = Themes.shader_mat("ghost", {"light": 1.0 if Themes.light(t) else 0.0})
+	var fx: Dictionary = Themes.FX[t]
+	b.chunk_p = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
+	b.chunk_mesh = Themes.chunk_mesh(t)
+	b.chunk_m = Themes.shader_mat("chunk", {"emis": fx.emis, "metal": fx.metal, "rough": 0.45})
+	b.spark_p = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
+	b.spark_m = Themes.shader_mat("spark", {"power": fx.spower})
+	_build_well(t, b)
+	b.root.visible = false
+	b.well.visible = false
+	built[t] = b
+
+
+func set_theme(t: int, warm := false) -> void:
+	prepare(t)
+	if built.has(theme):
+		built[theme].root.visible = false
+		built[theme].well.visible = false
 	theme = t
+	var b: Dictionary = built[t]
+	b.root.visible = true
+	b.well.visible = true
 	pal.clear()
 	pal_ui = Themes.palette(t)
 	for c in pal_ui:
 		pal.append(c.srgb_to_linear())
-	tdata = Themes.build(t, theme_root)
-	var mesh := Themes.block_mesh(t)
-	for m: MultiMeshInstance3D in [stack_mm, piece_mm, ghost_mm, mini_mm]:
-		m.multimesh.mesh = mesh
-	stack_mm.material_override = Themes.block_material(t, 0.0)
-	piece_mm.material_override = Themes.block_material(t, 1.0)
-	mini_mm.material_override = Themes.block_material(t, 0.35)
-	ghost_mm.material_override = Themes.shader_mat("ghost")
-	for m: MultiMeshInstance3D in [stack_mm, piece_mm]:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var fx: Dictionary = Themes.FX[t]
-	chunks.process_material = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
-	chunks.draw_pass_1 = Themes.chunk_mesh(t)
-	chunks.material_override = Themes.shader_mat("chunk", {"emis": fx.emis, "metal": fx.metal, "rough": 0.45})
-	sparks.process_material = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
-	sparks.draw_pass_1 = QuadMesh.new()
-	sparks.material_override = Themes.shader_mat("spark", {"power": fx.spower})
-	_build_well()
+	tdata = b.data
+	we.environment = tdata.env
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm, mini_mm]:
+		m.multimesh.mesh = b.mesh
+	stack_mm.material_override = b.stack
+	piece_mm.material_override = b.piece
+	mini_mm.material_override = b.mini
+	ghost_mm.material_override = b.ghost
+	chunks.process_material = b.chunk_p
+	chunks.draw_pass_1 = b.chunk_mesh
+	chunks.material_override = b.chunk_m
+	sparks.process_material = b.spark_p
+	sparks.material_override = b.spark_m
+	panels = b.panels
+	meter_mat = b.meter
 	dirty = true
-	_warm()
+	if warm:
+		_warm()
 	if post:
 		post.set_shader_parameter("crt", tdata.post)
 		post.set_shader_parameter("vignette", tdata.vignette)
+
+
+## To another theme during play: the old picture stays over the surroundings and fades away
+## (0.6 s) while the well, and the piece in it, are the new theme's from the first frame.
+func switch_theme(t: int) -> void:
+	if t == theme:
+		return
+	if snap and post:
+		snap.render_target_update_mode = SubViewport.UPDATE_ONCE
+		post.set_shader_parameter("snap", snap.get_texture())
+		fade_t = FADE_T
+		fade_n = 0
+	set_theme(t)
+	_ring(Vector3(0, 10, -0.8), 20.0, 0.8, Themes.ui(t, "accent"))
+	for s in [-1, 1]:
+		for k in 26:
+			_emit(sparks, Vector3(s * 5.3, k * 0.8, 0.3), Vector3(s * (3 + rng.randf() * 8), 2 + rng.randf() * 5, rng.randf() * 4), 0.13, 0.6 + rng.randf() * 0.4, Themes.ui(t, "accent"))
 
 
 ## Draws one of everything that only shows in a bang, unseen, so its pipelines are built
@@ -200,10 +257,11 @@ func _warm() -> void:
 	warm_n = 4
 
 
-func _build_well() -> void:
-	for c in well_root.get_children():
-		c.queue_free()
-	panels.clear()
+func _build_well(theme: int, built_: Dictionary) -> void:
+	var well_root: Node3D = built_.well
+	var tdata: Dictionary = built_.data
+	var panels: Array[MeshInstance3D] = []
+	built_.panels = panels
 	var w: Dictionary = tdata.well
 	var f: Dictionary = tdata.frame
 	var q := QuadMesh.new()
@@ -231,9 +289,10 @@ func _build_well() -> void:
 					parts.append([Vector3(0.44, 0.88, 1.2), Vector3(s * 5.26, -0.3 + k, 0)])
 			for k in 11:
 				parts.append([Vector3(0.88, 0.44, 1.2), Vector3(k - 5.0, -0.26, 0)])
+	parts += tdata.get("frame_parts", [])
 	for p: Array in parts:
 		var mi := MeshInstance3D.new()
-		mi.mesh = BlockMesh.rounded(0.5, 0.12, 2) if theme in [3, 5] else BlockMesh.box(Vector3.ONE)
+		mi.mesh = BlockMesh.rounded(0.5, 0.12, 2) if theme in [3, 5, 6, 11] else BlockMesh.box(Vector3.ONE)
 		mi.scale = p[0]
 		mi.position = p[1]
 		mi.material_override = mat
@@ -261,7 +320,8 @@ func _build_well() -> void:
 	cy.bottom_radius = 0.15
 	cy.height = 18.0
 	cy.radial_segments = 10
-	meter_mat = Themes.shader_mat("meter")
+	var meter_mat := Themes.shader_mat("meter")
+	built_.meter = meter_mat
 	var m := MeshInstance3D.new()
 	m.mesh = cy
 	m.position = Vector3(-5.85, 10, 0.2)
@@ -322,7 +382,17 @@ func _effects(dt: float) -> void:
 		wave_t += dt * 1.5
 		if wave_t > 1.0:
 			wave_t = -1.0
+	if fade_t > 0.0:
+		fade_n += 1
+		if fade_n > 1:
+			fade_t = maxf(0.0, fade_t - minf(dt, 0.033))
 	if post:
+		post.set_shader_parameter("snap_k", smoothstep(0.0, 1.0, fade_t / FADE_T))
+		if fade_t > 0.0:
+			var vs := Vector2(get_viewport().get_visible_rect().size)
+			var p0 := cam.unproject_position(Vector3(-6.1, 22.5, 0.6)) / vs
+			var p1 := cam.unproject_position(Vector3(5.7, -0.8, 0.6)) / vs
+			post.set_shader_parameter("well_rect", Vector4(p0.x, p0.y, p1.x, p1.y))
 		post.set_shader_parameter("flash", flash)
 		post.set_shader_parameter("flash_col", flash_col)
 		post.set_shader_parameter("aberr", aberr + 0.15 * maxf(0.0, heat_s - 2.0) * beat)

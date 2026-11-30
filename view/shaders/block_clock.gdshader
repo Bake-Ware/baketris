@@ -1,0 +1,39 @@
+shader_type spatial;
+render_mode cull_back, fog_disabled;
+#include "common.gdshaderinc"
+uniform float piece = 0.0;    // 1: the falling piece
+varying flat vec4 inst;       // rgb the colour, a a seed
+varying vec3 op;
+varying vec3 on;
+void vertex() {
+	inst = INSTANCE_CUSTOM;
+	op = VERTEX;
+	on = NORMAL;
+}
+void fragment() {
+	vec3 col = inst.rgb;
+	float sd = inst.a * 57.0;
+	vec2 uv = face_uv(op, on);
+	float edge = edge_of(op);
+	float brass = COLOR.r;
+	float sc = vnoise(uv * vec2(70.0, 6.0) + sd);
+	vec3 br = mix(vec3(0.62, 0.42, 0.13), vec3(0.86, 0.66, 0.28), sc);
+	float tarn = smoothstep(0.45, 0.75, fbm(uv * 4.0 + sd));
+	br = mix(br, vec3(0.16, 0.20, 0.13), tarn * 0.35);
+	float rimm = max(brass, smoothstep(0.72, 0.76, edge));
+	float guil = 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 24.0 + length(uv) * 60.0);           // engine turning under the enamel
+	vec3 en = col * (0.62 + 0.30 * guil);
+	ALBEDO = mix(en, br, rimm);
+	METALLIC = mix(0.15, 0.9, rimm);
+	ROUGHNESS = mix(0.18, 0.32 + 0.2 * tarn, rimm);
+	EMISSION = en * (0.10 + 0.07 * heat) * (1.0 - rimm) + vec3(1.0, 0.25, 0.04) * rimm * heat * heat * 0.035 * (0.6 + beat);
+	// armed: the piece burns
+	float a = armed * step(0.9, piece);
+	if (a > 0.0) {
+		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
+		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
+	}
+	EMISSION += col * piece * 0.10;
+}

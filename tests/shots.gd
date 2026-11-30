@@ -39,7 +39,7 @@ func game(mode: int) -> void:
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[2]
-	var themes := range(6)
+	var themes := range(Themes.COUNT)
 	if a.size() > 3 and a[3] != "all":
 		themes = []
 		for s in a[3].split(","):
@@ -49,11 +49,12 @@ func _initialize() -> void:
 		states = a[4].split(",")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	await frames(5)
+	while main.state == main.BOOT:
+		await frames(1)
 	main.settings.path = "user://shots.json"
 	for t: int in themes:
 		main.settings.theme = t
-		main.view.set_theme(t)
+		main.set_theme_now(t)
 		for s in states:
 			seed(1)
 			main.view.rng.seed = 1
@@ -89,6 +90,17 @@ func _initialize() -> void:
 					await frames(90)
 					main.view.heat_s = 3.0
 					await frames(2)
+				"drive":                                  # OVERDRIVE, unarmed: the theme pushed all the way
+					await game(Rules.BAKETRIS)
+					fill(8, 2)
+					put(Rules.T, 0, 4, 14)
+					main.ses.game.hold = Rules.I
+					main.ses.smash.inside = true
+					for k in 50:
+						main.ses.energy.e = 1.0
+						main.view.heat_s = 3.0
+						main.view.beat = 0.6
+						await frames(1)
 				"over":
 					await game(Rules.BAKETRIS)
 					fill(6, 5)

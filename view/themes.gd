@@ -1,11 +1,12 @@
 class_name Themes
 extends RefCounted
-## Six themes, each its own block shape and material, lights, sky, surroundings, motes,
+## Thirteen themes (the last seven in themes_more.gd), each its own block shape and material, lights, sky, surroundings, motes,
 ## particles, well and UI. build() makes one under a Node3D; the shaders follow the
 ## global uniforms heat (the energy), beat and armed.
 
-const COUNT := 6
-const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX"]
+const COUNT := 13
+const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
+	"ABYSS", "PAPER", "CLOCKWORK", "CIRCUIT", "TEMPLE", "BAKERY", "COSMOS"]
 # I O T S Z J L
 const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
@@ -13,14 +14,28 @@ const PALETTES := [
 	["ff3f74", "58a8ff", "ffb021", "35e0a8", "a868ff", "b4e032", "ff4d12"],
 	["ff4fb0", "2f9fff", "ffc030", "20e8c0", "8a50ff", "98e830", "ff5a30"],
 	["ff3f9f", "3f9fff", "ffcf2f", "2fefbf", "9f5fff", "9fef2f", "ff5f2f"],
-	["e0588f", "3f93d4", "f0b02c", "36ad95", "8460c0", "8dbb3c", "e2592f"]]
+	["e0588f", "3f93d4", "f0b02c", "36ad95", "8460c0", "8dbb3c", "e2592f"],
+	["ff4f9a", "3f9cff", "ffc23a", "1fe0c0", "a05cff", "a8f03c", "ff6a3a"],
+	["c9446e", "3a78a8", "d99a22", "2a8f7c", "7656a0", "7a9a34", "cf4a26"],
+	["c43f6a", "2f7fc0", "f0b429", "23a08c", "7f4fb8", "8aae2c", "e0531c"],
+	["ff3d8f", "2c95ff", "ffc021", "14d8b0", "9550ff", "93e02a", "ff5a22"],
+	["e8467f", "3c9be0", "f2b52a", "2cc9a0", "9a66e0", "a4d42e", "f0622a"],
+	["f06a9c", "4fa8e0", "f5c542", "3cc0a0", "a070d0", "9ccc44", "e8582c"],
+	["ff3a90", "2f8fff", "ffbe1e", "12e0b8", "9a48ff", "98f028", "ff5420"]]
 const UI := [
-	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "panel": "14110ecc", "line": "6b5a3c"},
-	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "panel": "0a0820c0", "line": "3f7dff"},
-	{"text": "ffe9d0", "dim": "a07a62", "accent": "ff9a2a", "hot": "ff3a10", "panel": "140806cc", "line": "7a2c10"},
-	{"text": "f2fbff", "dim": "86a8bc", "accent": "6fe8ff", "hot": "ff6a8a", "panel": "06182acc", "line": "4a90b8"},
-	{"text": "d8ffe8", "dim": "5f9a86", "accent": "ffe04a", "hot": "ff4a6a", "panel": "04100cdd", "line": "2fbf8f"},
-	{"text": "fff6e6", "dim": "e0c4a6", "accent": "ffb84a", "hot": "e02a4a", "panel": "4a3226e0", "line": "c89a68"}]
+	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "rad": 3, "panel": "14110ecc", "line": "6b5a3c"},
+	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "rad": 10, "panel": "0a0820c0", "line": "3f7dff"},
+	{"text": "ffe9d0", "dim": "a07a62", "accent": "ff9a2a", "hot": "ff3a10", "rad": 0, "panel": "140806cc", "line": "7a2c10"},
+	{"text": "f2fbff", "dim": "86a8bc", "accent": "6fe8ff", "hot": "ff6a8a", "rad": 14, "panel": "06182acc", "line": "4a90b8"},
+	{"text": "d8ffe8", "dim": "5f9a86", "accent": "ffe04a", "hot": "ff4a6a", "rad": 0, "panel": "04100cdd", "line": "2fbf8f"},
+	{"text": "fff6e6", "dim": "e0c4a6", "accent": "ffb84a", "hot": "e02a4a", "rad": 18, "panel": "4a3226e0", "line": "c89a68", "light": true},
+	{"text": "dff8ff", "dim": "6aa0b0", "accent": "4ff0d8", "hot": "ff7a5a", "panel": "02141ccc", "line": "1f7a88", "rad": 22},
+	{"text": "fff8ea", "dim": "d8c4a8", "accent": "ffd27a", "hot": "e8402c", "panel": "3a2c28e0", "line": "b8946a", "rad": 0, "light": true},
+	{"text": "ffeccb", "dim": "b09468", "accent": "f0c060", "hot": "ff5a2a", "panel": "1a1108d8", "line": "a8782c", "rad": 8},
+	{"text": "dcffe8", "dim": "74a886", "accent": "7dff9a", "hot": "ff6a3a", "panel": "03140bd8", "line": "2fa860", "rad": 2},
+	{"text": "fbf6dc", "dim": "a8a880", "accent": "f2d060", "hot": "ff6a2a", "panel": "0d140acc", "line": "6f7a48", "rad": 0},
+	{"text": "fff4e2", "dim": "e8c8a0", "accent": "ffc46a", "hot": "ff5a4a", "panel": "4a2a1ae0", "line": "d09a60", "rad": 18, "light": true},
+	{"text": "f0eaff", "dim": "9a8fc8", "accent": "c8a0ff", "hot": "ff5a7a", "panel": "0a0620cc", "line": "6f5fd0", "rad": 12}]
 # what flies off: gravity, chunk size, glow, spark colour, spark gravity
 const FX := [
 	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
@@ -28,8 +43,15 @@ const FX := [
 	{"grav": 24.0, "size": 0.26, "emis": 0.9, "metal": 0.2, "spark": "ff7a1e", "sgrav": -7.0, "spower": 3.0},
 	{"grav": 26.0, "size": 0.22, "emis": 0.30, "metal": 0.0, "spark": "d8f6ff", "sgrav": 5.0, "spower": 1.6},
 	{"grav": 34.0, "size": 0.25, "emis": 0.6, "metal": 0.0, "spark": "a8ffd8", "sgrav": 0.0, "spower": 1.6},
-	{"grav": 18.0, "size": 0.20, "emis": 0.05, "metal": 0.0, "spark": "fff2b8", "sgrav": 8.0, "spower": 0.9}]
-const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox"]
+	{"grav": 18.0, "size": 0.20, "emis": 0.05, "metal": 0.0, "spark": "fff2b8", "sgrav": 8.0, "spower": 0.9},
+	{"grav": -3.0, "size": 0.20, "emis": 0.5, "metal": 0.0, "spark": "8ff8ff", "sgrav": -10.0, "spower": 1.3},
+	{"grav": 9.0, "size": 0.26, "emis": 0.10, "metal": 0.0, "spark": "ffe8b0", "sgrav": 4.0, "spower": 0.8},
+	{"grav": 30.0, "size": 0.22, "emis": 0.08, "metal": 0.9, "spark": "ffd070", "sgrav": 26.0, "spower": 2.2},
+	{"grav": 20.0, "size": 0.18, "emis": 0.5, "metal": 0.3, "spark": "9dffb8", "sgrav": 0.0, "spower": 2.2},
+	{"grav": 28.0, "size": 0.26, "emis": 0.06, "metal": 0.0, "spark": "ffe890", "sgrav": -2.0, "spower": 1.5},
+	{"grav": 22.0, "size": 0.22, "emis": 0.10, "metal": 0.0, "spark": "fff0d0", "sgrav": 12.0, "spower": 0.9},
+	{"grav": 0.0, "size": 0.20, "emis": 0.7, "metal": 0.2, "spark": "d8c8ff", "sgrav": 0.0, "spower": 2.4}]
+const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos"]
 
 static var _mesh_cache := {}
 
@@ -39,6 +61,10 @@ static func palette(t: int) -> Array[Color]:
 	for h: String in PALETTES[t]:
 		out.append(Color(h))
 	return out
+
+
+static func light(t: int) -> bool:
+	return UI[t].get("light", false)
 
 
 static func ui(t: int, k: String) -> Color:
@@ -55,7 +81,8 @@ static func block_mesh(t: int) -> ArrayMesh:
 		2: m = BlockMesh.paneled(0.48, 0.11, 0.02, 0.07, 0.0, 0.17)
 		3: m = BlockMesh.rounded(0.485, 0.17, 4)
 		4: m = BlockMesh.voxels(0.485, 3, 0.012)
-		_: m = BlockMesh.rounded(0.48, 0.085, 2)
+		5: m = BlockMesh.rounded(0.48, 0.085, 2)
+		_: m = ThemesMore.block_mesh(t)
 	_mesh_cache[t] = m
 	return m
 
@@ -74,6 +101,13 @@ static func block_material(t: int, piece: float) -> ShaderMaterial:
 
 static func chunk_mesh(t: int) -> Mesh:
 	match t:
+		6: return BlockMesh.rounded(0.4, 0.39, 3)           # bubbles
+		7: return BlockMesh.box(Vector3(1.1, 0.8, 0.03))    # scraps of paper
+		8: return BlockMesh.gear(0.6, 8, 0.28)
+		9: return BlockMesh.box(Vector3(0.9, 0.5, 0.2))
+		10: return BlockMesh.rock(5, Vector3.ONE * 0.55, 0.8, 4)
+		11: return BlockMesh.rock(9, Vector3(0.6, 0.45, 0.6), 0.4, 5)   # crumbs
+		12: return BlockMesh.gem(0.5, 0.3)
 		2: return BlockMesh.rock(3, Vector3.ONE * 0.6, 0.7, 4)
 		3:
 			var p := PrismMesh.new()                   # shards
@@ -88,8 +122,6 @@ static func chunk_mesh(t: int) -> Mesh:
 
 # -- the surroundings ---------------------------------------------------------------------
 static func build(t: int, root: Node3D) -> Dictionary:
-	for c in root.get_children():
-		c.queue_free()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -101,9 +133,6 @@ static func build(t: int, root: Node3D) -> Dictionary:
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	var we := WorldEnvironment.new()
-	we.environment = env
-	root.add_child(we)
 	var out := {"env": env, "tick": [], "post": 0.0, "vignette": 0.3, "shadow": true}
 	match t:
 		0: _garage(root, env, out)
@@ -112,6 +141,7 @@ static func build(t: int, root: Node3D) -> Dictionary:
 		3: _glacier(root, env, out)
 		4: _voxel(root, env, out)
 		5: _toybox(root, env, out)
+		_: ThemesMore.build(t, root, env, out)
 	return out
 
 

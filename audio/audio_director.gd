@@ -21,6 +21,7 @@ const DUCK_BOOM := 0.30
 
 var settings: Settings
 var sfx := {}
+var theme_sfx: Array[Dictionary] = []
 var voices := {}
 var players: Array[AudioStreamPlayer] = []
 var next_p := 0
@@ -74,6 +75,11 @@ func _ready() -> void:
 		voices[v] = _load("res://assets/voice/%s.ogg" % v)
 	for n: String in SHARED:
 		sfx[n] = _load("res://assets/sfx/%s.wav" % n)
+	for t in Themes.COUNT:                        # all of them now: a theme change in play loads nothing
+		var d := {}
+		for n: String in SFX:
+			d[n] = _load("res://assets/sfx/t%d_%s.wav" % [t, n])
+		theme_sfx.append(d)
 	apply()
 
 
@@ -84,7 +90,7 @@ func _load(path: String) -> AudioStream:
 func use_theme(t: int) -> void:
 	theme = t
 	for n: String in SFX:
-		sfx[n] = _load("res://assets/sfx/t%d_%s.wav" % [t, n])
+		sfx[n] = theme_sfx[t][n]
 
 
 static func db(v: float) -> float:

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 #include "common.gdshaderinc"
 uniform float fill = 0.0;
 uniform vec3 c0 : source_color = vec3(0.2, 0.8, 0.9);

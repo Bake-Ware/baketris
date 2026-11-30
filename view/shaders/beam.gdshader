@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 #include "common.gdshaderinc"
 void fragment() {
 	float n = fbm(vec2(UV.x * 3.0, UV.y * 6.0 - TIME * 3.5));

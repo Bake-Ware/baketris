@@ -64,21 +64,25 @@ func tick(dt: float) -> void:
 
 
 func col(k: String, a := 1.0) -> Color:
-	var c := Themes.ui(main.settings.theme, k)
+	var c := Themes.ui(main.theme_now, k)
 	c.a *= a
 	return c
 
 
+func light() -> bool:
+	return Themes.light(main.theme_now)
+
+
 func hud_text() -> Color:
-	return Color(1, 0.98, 0.93) if main.settings.theme == 5 else col("text")
+	return Color(1, 0.98, 0.93) if light() else col("text")
 
 
 func hud_dim() -> Color:
-	return Color(1, 0.9, 0.76) if main.settings.theme == 5 else col("text", 0.72)
+	return Color(1, 0.9, 0.76) if light() else col("text", 0.72)
 
 
 func hud_out() -> Color:
-	return Color(0.28, 0.15, 0.10, 0.95) if main.settings.theme == 5 else Color(0, 0, 0, 0.9)
+	return Color(0.28, 0.15, 0.10, 0.95) if light() else Color(0, 0, 0, 0.9)
 
 
 func txt(s: String, x: float, y: float, size_: int, c: Color, align := 0, f: Font = SEMI, outline := 0, oc := Color.BLACK) -> void:
@@ -96,8 +100,8 @@ func panel(r: Rect2, a := 1.0, fill := true) -> void:
 	sb.draw_center = fill
 	sb.border_color = col("line", a * 0.9)
 	sb.set_border_width_all(2)
-	var th: int = main.settings.theme
-	sb.set_corner_radius_all([3, 10, 0, 14, 0, 18][th])
+	var th: int = main.theme_now
+	sb.set_corner_radius_all(Themes.UI[th].rad)
 	sb.corner_detail = 1 if th == 0 else 6
 	draw_style_box(sb, r)
 
@@ -106,7 +110,9 @@ func _draw() -> void:
 	cx = size.x * 0.5
 	var st: int = main.state
 	var M := main
-	if st == M.MENU:
+	if st == M.BOOT:
+		_boot()
+	elif st == M.MENU:
 		_menu()
 	elif st == M.SETTINGS:
 		_settings()
@@ -153,7 +159,7 @@ func _hud() -> void:
 	panel(nr, 1.0, false)
 	txt("NEXT", nr.position.x + 12, nr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
 	var y := 250.0
-	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if main.settings.theme != 5 else Color("ffd089"), 1, HEAVY, 8, hud_out())
+	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if not light() else Color("ffd089"), 1, HEAVY, 8, hud_out())
 	y += 44
 	var rows := [["SCORE", num(roundi(score_v))], ["LINES", str(g.lines) + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")]]
 	if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS:
@@ -252,7 +258,7 @@ func _ready_txt() -> void:
 
 
 func _dim(a: float) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, a) if main.settings.theme != 5 else Color(0.18, 0.11, 0.08, a * 0.8))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, a) if not light() else Color(0.18, 0.11, 0.08, a * 0.8))
 
 
 func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -> void:
@@ -266,11 +272,11 @@ func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -
 			var yy := y + i * step
 			draw_colored_polygon(PackedVector2Array([Vector2(x0 + sk, yy - sz * 0.95), Vector2(x0 + w + 48 + sk, yy - sz * 0.95),
 				Vector2(x0 + w + 48 - sk, yy + sz * 0.32), Vector2(x0 - sk, yy + sz * 0.32)]), col("accent", 0.95))
-			var dark := Color(0.06, 0.04, 0.04) if main.settings.theme != 5 else Color(1, 0.97, 0.9)
+			var dark := Color(0.06, 0.04, 0.04) if not light() else Color(1, 0.97, 0.9)
 			txt(s, x, yy, sz + 8, dark, align, HEAVY)
 		else:
-			var lc := Color(1, 0.97, 0.9) if main.settings.theme == 5 else col("text")
-			txt(s, x, y + i * step, sz, lc, align, HEAVY, 8, Color(0, 0, 0, 0.75) if main.settings.theme != 5 else Color(0.25, 0.14, 0.1, 0.9))
+			var lc := Color(1, 0.97, 0.9) if light() else col("text")
+			txt(s, x, y + i * step, sz, lc, align, HEAVY, 8, Color(0, 0, 0, 0.75) if not light() else Color(0.25, 0.14, 0.1, 0.9))
 
 
 func _title(x: float, y: float, sz: int) -> void:
@@ -288,6 +294,14 @@ func _title(x: float, y: float, sz: int) -> void:
 		px += HEAVY.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x - 2
 
 
+func _boot() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03))
+	_title(cx - 235, 400, 128)
+	var k: float = clampf(main.boot_i / (Themes.COUNT * 3.0), 0, 1)
+	draw_rect(Rect2(cx - 220, 470, 440, 8), Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(cx - 220, 470, 440 * k, 8), Color("ffb84a"))
+
+
 func _menu() -> void:
 	_title(70, 165, 128)
 	_items(main.MENU_ITEMS, 92, 262, 60, 40)
@@ -296,29 +310,29 @@ func _menu() -> void:
 	if d != "":
 		var m: int = main.MENU_MODE[main.sel]
 		var b: int = main.settings.bests[m]
-		var lc := Color(1, 0.97, 0.9) if main.settings.theme == 5 else col("text")
-		var oc := Color(0, 0, 0, 0.85) if main.settings.theme != 5 else Color(0.25, 0.14, 0.1, 0.95)
+		var lc := Color(1, 0.97, 0.9) if light() else col("text")
+		var oc := Color(0, 0, 0, 0.85) if not light() else Color(0.25, 0.14, 0.1, 0.95)
 		txt(d, 92, 742, 25, lc, 0, SEMI, 8, oc)
 		if b:
 			txt("BEST  " + (ftime(b) if m == Rules.SPRINT else num(b)), 92, 774, 22, col("accent"), 0, SEMI, 8, oc)
-	txt("A  PICK     THEME: " + Themes.NAMES[main.settings.theme], size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
+	txt("A  PICK     THEME: " + Themes.NAMES[main.theme_now], size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
 
 
 func _settings() -> void:
 	panel(Rect2(48, 30, 640, 744))
 	txt("SETTINGS", 80, 84, 46, col("accent"), 0, HEAVY)
-	var y := 124.0
+	var y := 122.0
 	for i in main.ROWS.size():
 		var on: bool = i == main.sel
 		var row: String = main.ROWS[i]
 		if on:
-			draw_rect(Rect2(60, y - 25, 616, 35), col("accent", 0.28))
-			draw_rect(Rect2(60, y - 25, 6, 35), col("accent"))
-		txt(row, 84, y, 25, col("text") if on else col("text", 0.8), 0)
+			draw_rect(Rect2(60, y - 23, 616, 31), col("accent", 0.28))
+			draw_rect(Rect2(60, y - 23, 6, 31), col("accent"))
+		txt(row, 84, y, 23, col("text") if on else col("text", 0.8), 0)
 		var v: String = main.value(row)
 		if v != "":
-			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 25, col("accent") if on else col("dim"), 2)
-		y += 37
+			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
+		y += 33
 	txt("B  BACK", size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
 
 
@@ -335,7 +349,7 @@ func _controls() -> void:
 
 func _list_screen(title: String, list: Array, y: float) -> void:
 	_dim(0.6)
-	_extrude(title, cx, 230, 92, col("accent") if main.settings.theme != 5 else Color("ffd089"), 6)
+	_extrude(title, cx, 230, 92, col("accent") if not light() else Color("ffd089"), 6)
 	_items(list, cx, y, 66, 44, 1)
 
 
@@ -343,8 +357,8 @@ func _over() -> void:
 	var a := clampf(main.over_t * 1.6, 0, 1)
 	_dim(0.62 * a)
 	var g: Rules = main.ses.game
-	var light := Color(1, 0.97, 0.9) if main.settings.theme == 5 else col("text")
-	_extrude("FINISHED" if g.won else "GAME OVER", cx, 190, 96, col("accent") if main.settings.theme != 5 else Color("ffd089"), 6)
+	var light := Color(1, 0.97, 0.9) if light() else col("text")
+	_extrude("FINISHED" if g.won else "GAME OVER", cx, 190, 96, col("accent") if not light() else Color("ffd089"), 6)
 	var big := ftime(g.time_ms) if g.mode == Rules.SPRINT and g.won else num(g.score)
 	txt(big, cx, 290, 76, light, 1, HEAVY, 10)
 	if main.new_best:

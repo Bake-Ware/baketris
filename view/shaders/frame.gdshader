@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode fog_disabled;
 #include "common.gdshaderinc"
 uniform vec3 base : source_color = vec3(0.08);
 uniform vec3 glow : source_color = vec3(0.3, 0.6, 1.0);

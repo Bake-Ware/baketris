@@ -42,7 +42,7 @@ func frames(n: int) -> void:
 
 func setup(theme: int, smash: bool, wait: int) -> void:
 	main.settings.theme = theme
-	main.view.set_theme(theme)
+	main.set_theme_now(theme)
 	main.start_game(Rules.ZEN if smash else Rules.BAKETRIS)
 	main.ready_t = 0
 	main.view.menu_k = 0.0
@@ -108,6 +108,8 @@ func _initialize() -> void:
 	out = OS.get_cmdline_user_args()[2]
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	while main.state == main.BOOT or main.state == null:
+		await process_frame
 	await frames(5)
 	main.settings.path = "user://art.json"
 	await setup(1, false, 9)

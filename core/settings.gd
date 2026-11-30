@@ -21,7 +21,10 @@ var shake := 2
 var haptics := true
 var energy := true
 var smash_all := false             # the smash in Marathon / Sprint / Ultra too
-var theme := 0
+var theme := 0                     # the picked theme
+var theme_cycle := 0               # ThemeCycle's OFF, EACH_GAME, EVERY_10
+var theme_shuffle := false
+var theme_at := 0                  # where the cycle has got to
 var song := 0
 var vol_master := 10
 var vol_music := 7
@@ -31,9 +34,9 @@ var vol_voice := 10
 var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
-const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "theme", "song",
+const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
 	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice"]
-const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 5], "song": [0, 6],
+const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 12], "theme_cycle": [0, 2], "theme_at": [0, 12], "song": [0, 6],
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10]}
 
 func arr() -> int:

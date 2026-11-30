@@ -156,7 +156,7 @@ def theme(t):
         for k in range(1, 5):
             w[f"c{k}"] = clip(mix(cr(mix(arp(UP[:k + 2], 0.04, "sq", 0.28), noise(0.14 + 0.05 * k, 200, 9000, 0.5, 6))), boom(0.3 + 0.08 * k, 90, 30, 0.8)), 1.3)
         w["kaboom"] = clip(mix(cr(noise(1.4, 60, 7000, 1.0, 3.4), 3, 7), cr(tone(0.7, 72, 25, "sq", 0.6, 3), 4, 4), boom(1.2, 58, 20, 1.0, 2.4)), 1.8)
-    else:                                                  # TOYBOX: wood and pops
+    elif t == 5:                                           # TOYBOX: wood and pops
         knock = lambda f, d, v: mix(tone(d, f * 1.15, f, "sin", v, 9), tone(d * 0.6, f * 2.7, f * 2.6, "sin", v * 0.4, 12), noise(0.008, 800, 6000, v * 0.5, 6))
         w["move"] = knock(900, 0.04, 0.22)
         w["rot"] = mix(tone(0.09, 300, 740, "sin", 0.28, 3), knock(1200, 0.03, 0.1))
@@ -166,6 +166,84 @@ def theme(t):
         for k in range(1, 5):
             w[f"c{k}"] = clip(mix(boom(0.4, 100, 40, 0.8, 5), *[(tone(0.06, 400 + 150 * i, 1200 + 300 * i, "sin", 0.3, 3), 0.045 * i) for i in range(k + 3)], *[(knock(520 * 1.19 ** i, 0.09, 0.25), 0.05 * i) for i in range(k + 2)]), 1.4)
         w["kaboom"] = clip(mix(tone(0.7, 90, 300, "sin", 0.4, 2), boom(1.5, 74, 20, 1.1, 2.2), noise(0.9, 80, 1500, 0.7, 4), *[(knock(250 + rng.random() * 900, 0.1, 0.4), rng.random() * 0.8) for _ in range(22)]), 2.0)
+    elif t == 6:                                           # ABYSS: bubbles, sonar, deep thuds
+        blub = lambda f, d, v: tone(d, f, f * 2.2, "sin", v, 3)
+        deep = lambda x: np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / SR) / 2600) ** 4), len(x))
+        w["move"] = blub(700, 0.03, 0.22)
+        w["rot"] = mix(blub(500, 0.06, 0.28), (blub(820, 0.05, 0.16), 0.03))
+        w["hold"] = echo(tone(0.12, 1250, 1240, "sin", 0.22, 3), 0.12, 0.45, 3)
+        w["lock"] = mix(deep(noise(0.12, 60, 900, 0.6, 5)), boom(0.16, 120, 50, 0.6, 5), (blub(600, 0.05, 0.14), 0.07))
+        w["hard"] = clip(mix(deep(noise(0.02, 400, 4000, 0.7, 4)), (boom(0.5, 105, 28, 1.2, 4), 0.028), (deep(noise(0.25, 50, 900, 0.9, 5)), 0.028), *[(blub(350 + 120 * i, 0.07, 0.16), 0.12 + 0.05 * i) for i in range(4)]), 1.7)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.6 + 0.1 * k, 85, 24, 1.0, 3.5), deep(noise(0.5 + 0.1 * k, 60, 1500, 0.6, 4)), *[(blub(420 * 1.2 ** i, 0.09, 0.26), 0.055 * i) for i in range(k + 4)], (echo(tone(0.16, UP[k], UP[k], "sin", 0.2, 3), 0.14, 0.45, 3), 0.1)), 1.5)
+        w["kaboom"] = clip(mix(boom(2.2, 66, 16, 1.2, 1.8), deep(noise(2.0, 40, 1100, 1.1, 2.8)), *[(blub(200 + 700 * rng.random(), 0.10, 0.3), 0.2 + 1.4 * rng.random()) for _ in range(26)]), 2.1)
+    elif t == 7:                                           # PAPER: flicks, tears, a wood block
+        flick = lambda v, d=0.03: noise(d, 1800, 11000, v, 6)
+        tear = lambda d, v: mix(*[(noise(0.02, 1500, 9000, v * (0.5 + rng.random() * 0.5), 4), d * i / 14) for i in range(14)])
+        wood = lambda f, d, v: mix(tone(d, f * 1.1, f, "sin", v, 9), tone(d * 0.5, f * 2.4, f * 2.4, "sin", v * 0.3, 12))
+        w["move"] = flick(0.22, 0.02)
+        w["rot"] = mix(flick(0.26), (flick(0.2), 0.03))
+        w["hold"] = tear(0.12, 0.28)
+        w["lock"] = mix(wood(420, 0.08, 0.5), flick(0.25))
+        w["hard"] = clip(mix(flick(0.5, 0.025), (wood(190, 0.22, 1.0), 0.028), (boom(0.26, 125, 44, 0.9, 6), 0.028), (noise(0.16, 500, 6000, 0.45, 6), 0.03)), 1.5)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.4, 100, 38, 0.8, 5), tear(0.16 + 0.07 * k, 0.5), *[(bell(0.5, 587 * 1.122 ** (i * 2), 0.16, ((1, 1), (2.0, .3), (3.0, .1))), 0.06 * i) for i in range(k + 1)]), 1.4)
+        w["kaboom"] = clip(mix(boom(1.5, 78, 22, 1.1, 2.4), noise(1.1, 300, 5000, 0.7, 4), tear(0.7, 0.7), *[(wood(160 + 60 * i, 0.25, 0.4), 0.09 * i) for i in range(6)]), 1.9)
+    elif t == 8:                                           # CLOCKWORK: ticks, ratchets, struck brass
+        tick = lambda f, v: mix(bell(0.03, f, v, ((1, 1), (1.6, .6), (2.9, .3))), noise(0.005, 2500, 12000, v, 4))
+        brass = lambda f, d, v: bell(d, f, v, ((1, 1), (2.0, .5), (2.7, .45), (4.1, .25), (5.4, .15)))
+        w["move"] = tick(2600, 0.2)
+        w["rot"] = mix(tick(1900, 0.22), (tick(2300, 0.2), 0.025), (tick(2700, 0.18), 0.05))
+        w["hold"] = mix(*[(tick(1500 + 130 * i, 0.18), 0.018 * i) for i in range(7)])
+        w["lock"] = mix(tick(1200, 0.35), brass(330, 0.15, 0.25), boom(0.1, 130, 55, 0.5, 6))
+        w["hard"] = clip(mix(tick(2100, 0.6), (boom(0.36, 115, 32, 1.1, 5), 0.028), (brass(196, 0.5, 0.45), 0.028), (noise(0.1, 150, 2200, 0.8, 7), 0.028), *[(tick(1700, 0.16), 0.1 + 0.03 * i) for i in range(3)]), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.5, 85, 28, 0.9, 4), *[(tick(1500 + 200 * i, 0.25), 0.02 * i) for i in range(k * 3)], *[(brass(392 * 1.26 ** i, 0.6, 0.22), 0.07 * i) for i in range(k + 1)]), 1.5)
+        w["kaboom"] = clip(mix(boom(1.9, 74, 18, 1.1, 2.1), noise(1.4, 70, 2600, 0.9, 3.4), noise(1.2, 3000, 10000, 0.35, 2.5), *[(brass(140 + 500 * rng.random(), 0.8, 0.25), 0.9 * rng.random()) for _ in range(12)], *[(tick(1200 + 2000 * rng.random(), 0.3), 1.2 * rng.random()) for _ in range(20)]), 2.1)
+    elif t == 9:                                           # CIRCUIT: relays, data chirps, a transformer's hum
+        rel = lambda v: mix(noise(0.006, 1500, 9000, v, 3), (tone(0.02, 1800, 1500, "tri", v * 0.4, 6), 0.004))
+        chirp = lambda f0, f1, d, v: tone(d, f0, f1, "sq", v, 2)
+        w["move"] = mix(rel(0.16), chirp(2400, 2500, 0.012, 0.06))
+        w["rot"] = mix(rel(0.2), (chirp(1600, 2600, 0.03, 0.1), 0.008))
+        w["hold"] = seq(chirp(900, 900, 0.03, 0.14), chirp(1350, 1350, 0.03, 0.14), chirp(1800, 1800, 0.04, 0.14))
+        w["lock"] = mix(rel(0.45), boom(0.1, 140, 60, 0.5, 6))
+        w["hard"] = clip(mix(rel(0.7), (boom(0.34, 120, 34, 1.1, 5), 0.028), (tone(0.22, 100, 100, "saw", 0.3, 5), 0.028), (noise(0.08, 300, 5000, 0.8, 7), 0.028), (chirp(3000, 300, 0.07, 0.12), 0.03)), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.5, 90, 28, 0.9, 4), crackle(0.3 + 0.1 * k, 20 + 18 * k, 0.7), *[(chirp(UP[i], UP[i] * 1.5, 0.06, 0.18), 0.045 * i) for i in range(k + 2)]), 1.5)
+        w["kaboom"] = clip(mix(tone(0.9, 100, 60, "saw", 0.45, 2), boom(1.7, 78, 16, 1.1, 2), noise(1.4, 80, 4000, 0.9, 3.5), crackle(1.5, 180, 1.0), (tone(0.8, 2400, 80, "saw", 0.18, 3), 0.02)), 2.2)
+    elif t == 10:                                          # TEMPLE: stone on stone, drums, a shell horn
+        drum = lambda f, d, v: mix(tone(d, f * 1.7, f, "sin", v, 6), noise(0.03, 200, 2500, v * 0.4, 7))
+        grind = lambda d, v: noise(d, 120, 1400, v, 2) * (0.6 + 0.4 * np.sin(np.arange(int(SR * d)) * 0.011))
+        w["move"] = mix(drum(520, 0.04, 0.2), noise(0.02, 600, 4000, 0.14, 6))
+        w["rot"] = grind(0.07, 0.4)
+        w["hold"] = mix(drum(180, 0.16, 0.45), (drum(240, 0.14, 0.4), 0.08))
+        w["lock"] = mix(drum(150, 0.14, 0.6), noise(0.08, 150, 1800, 0.5, 6))
+        w["hard"] = clip(mix(noise(0.02, 500, 5000, 0.6, 4), (drum(72, 0.5, 1.2), 0.028), (grind(0.18, 0.8), 0.03), (noise(0.2, 60, 1000, 0.9, 6), 0.028), (crackle(0.3, 14, 0.5), 0.06)), 1.7)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(*[(drum(95 + 18 * i, 0.4, 0.8), 0.09 * i) for i in range(k + 1)], noise(0.5, 80, 1600, 0.6, 4), (tone(0.35 + 0.1 * k, 294, 294, "tri", 0.3, 1.5), 0.05), (tone(0.35 + 0.1 * k, 441, 441, "tri", 0.2, 1.5), 0.05)), 1.5)
+        w["kaboom"] = clip(mix(drum(52, 2.0, 1.3), noise(2.0, 40, 1300, 1.1, 2.6), crackle(1.8, 120, 0.8), *[(drum(80 + 20 * (i % 3), 0.5, 0.7), 0.16 * i) for i in range(6)]), 2.2)
+    elif t == 11:                                          # BAKERY: pots, dough, an oven bell
+        pot = lambda f, d, v: bell(d, f, v, ((1, 1), (1.47, .5), (2.09, .4), (2.9, .2)))
+        dough = lambda v: mix(tone(0.09, 210, 85, "sin", v, 5), noise(0.05, 100, 900, v * 0.6, 6))
+        w["move"] = pot(1500, 0.04, 0.14)
+        w["rot"] = mix(tone(0.08, 320, 620, "sin", 0.26, 3), pot(2100, 0.05, 0.08))
+        w["hold"] = mix(pot(1175, 0.2, 0.2), (pot(1568, 0.22, 0.2), 0.07))
+        w["lock"] = dough(0.7)
+        w["hard"] = clip(mix(pot(900, 0.03, 0.5), (dough(1.0), 0.028), (boom(0.3, 125, 42, 1.0, 6), 0.028), (pot(330, 0.3, 0.3), 0.03)), 1.5)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.4, 100, 38, 0.8, 5), noise(0.25, 1500, 7000, 0.22, 4), *[(pot(660 * 1.189 ** (i * 2), 0.5, 0.22), 0.06 * i) for i in range(k + 2)]), 1.4)
+        w["kaboom"] = clip(mix(boom(1.6, 78, 20, 1.1, 2.2), noise(1.2, 80, 2500, 0.8, 3.6), (bell(1.4, 1568, 0.3, ((1, 1), (2.0, .4), (3.0, .2))), 0.1), *[(pot(300 + 1200 * rng.random(), 0.4, 0.28), 0.9 * rng.random()) for _ in range(14)]), 1.9)
+    elif t == 12:                                          # COSMOS: warps and crystal
+        cry = lambda f, d, v: bell(d, f, v, ((1, 1), (2.0, .5), (3.01, .3), (4.02, .15)))
+        w["move"] = echo(tone(0.02, 1500, 1400, "sin", 0.16, 4), 0.07, 0.4, 2)
+        w["rot"] = mix(tone(0.07, 2200, 500, "tri", 0.22, 3), cry(2637, 0.1, 0.08))
+        w["hold"] = echo(tone(0.16, 240, 1900, "sin", 0.22, 1), 0.09, 0.35, 3)
+        w["lock"] = echo(boom(0.12, 170, 60, 0.6, 6), 0.11, 0.35, 2)
+        w["hard"] = clip(echo(mix(tone(0.03, 2400, 900, "tri", 0.4, 3), (boom(0.36, 118, 28, 1.1, 5), 0.028), (noise(0.1, 100, 1800, 0.7, 8), 0.028), (cry(1568, 0.3, 0.16), 0.03)), 0.14, 0.3, 2), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(echo(mix(tone(0.3 + 0.1 * k, 260, 1800 + 300 * k, "tri", 0.22, 2), boom(0.5, 80, 24, 0.9, 4), *[(cry(1047 * 1.335 ** i, 0.5, 0.14), 0.06 * i) for i in range(k + 1)]), 0.15, 0.35, 3), 1.5)
+        swell = noise(0.45, 200, 5000, 0.6, 4)[::-1]
+        w["kaboom"] = clip(echo(mix(swell * 0.8, (mix(boom(1.8, 72, 15, 1.2, 2), noise(1.4, 60, 2400, 0.9, 3.2), tone(1.0, 900, 60, "saw", 0.2, 3)), 0.1)), 0.21, 0.3, 3), 2.0)
     return w
 
 
@@ -203,7 +281,7 @@ def save(name, x):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for t in range(6):
+    for t in range(13):
         for k, v in theme(t).items():
             r = save(f"t{t}_{k}", v)
             if k in ("move", "hard", "kaboom"):

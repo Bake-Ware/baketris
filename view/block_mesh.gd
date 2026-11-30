@@ -102,6 +102,142 @@ static func voxels(h: float, n: int, gap: float) -> ArrayMesh:
 	return st.commit()
 
 
+## A cube, chamfered (bev), each face a stack of square rings: [[inset, height], ...] from
+## the edge in, flat between.
+static func profiled(h: float, bev: float, rings: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var o := h - bev
+	for f: Array in AX:
+		var u: Vector3 = f[0]
+		var v: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		for s: Array in [[u, v], [v, -u], [-u, -v], [-v, u]]:
+			var a: Vector3 = s[0]
+			var b: Vector3 = s[1]
+			var e := o
+			var z := h
+			for r: Array in rings:
+				var e2: float = e - r[0]
+				var z2: float = h + r[1]
+				_quad(st, w * z + a * e - b * e, w * z + a * e + b * e, w * z2 + a * e2 + b * e2, w * z2 + a * e2 - b * e2)
+				e = e2
+				z = z2
+			_tri(st, w * z + a * e - b * e, w * z + a * e + b * e, w * z)
+			_quad(st, w * h + a * o + b * o, w * h + a * o - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o)
+			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
+			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
+	st.generate_normals()
+	return st.commit()
+
+
+## A cut stone: chamfered, each face rising in eight facets to an octagonal table.
+static func gem(h: float, rise := 0.06) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bev := h * 0.26
+	var o := h - bev
+	var ta := o * 0.80
+	var tb := o * 0.36
+	var z2 := h + rise * h
+	for f: Array in AX:
+		var u: Vector3 = f[0]
+		var v: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		for s: Array in [[u, v], [v, -u], [-u, -v], [-v, u]]:
+			var a: Vector3 = s[0]
+			var b: Vector3 = s[1]
+			var c1 := w * h + a * o - b * o
+			var c2 := w * h + a * o + b * o
+			var t1 := w * z2 + a * ta - b * tb
+			var t2 := w * z2 + a * ta + b * tb
+			var t3 := w * z2 + a * tb + b * ta
+			_quad(st, c1, c2, t2, t1)
+			_tri(st, c2, t3, t2)
+			_tri(st, t1, t2, w * z2)
+			_tri(st, t2, t3, w * z2)
+			_quad(st, w * h + a * o + b * o, w * h + a * o - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o)
+			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
+			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
+	st.generate_normals()
+	return st.commit()
+
+
+## Folded paper: each face a pinwheel of eight creased triangles.
+static func origami(h: float, out := 0.05, fold := 0.045) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in AX:
+		var u: Vector3 = f[0]
+		var v: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		var mid := w * (h + out)
+		for s: Array in [[u, v], [v, -u], [-u, -v], [-v, u]]:
+			var a: Vector3 = s[0]
+			var b: Vector3 = s[1]
+			var c1 := (w + a - b) * h
+			var c2 := (w + a + b) * h
+			var m := (w + a) * (h - fold)
+			_tri(st, c1, m, mid)
+			_tri(st, m, c2, mid)
+	st.generate_normals()
+	return st.commit()
+
+
+static func gear(r: float, teeth: int, thick: float, hole := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	for k in teeth:
+		for j: Array in [[0.0, 0.80], [0.22, 0.80], [0.32, 1.0], [0.68, 1.0], [0.78, 0.80]]:
+			var ang: float = TAU * (k + j[0]) / teeth
+			pts.append(Vector3(cos(ang), sin(ang), 0) * r * j[1])
+	var z := Vector3(0, 0, thick * 0.5)
+	var n := pts.size()
+	for i in n:
+		var p: Vector3 = pts[i]
+		var q: Vector3 = pts[(i + 1) % n]
+		_quad(st, p - z, q - z, q + z, p + z)
+		if hole > 0.0:
+			var pi_ := p.normalized() * hole
+			var qi := q.normalized() * hole
+			_quad(st, p + z, q + z, qi + z, pi_ + z)
+			_quad(st, q - z, p - z, pi_ - z, qi - z)
+			_quad(st, q - z - q + qi, p - z - p + pi_, pi_ + z, qi + z)
+		else:
+			_tri(st, p + z, q + z, z)
+			_tri(st, q - z, p - z, -z)
+	st.generate_normals()
+	return st.commit()
+
+
+## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader.
+static func merge(parts: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := 0
+	for p: Array in parts:
+		var arr: Array = p[0].surface_get_arrays(0)
+		var x: Transform3D = p[1]
+		var nb := x.basis.inverse().transposed()
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		for i in vs.size():
+			st.set_color(p[2])
+			st.set_normal((nb * ns[i]).normalized())
+			st.set_uv(Vector2(vs[i].x + 0.5, 0.5 - vs[i].y))
+			st.add_vertex(x * vs[i])
+		var ix: Variant = arr[Mesh.ARRAY_INDEX]
+		if ix != null and ix.size():
+			for i: int in ix:
+				st.add_index(base + i)
+		else:
+			for i in vs.size():
+				st.add_index(base + i)
+		base += vs.size()
+	return st.commit()
+
+
 static func box(size: Vector3) -> BoxMesh:
 	var m := BoxMesh.new()
 	m.size = size

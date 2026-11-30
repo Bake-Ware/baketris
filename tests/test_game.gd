@@ -18,6 +18,8 @@ func tap(b: int, n := 2) -> void:
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	while main.state == main.BOOT or main.state == null:
+		await process_frame
 	await frames(3)
 	main.settings.path = "user://test_game.json"
 	main.settings.bests = [0, 0, 0, 0, 0]
@@ -26,6 +28,7 @@ func _initialize() -> void:
 	await overdrive()
 	music()
 	await themes()
+	await cycling()
 	await soak()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("game"))
@@ -228,7 +231,7 @@ func themes() -> void:
 	for t in Themes.COUNT:
 		main.settings.theme = t
 		main.audio.use_theme(t)
-		main.view.set_theme(t)
+		main.set_theme_now(t)
 		await frames(3)
 		for n: String in AudioDirector.SFX:
 			TestLib.ok(main.audio.sfx[n] != null, "theme %d sfx %s" % [t, n])
@@ -236,8 +239,76 @@ func themes() -> void:
 	main.view.set_theme(0)
 	main.settings.theme = 0
 
+func cycling() -> void:
+	var s: Settings = main.settings
+	s.theme_shuffle = false
+	main.set_theme_now(3)
+	s.theme = 3
+	s.theme_cycle = ThemeCycle.EACH_GAME
+	for want in [4, 5, 6]:
+		await play(Rules.SPRINT)
+		TestLib.eq([main.theme_now, main.view.theme, main.audio.theme, s.theme_at], [want, want, want, want], "EACH GAME")
+	for mode in 5:
+		main.set_theme_now(11)
+		s.theme_cycle = ThemeCycle.EVERY_10
+		await play(mode)
+		TestLib.eq(main.theme_now, 11, "EVERY 10: starts where it was")
+		var g: Rules = main.ses.game
+		for k in 2:
+			g.grid.fill(0)
+			for c in 9:
+				g.grid[c] = 1
+			g.grid[10] = 1
+			g.lines = 9 + k * 10
+			g.cur = Rules.I
+			g.rot = 1
+			g.px = 7
+			g.py = 18
+			main.ses.clock += 500
+			main.ses.press("hard")
+			await frames(1)
+			TestLib.eq(main.view.theme, 12 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
+			TestLib.ok(g.cur >= 0 and main.view.piece_mm.multimesh.visible_instance_count >= 4, "the piece is still drawn")
+			TestLib.ok(main.state == main.PLAY and not main.ses.busy(), "and play has not stopped")
+			await frames(40)
+		# a blast that passes ten waits for it to be over
+		if mode == Rules.BAKETRIS or mode == Rules.ZEN:
+			g.grid.fill(0)
+			for r in 4:
+				for c in 9:
+					g.grid[r * 10 + c] = 2
+			for c in 7:
+				g.grid[50 + c] = 3
+			g.lines = 27
+			g.cur = Rules.I
+			g.rot = 1
+			g.px = 7
+			g.py = 18
+			main.ses.clock += 500
+			main.ses.press("hard")
+			await frames(20)
+			TestLib.ok(main.ses.busy() and main.view.theme == 0, "not during the blast")
+			for k in 300:
+				if not main.ses.busy():
+					break
+				await frames(1)
+			await frames(2)
+			TestLib.eq(main.view.theme, 1, "right after it")
+		main.go_menu()
+		await frames(3)
+	s.theme_cycle = ThemeCycle.OFF
+	s.theme = 2
+	await play(Rules.ZEN)
+	TestLib.eq(main.theme_now, 2, "OFF: back to the picked one")
+	main.go_menu()
+	await frames(2)
+	TestLib.ok(main.view.built.size() == Themes.COUNT, "every theme was built at the start")
+
+
 func soak() -> void:
 	main.settings.smash_all = true
+	main.settings.theme_cycle = ThemeCycle.EVERY_10
+	main.settings.theme_shuffle = true
 	for mode in 5:
 		await play(mode)
 		var bot := Bot.new()

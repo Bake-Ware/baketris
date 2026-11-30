@@ -1,10 +1,10 @@
 extends Node
 ## Baketris: the game's states, the pad, and what each event sounds and shows like.
 
-enum { MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
+enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
-const ROWS := ["THEME", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "TEST VOICE",
+const ROWS := ["THEME", "THEME CYCLE", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
 const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
 const OVER_ITEMS := ["AGAIN", "MENU"]
@@ -22,7 +22,11 @@ var view: BoardView
 var ui: GameUI
 var audio: AudioDirector
 var bot := Bot.new()
-var state := MENU
+var state := BOOT
+var boot_i := 0
+var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
+var cycle := ThemeCycle.new(Themes.COUNT)
+var next_theme := -1                  # a switch waiting for the blast to be over
 var back_to := MENU                   # where SETTINGS returns
 var sel := 0
 var mode := Rules.BAKETRIS
@@ -53,7 +57,8 @@ func _ready() -> void:
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
-	audio.use_theme(settings.theme)
+	theme_now = settings.theme_at if settings.theme_cycle else settings.theme
+	audio.use_theme(theme_now)
 	var ul := CanvasLayer.new()
 	ul.layer = 1
 	add_child(ul)
@@ -72,7 +77,18 @@ func _ready() -> void:
 	view.post = rect.material
 	view.shake_m = SHAKE[settings.shake]
 	view.show_ghost = settings.ghost
-	view.setup(ses, settings.theme)
+	view.snap = SubViewport.new()
+	view.snap.size = get_viewport().get_visible_rect().size
+	view.snap.disable_3d = true
+	view.snap.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var tr := TextureRect.new()
+	tr.texture = get_viewport().get_texture()
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.snap.add_child(tr)
+	add_child(view.snap)
+	view.setup(ses, theme_now)
 	ses.moved.connect(func() -> void: moved_snd = true)
 	ses.rotated.connect(func() -> void: audio.play("rot", 0.5))
 	ses.held.connect(func() -> void:
@@ -87,9 +103,34 @@ func _ready() -> void:
 	ses.blast_started.connect(_on_blast)
 	ses.blast_landed.connect(_on_landed)
 	ses.zen_topped.connect(_on_zen)
-	ui.fade = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	go_menu()
+	for i in 60:                                       # something on every material while they warm
+		ses.game.grid[i] = 1 + i % 7
+
+
+## Every theme built and drawn once, behind the loading screen, so none is built in play.
+func _boot() -> void:
+	var t := boot_i / 3
+	if boot_i % 3 == 0 and t < Themes.COUNT:
+		view.set_theme((theme_now + 1 + t) % Themes.COUNT, true)
+		if t == 0:
+			ses.game.next_piece()
+	boot_i += 1
+	if boot_i > Themes.COUNT * 3 + 2:
+		ses.game.grid.fill(0)
+		ui.fade = 1.0
+		go_menu()
+
+
+func set_theme_now(t: int, gently := false) -> void:
+	theme_now = t
+	settings.theme_at = t
+	audio.use_theme(t)
+	if gently:
+		view.switch_theme(t)
+		ui.toast(Themes.NAMES[t])
+	else:
+		view.set_theme(t)
 
 
 # -- states ----------------------------------------------------------------------------------
@@ -109,6 +150,12 @@ func go_menu() -> void:
 func start_game(m: int) -> void:
 	mode = m
 	demo = false
+	next_theme = -1
+	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle)
+	if th != theme_now:
+		set_theme_now(th)
+	if settings.theme_cycle:
+		settings.save()
 	state = READY
 	ready_t = 1300.0
 	go_played = false
@@ -171,6 +218,8 @@ func _process(delta: float) -> void:
 	moved_snd = false
 	_nav_repeat(dt)
 	match state:
+		BOOT:
+			_boot()
 		READY:
 			ready_t -= ms
 			if ready_t <= 500 and not go_played:
@@ -183,6 +232,9 @@ func _process(delta: float) -> void:
 		PLAY:
 			ses.tick(ms)
 			audio.want_layers = ses.heat
+			if next_theme >= 0 and not ses.busy():
+				set_theme_now(next_theme, true)
+				next_theme = -1
 		OVER:
 			over_t += dt
 		MENU, SETTINGS, CONTROLS:
@@ -209,12 +261,14 @@ func _on_hard(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
 
 
 func _on_locked(i: Dictionary) -> void:
+	if not demo and cycle.lines(settings.theme_cycle, ses.game.lines):
+		next_theme = cycle.next(theme_now, settings.theme_shuffle)
 	var names := ["", "SINGLE", "DOUBLE", "TRIPLE", "BAKETRIS!"]
 	var c: int = i.cleared
 	var lines := []
-	var w := Themes.ui(settings.theme, "text")
-	var hot := Themes.ui(settings.theme, "hot")
-	var acc := Themes.ui(settings.theme, "accent")
+	var w := Themes.ui(theme_now, "text")
+	var hot := Themes.ui(theme_now, "hot")
+	var acc := Themes.ui(theme_now, "accent")
 	if i.spin > 0:
 		lines.append(["T-SPIN" if i.spin == 2 else "T-SPIN MINI", view.pal_ui[Rules.T]])
 		if c > 0:
@@ -292,7 +346,7 @@ func _on_smash(i: Dictionary) -> void:
 	audio.boom(1.2)
 	buzz(5)
 	if not demo:
-		ui.pop([["OVERDRIVE SMASH", Themes.ui(settings.theme, "hot")], ["+%d" % i.points, Themes.ui(settings.theme, "accent")]], 1.8, true)
+		ui.pop([["OVERDRIVE SMASH", Themes.ui(theme_now, "hot")], ["+%d" % i.points, Themes.ui(theme_now, "accent")]], 1.8, true)
 
 
 func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
@@ -303,7 +357,7 @@ func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
 	buzz(3)
 	if chain >= 2 and not demo:
 		audio.say(["blast"])
-		ui.pop([["CHAIN BLAST", Themes.ui(settings.theme, "hot")]], 1.5, false)
+		ui.pop([["CHAIN BLAST", Themes.ui(theme_now, "hot")]], 1.5, false)
 
 
 func _on_landed(m: Array) -> void:
@@ -314,7 +368,7 @@ func _on_landed(m: Array) -> void:
 
 func _on_zen() -> void:
 	if not demo:
-		ui.pop([["BREATHE", Themes.ui(settings.theme, "accent")]], 1.8, false)
+		ui.pop([["BREATHE", Themes.ui(theme_now, "accent")]], 1.8, false)
 
 
 func _on_end(win: bool) -> void:
@@ -325,6 +379,7 @@ func _on_end(win: bool) -> void:
 	over_t = 0.0
 	_clear_axes()
 	audio.stop_music()
+	settings.save()
 	new_best = settings.take(mode, ses.game.score, ses.game.time_ms, win)
 	audio.play("win" if win else "over", 1.0)
 	buzz(2 if win else 4)
@@ -494,6 +549,8 @@ func items() -> Array:
 
 
 func nav(d: String) -> void:
+	if state == BOOT:
+		return
 	var n := items().size()
 	match d:
 		"up":
@@ -572,7 +629,9 @@ func value(row: String) -> String:
 	var on := func(b: bool) -> String: return "ON" if b else "OFF"
 	var pct := func(v: int) -> String: return "%d%%" % (v * 10)
 	match row:
-		"THEME": return Themes.NAMES[settings.theme]
+		"THEME": return Themes.NAMES[theme_now]
+		"THEME CYCLE": return ThemeCycle.LABELS[settings.theme_cycle]
+		"CYCLE ORDER": return ThemeCycle.ORDERS[int(settings.theme_shuffle)]
 		"SONG": return Settings.SONG_LABELS[settings.song]
 		"MASTER VOLUME": return pct.call(settings.vol_master)
 		"MUSIC VOLUME": return pct.call(settings.vol_music)
@@ -596,9 +655,8 @@ func adjust(d: int) -> void:
 	var s := settings
 	match ROWS[sel]:
 		"THEME":
-			s.theme = posmod(s.theme + d, Themes.COUNT)
-			audio.use_theme(s.theme)
-			view.set_theme(s.theme)
+			s.theme = posmod(theme_now + d, Themes.COUNT)
+			set_theme_now(s.theme)
 			view.add_trauma(0.3)
 			audio.play("hard", 0.8)
 			return
@@ -614,6 +672,11 @@ func adjust(d: int) -> void:
 				if s.song < 4:
 					audio.pause_music(false)
 			return
+		"THEME CYCLE":
+			s.theme_cycle = posmod(s.theme_cycle + d, 3)
+			if s.theme_cycle == ThemeCycle.OFF:
+				s.theme = theme_now
+		"CYCLE ORDER": s.theme_shuffle = not s.theme_shuffle
 		"MASTER VOLUME": s.vol_master = clampi(s.vol_master + d, 0, 10)
 		"MUSIC VOLUME": s.vol_music = clampi(s.vol_music + d, 0, 10)
 		"EFFECTS VOLUME": s.vol_sfx = clampi(s.vol_sfx + d, 0, 10)

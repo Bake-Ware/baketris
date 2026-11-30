@@ -14,6 +14,8 @@ func stat(a: Array) -> String:
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	while main.state == main.BOOT or main.state == null:
+		await process_frame
 	main.settings.path = "user://perf.json"
 	for k in 30:
 		await process_frame
@@ -21,7 +23,7 @@ func _initialize() -> void:
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	for t in Themes.COUNT:
 		main.settings.theme = t
-		main.view.set_theme(t)
+		main.set_theme_now(t)
 		for warm in 2:                                     # the first run warms the pipelines
 			main.start_game(Rules.BAKETRIS)
 			main.ready_t = 0

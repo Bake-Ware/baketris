@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_opaque;
+render_mode unshaded, blend_mix, depth_draw_opaque, fog_disabled;
 #include "common.gdshaderinc"
 uniform vec4 base : source_color = vec4(0.01, 0.012, 0.02, 0.82);
 uniform vec3 line : source_color = vec3(0.2, 0.25, 0.35);
