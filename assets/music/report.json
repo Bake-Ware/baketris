@@ -27,29 +27,29 @@
   },
   "stems": {
    "base": {
-    "lufs": -13.7,
-    "peak": -5.9,
+    "lufs": -14.3,
+    "peak": -6.4,
     "ogg_samples": 1335680,
     "under_120hz_db": -3.7,
     "under_180hz_db": -2.9
    },
    "bass2": {
-    "lufs": -24.4,
-    "peak": -14.3,
+    "lufs": -22.2,
+    "peak": -12.5,
     "ogg_samples": 1335680,
-    "under_120hz_db": -5.9,
-    "under_180hz_db": -5.5
+    "under_120hz_db": -6.5,
+    "under_180hz_db": -6.0
    },
    "gtr2": {
-    "lufs": -20.5,
-    "peak": -13.1,
+    "lufs": -21.1,
+    "peak": -13.6,
     "ogg_samples": 1335680,
     "under_120hz_db": -42.8,
     "under_180hz_db": -28.9
    },
    "lead": {
-    "lufs": -19.4,
-    "peak": -13.8,
+    "lufs": -20.0,
+    "peak": -14.4,
     "ogg_samples": 1335680,
     "under_120hz_db": -96.5,
     "under_180hz_db": -91.2
@@ -57,68 +57,68 @@
   },
   "mixes": {
    "base": {
-    "lufs": -13.7,
-    "true_peak": -5.9,
-    "sample_peak": 0.506,
+    "lufs": -14.3,
+    "true_peak": -6.4,
+    "sample_peak": 0.472,
     "sub120_db": -3.7,
     "mud_150_350_db": -8.4,
     "seam_jump": 0.016
    },
    "base+bass2": {
-    "lufs": -13.2,
-    "true_peak": -3.3,
-    "sample_peak": 0.683,
-    "sub120_db": -4.0,
-    "mud_150_350_db": -8.2,
-    "seam_jump": 0.034
+    "lufs": -13.4,
+    "true_peak": -3.4,
+    "sample_peak": 0.677,
+    "sub120_db": -4.2,
+    "mud_150_350_db": -8.0,
+    "seam_jump": 0.038
    },
    "base+gtr2": {
-    "lufs": -12.9,
-    "true_peak": -3.3,
-    "sample_peak": 0.684,
+    "lufs": -13.4,
+    "true_peak": -3.9,
+    "sample_peak": 0.635,
     "sub120_db": -4.1,
     "mud_150_350_db": -7.4,
-    "seam_jump": 0.024
+    "seam_jump": 0.028
    },
    "base+lead": {
-    "lufs": -12.6,
-    "true_peak": -3.6,
-    "sample_peak": 0.659,
+    "lufs": -13.2,
+    "true_peak": -4.3,
+    "sample_peak": 0.612,
     "sub120_db": -4.5,
     "mud_150_350_db": -9.1,
-    "seam_jump": 0.012
-   },
-   "base+bass2+gtr2": {
-    "lufs": -12.4,
-    "true_peak": -2.0,
-    "sample_peak": 0.793,
-    "sub120_db": -4.3,
-    "mud_150_350_db": -7.5,
-    "seam_jump": 0.041
-   },
-   "base+bass2+lead": {
-    "lufs": -12.2,
-    "true_peak": -2.1,
-    "sample_peak": 0.781,
-    "sub120_db": -4.6,
-    "mud_150_350_db": -8.9,
     "seam_jump": 0.01
    },
+   "base+bass2+gtr2": {
+    "lufs": -12.7,
+    "true_peak": -1.9,
+    "sample_peak": 0.8,
+    "sub120_db": -4.5,
+    "mud_150_350_db": -7.4,
+    "seam_jump": 0.051
+   },
+   "base+bass2+lead": {
+    "lufs": -12.5,
+    "true_peak": -2.2,
+    "sample_peak": 0.769,
+    "sub120_db": -4.8,
+    "mud_150_350_db": -8.7,
+    "seam_jump": 0.018
+   },
    "base+gtr2+lead": {
-    "lufs": -11.9,
-    "true_peak": -2.1,
-    "sample_peak": 0.782,
+    "lufs": -12.5,
+    "true_peak": -2.6,
+    "sample_peak": 0.739,
     "sub120_db": -4.8,
     "mud_150_350_db": -8.1,
-    "seam_jump": 0.011
+    "seam_jump": 0.008
    },
    "base+bass2+gtr2+lead": {
-    "lufs": -11.6,
+    "lufs": -11.9,
     "true_peak": -1.1,
-    "sample_peak": 0.88,
-    "sub120_db": -5.0,
-    "mud_150_350_db": -8.1,
-    "seam_jump": 0.017
+    "sample_peak": 0.877,
+    "sub120_db": -5.1,
+    "mud_150_350_db": -8.0,
+    "seam_jump": 0.031
    }
   }
  },
@@ -150,29 +150,29 @@
   },
   "stems": {
    "base": {
-    "lufs": -13.5,
-    "peak": -5.6,
+    "lufs": -13.9,
+    "peak": -5.9,
     "ogg_samples": 1396352,
     "under_120hz_db": -3.7,
     "under_180hz_db": -2.7
    },
    "bass2": {
-    "lufs": -23.8,
-    "peak": -14.4,
+    "lufs": -21.4,
+    "peak": -12.3,
     "ogg_samples": 1396352,
-    "under_120hz_db": -6.4,
-    "under_180hz_db": -6.1
+    "under_120hz_db": -7.0,
+    "under_180hz_db": -6.6
    },
    "gtr2": {
-    "lufs": -20.0,
-    "peak": -13.2,
+    "lufs": -20.4,
+    "peak": -13.7,
     "ogg_samples": 1396352,
     "under_120hz_db": -42.7,
     "under_180hz_db": -32.3
    },
    "lead": {
-    "lufs": -19.3,
-    "peak": -13.7,
+    "lufs": -19.7,
+    "peak": -14.1,
     "ogg_samples": 1396352,
     "under_120hz_db": -90.1,
     "under_180hz_db": -88.2
@@ -180,68 +180,68 @@
   },
   "mixes": {
    "base": {
-    "lufs": -13.5,
-    "true_peak": -5.6,
-    "sample_peak": 0.516,
+    "lufs": -13.9,
+    "true_peak": -5.9,
+    "sample_peak": 0.493,
     "sub120_db": -3.7,
     "mud_150_350_db": -8.6,
-    "seam_jump": 0.021
+    "seam_jump": 0.01
    },
    "base+bass2": {
     "lufs": -12.9,
-    "true_peak": -3.9,
-    "sample_peak": 0.635,
-    "sub120_db": -3.9,
-    "mud_150_350_db": -8.5,
-    "seam_jump": 0.027
+    "true_peak": -3.5,
+    "sample_peak": 0.662,
+    "sub120_db": -4.1,
+    "mud_150_350_db": -8.4,
+    "seam_jump": 0.018
    },
    "base+gtr2": {
-    "lufs": -12.6,
-    "true_peak": -3.2,
-    "sample_peak": 0.689,
+    "lufs": -13.0,
+    "true_peak": -3.8,
+    "sample_peak": 0.645,
     "sub120_db": -4.2,
     "mud_150_350_db": -7.7,
-    "seam_jump": 0.035
+    "seam_jump": 0.037
    },
    "base+lead": {
-    "lufs": -12.4,
-    "true_peak": -3.8,
-    "sample_peak": 0.639,
+    "lufs": -12.8,
+    "true_peak": -4.5,
+    "sample_peak": 0.596,
     "sub120_db": -4.4,
     "mud_150_350_db": -9.3,
-    "seam_jump": 0.047
+    "seam_jump": 0.032
    },
    "base+bass2+gtr2": {
-    "lufs": -12.1,
-    "true_peak": -2.1,
-    "sample_peak": 0.784,
-    "sub120_db": -4.3,
-    "mud_150_350_db": -7.8,
-    "seam_jump": 0.041
+    "lufs": -12.2,
+    "true_peak": -1.9,
+    "sample_peak": 0.8,
+    "sub120_db": -4.5,
+    "mud_150_350_db": -7.7,
+    "seam_jump": 0.045
    },
    "base+bass2+lead": {
-    "lufs": -11.9,
-    "true_peak": -2.6,
-    "sample_peak": 0.74,
-    "sub120_db": -4.6,
-    "mud_150_350_db": -9.2,
-    "seam_jump": 0.053
+    "lufs": -12.0,
+    "true_peak": -2.5,
+    "sample_peak": 0.753,
+    "sub120_db": -4.7,
+    "mud_150_350_db": -9.0,
+    "seam_jump": 0.04
    },
    "base+gtr2+lead": {
-    "lufs": -11.7,
-    "true_peak": -2.2,
-    "sample_peak": 0.772,
+    "lufs": -12.1,
+    "true_peak": -2.7,
+    "sample_peak": 0.732,
     "sub120_db": -4.8,
     "mud_150_350_db": -8.4,
-    "seam_jump": 0.053
+    "seam_jump": 0.054
    },
    "base+bass2+gtr2+lead": {
-    "lufs": -11.3,
+    "lufs": -11.4,
     "true_peak": -1.2,
-    "sample_peak": 0.872,
-    "sub120_db": -4.9,
-    "mud_150_350_db": -8.4,
-    "seam_jump": 0.059
+    "sample_peak": 0.873,
+    "sub120_db": -5.1,
+    "mud_150_350_db": -8.3,
+    "seam_jump": 0.061
    }
   }
  },
@@ -273,29 +273,29 @@
   },
   "stems": {
    "base": {
-    "lufs": -13.4,
-    "peak": -5.8,
+    "lufs": -14.0,
+    "peak": -6.1,
     "ogg_samples": 2003520,
     "under_120hz_db": -4.2,
     "under_180hz_db": -3.1
    },
    "bass2": {
-    "lufs": -25.2,
-    "peak": -14.4,
+    "lufs": -23.1,
+    "peak": -12.8,
     "ogg_samples": 2003520,
-    "under_120hz_db": -5.9,
-    "under_180hz_db": -5.6
+    "under_120hz_db": -6.5,
+    "under_180hz_db": -6.1
    },
    "gtr2": {
-    "lufs": -20.3,
-    "peak": -13.1,
+    "lufs": -20.9,
+    "peak": -14.0,
     "ogg_samples": 2003520,
     "under_120hz_db": -42.7,
     "under_180hz_db": -33.7
    },
    "lead": {
-    "lufs": -19.3,
-    "peak": -13.6,
+    "lufs": -19.9,
+    "peak": -14.1,
     "ogg_samples": 2003520,
     "under_120hz_db": -85.4,
     "under_180hz_db": -84.0
@@ -303,68 +303,68 @@
   },
   "mixes": {
    "base": {
-    "lufs": -13.4,
-    "true_peak": -5.8,
-    "sample_peak": 0.504,
+    "lufs": -14.0,
+    "true_peak": -6.1,
+    "sample_peak": 0.493,
     "sub120_db": -4.2,
     "mud_150_350_db": -8.2,
-    "seam_jump": 0.024
+    "seam_jump": 0.017
    },
    "base+bass2": {
-    "lufs": -13.0,
-    "true_peak": -3.8,
-    "sample_peak": 0.636,
-    "sub120_db": -4.5,
-    "mud_150_350_db": -7.9,
-    "seam_jump": 0.037
+    "lufs": -13.2,
+    "true_peak": -3.6,
+    "sample_peak": 0.654,
+    "sub120_db": -4.6,
+    "mud_150_350_db": -7.7,
+    "seam_jump": 0.034
    },
    "base+gtr2": {
-    "lufs": -12.6,
-    "true_peak": -3.5,
-    "sample_peak": 0.664,
+    "lufs": -13.2,
+    "true_peak": -4.1,
+    "sample_peak": 0.623,
     "sub120_db": -4.6,
     "mud_150_350_db": -7.3,
     "seam_jump": 0.022
    },
    "base+lead": {
-    "lufs": -12.4,
-    "true_peak": -3.5,
-    "sample_peak": 0.647,
+    "lufs": -12.9,
+    "true_peak": -4.3,
+    "sample_peak": 0.602,
     "sub120_db": -5.0,
     "mud_150_350_db": -8.9,
-    "seam_jump": 0.008
+    "seam_jump": 0.013
    },
    "base+bass2+gtr2": {
-    "lufs": -12.2,
-    "true_peak": -2.0,
-    "sample_peak": 0.794,
-    "sub120_db": -4.8,
-    "mud_150_350_db": -7.2,
-    "seam_jump": 0.035
+    "lufs": -12.5,
+    "true_peak": -2.1,
+    "sample_peak": 0.788,
+    "sub120_db": -5.0,
+    "mud_150_350_db": -7.1,
+    "seam_jump": 0.027
    },
    "base+bass2+lead": {
-    "lufs": -12.0,
+    "lufs": -12.3,
     "true_peak": -2.0,
-    "sample_peak": 0.785,
-    "sub120_db": -5.2,
-    "mud_150_350_db": -8.6,
-    "seam_jump": 0.011
+    "sample_peak": 0.789,
+    "sub120_db": -5.3,
+    "mud_150_350_db": -8.3,
+    "seam_jump": 0.01
    },
    "base+gtr2+lead": {
-    "lufs": -11.7,
-    "true_peak": -1.9,
-    "sample_peak": 0.805,
+    "lufs": -12.3,
+    "true_peak": -2.5,
+    "sample_peak": 0.752,
     "sub120_db": -5.3,
     "mud_150_350_db": -8.0,
-    "seam_jump": 0.032
+    "seam_jump": 0.039
    },
    "base+bass2+gtr2+lead": {
-    "lufs": -11.4,
-    "true_peak": -1.2,
-    "sample_peak": 0.87,
-    "sub120_db": -5.5,
-    "mud_150_350_db": -7.8,
-    "seam_jump": 0.019
+    "lufs": -11.7,
+    "true_peak": -1.1,
+    "sample_peak": 0.875,
+    "sub120_db": -5.6,
+    "mud_150_350_db": -7.7,
+    "seam_jump": 0.023
    }
   }
  },
@@ -396,29 +396,29 @@
   },
   "stems": {
    "base": {
-    "lufs": -13.2,
-    "peak": -5.3,
+    "lufs": -13.8,
+    "peak": -6.0,
     "ogg_samples": 2925824,
     "under_120hz_db": -5.4,
     "under_180hz_db": -2.9
    },
    "bass2": {
-    "lufs": -24.5,
-    "peak": -14.3,
+    "lufs": -22.3,
+    "peak": -12.6,
     "ogg_samples": 2925824,
-    "under_120hz_db": -6.5,
-    "under_180hz_db": -6.2
+    "under_120hz_db": -7.1,
+    "under_180hz_db": -6.8
    },
    "gtr2": {
-    "lufs": -20.8,
-    "peak": -12.7,
+    "lufs": -21.3,
+    "peak": -13.3,
     "ogg_samples": 2925824,
     "under_120hz_db": -41.1,
     "under_180hz_db": -35.0
    },
    "lead": {
-    "lufs": -19.2,
-    "peak": -13.9,
+    "lufs": -19.8,
+    "peak": -14.4,
     "ogg_samples": 2925824,
     "under_120hz_db": -91.4,
     "under_180hz_db": -90.3
@@ -426,68 +426,68 @@
   },
   "mixes": {
    "base": {
-    "lufs": -13.2,
-    "true_peak": -5.3,
-    "sample_peak": 0.537,
+    "lufs": -13.8,
+    "true_peak": -6.0,
+    "sample_peak": 0.498,
     "sub120_db": -5.3,
     "mud_150_350_db": -8.1,
-    "seam_jump": 0.016
+    "seam_jump": 0.022
    },
    "base+bass2": {
-    "lufs": -12.8,
-    "true_peak": -3.5,
-    "sample_peak": 0.657,
-    "sub120_db": -5.5,
-    "mud_150_350_db": -8.0,
-    "seam_jump": 0.02
+    "lufs": -13.1,
+    "true_peak": -3.3,
+    "sample_peak": 0.677,
+    "sub120_db": -5.7,
+    "mud_150_350_db": -7.9,
+    "seam_jump": 0.028
    },
    "base+gtr2": {
-    "lufs": -12.5,
-    "true_peak": -3.3,
-    "sample_peak": 0.68,
+    "lufs": -13.1,
+    "true_peak": -4.0,
+    "sample_peak": 0.63,
     "sub120_db": -5.7,
     "mud_150_350_db": -7.3,
-    "seam_jump": 0.016
+    "seam_jump": 0.022
    },
    "base+lead": {
-    "lufs": -12.3,
-    "true_peak": -3.7,
-    "sample_peak": 0.653,
+    "lufs": -12.8,
+    "true_peak": -4.3,
+    "sample_peak": 0.61,
     "sub120_db": -6.0,
     "mud_150_350_db": -8.8,
-    "seam_jump": 0.006
+    "seam_jump": 0.007
    },
    "base+bass2+gtr2": {
-    "lufs": -12.2,
-    "true_peak": -2.0,
-    "sample_peak": 0.796,
-    "sub120_db": -5.8,
+    "lufs": -12.5,
+    "true_peak": -1.8,
+    "sample_peak": 0.809,
+    "sub120_db": -5.9,
     "mud_150_350_db": -7.3,
-    "seam_jump": 0.02
+    "seam_jump": 0.028
    },
    "base+bass2+lead": {
-    "lufs": -11.9,
-    "true_peak": -2.4,
-    "sample_peak": 0.755,
-    "sub120_db": -6.1,
-    "mud_150_350_db": -8.6,
-    "seam_jump": 0.007
+    "lufs": -12.2,
+    "true_peak": -2.2,
+    "sample_peak": 0.767,
+    "sub120_db": -6.3,
+    "mud_150_350_db": -8.5,
+    "seam_jump": 0.013
    },
    "base+gtr2+lead": {
-    "lufs": -11.7,
-    "true_peak": -1.8,
-    "sample_peak": 0.812,
+    "lufs": -12.3,
+    "true_peak": -2.3,
+    "sample_peak": 0.763,
     "sub120_db": -6.3,
     "mud_150_350_db": -7.9,
-    "seam_jump": 0.005
+    "seam_jump": 0.007
    },
    "base+bass2+gtr2+lead": {
-    "lufs": -11.4,
-    "true_peak": -1.3,
-    "sample_peak": 0.86,
-    "sub120_db": -6.4,
+    "lufs": -11.7,
+    "true_peak": -1.2,
+    "sample_peak": 0.867,
+    "sub120_db": -6.5,
     "mud_150_350_db": -7.9,
-    "seam_jump": 0.007
+    "seam_jump": 0.013
    }
   }
  }

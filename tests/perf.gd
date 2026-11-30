@@ -66,6 +66,10 @@ func _initialize() -> void:
 					proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
 					phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
 			if warm == 1:
+				var late := 0
+				for v: float in delta:
+					late += int(v > 20.0)
+				print("   frames over 20 ms: %d of %d" % [late, delta.size()])
 				spikes.sort()
 				spikes.reverse()
 				print("   worst [ms, at ms of the lap, lap, bodies, pipelines]: ", spikes.slice(0, 6))

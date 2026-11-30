@@ -8,7 +8,7 @@ APPS=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
 mkdir -p "$DIR" "$APPS"
 DIR=$(cd "$DIR" && pwd)
 if [ "$HERE" != "$DIR" ]; then
-    for f in baketris.x86_64 baketris.pck icon.png README.md LICENSES.txt VERSION; do
+    for f in baketris.x86_64 baketris.pck icon.png README.md LICENSES.txt OFL-fonts.txt VERSION; do
         # in beside, then renamed over: an upgrade never leaves half a file
         cp "$HERE/$f" "$DIR/.$f.new" && mv -f "$DIR/.$f.new" "$DIR/$f"
     done

@@ -4,7 +4,7 @@ extends Control
 
 const HEAVY := preload("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
 const SEMI := preload("res://assets/fonts/FiraSansCondensed-SemiBold.ttf")
-const U := 36.35                    # pixels a block, at the well's plane
+const U := 35.15                    # pixels a block, at the well's plane
 const DESC := {
 	"BAKETRIS": "A 4-line clear blows the stack apart. No line limit.",
 	"ZEN": "Endless, never speeds up, never ends.",

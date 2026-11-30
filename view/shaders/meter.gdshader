@@ -14,5 +14,5 @@ void fragment() {
 	float tick = 0.0;
 	for (int k = 1; k < 4; k++) tick += smoothstep(0.004, 0.002, abs(y - float(k) * 0.25));
 	float tip = smoothstep(0.03, 0.0, abs(y - fill)) * step(0.005, fill);
-	ALBEDO = c * on * flow * (0.9 + 0.35 * heat * 0.5 + 0.4 * beat) + vec3(1.0) * tip * 0.9 + vec3(0.018) + vec3(0.5) * tick * 0.6;
+	ALBEDO = c * on * flow * (0.65 + 0.12 * heat + 0.25 * beat) + vec3(1.0) * tip * 0.9 + vec3(0.018) + vec3(0.5) * tick * 0.6;
 }

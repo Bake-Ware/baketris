@@ -5,8 +5,8 @@ extends Node3D
 
 const MAX_BLOCKS := 440
 const FOV := 50.0
-const CAM_D := 23.6
-const CAM_Y := 10.25
+const CAM_D := 24.4
+const CAM_Y := 10.5
 const DIVE := 0.12                  # s the smash takes to the floor
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
@@ -240,7 +240,7 @@ func _build_well() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		well_root.add_child(mi)
 	# the hold and next panels, behind their pieces
-	for d: Array in [[Vector3(-9.12, 18.78, -1.0), Vector2(5.28, 4.08)], [Vector3(9.12, 13.73, -1.0), Vector2(5.28, 14.17)]]:
+	for d: Array in [[Vector3(-9.12, 19.0, -1.0), Vector2(5.28, 4.08)], [Vector3(9.12, 13.95, -1.0), Vector2(5.28, 14.17)]]:
 		var pq := QuadMesh.new()
 		pq.size = d[1]
 		var pm := StandardMaterial3D.new()
@@ -503,9 +503,9 @@ func _piece(dt: float, playing: bool) -> void:
 	n = 0
 	if menu_k < 0.5:
 		if g.hold >= 0:
-			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.0, 0), 0.74, 0.35 if g.hold_used else 1.0)
+			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0)
 		for k in mini(5, g.queue.size()):
-			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.1 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
+			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.3 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
 	mm.visible_instance_count = n
 
 

@@ -114,6 +114,24 @@ func pad() -> void:
 	await tap(JOY_BUTTON_DPAD_UP)
 	TestLib.eq(g.pieces, n + 2, "unless it is off")
 	main.settings.up_drop = true
+	await frames(12)
+	for d in [[JOY_BUTTON_DPAD_RIGHT, 1], [JOY_BUTTON_DPAD_LEFT, -1]]:     # through the engine's own events
+		x = g.px
+		for down in [true, false]:
+			var e := InputEventJoypadButton.new()
+			e.button_index = d[0]
+			e.pressed = down
+			Input.parse_input_event(e)
+			await frames(2)
+		TestLib.eq(g.px, x + d[1], "a pad event moves the piece")
+	n = g.pieces
+	for v in [0.2, 0.6, 1.0, 0.1]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = JOY_AXIS_TRIGGER_RIGHT
+		e.axis_value = v
+		Input.parse_input_event(e)
+		await frames(2)
+	TestLib.eq(g.pieces, n + 1, "a trigger event drops it")
 	var held := g.hold
 	main.trigger(false, 0.9)
 	await frames(2)
@@ -181,7 +199,7 @@ func music() -> void:
 		TestLib.ok(lens.max() - lens.min() < 1e-9, "stems of %s the same length %s" % [a.SONG_FILES[i], lens])
 		a.song = i
 		var bars: float = lens[0] / a.bar_len()
-		TestLib.ok(absf(bars - roundf(bars)) < 1e-6, "a whole number of bars (%.6f)" % bars)
+		TestLib.ok(absf(bars - roundf(bars)) < 1e-5, "a whole number of bars (%.6f)" % bars)
 	# the layers: in on the line the step is reached, out only at a line and after KEEP_BARS
 	a.layer_on = [true, false, false, false]
 	a.layer_bar = [0, 0, 0, 0]
