@@ -184,7 +184,45 @@ static func origami(h: float, out := 0.05, fold := 0.045) -> ArrayMesh:
 	return st.commit()
 
 
-static func gear(r: float, teeth: int, thick: float, hole := 0.0) -> ArrayMesh:
+## Half a ball, flat side down the z axis, radius r: segs round, rings up, smooth.
+static func cap(r: float, segs: int, rings: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings + 1:
+		for i in segs + 1:
+			var th := PI * 0.5 * j / rings
+			var ph := TAU * i / segs
+			var d := Vector3(cos(th) * cos(ph), cos(th) * sin(ph), sin(th))
+			st.set_normal(d)
+			st.set_uv(Vector2(d.x * 0.5 + 0.5, 0.5 - d.y * 0.5))
+			st.add_vertex(d * r)
+	for j in rings:
+		for i in segs:
+			var a := j * (segs + 1) + i
+			var b := a + segs + 1
+			for q in [a, b, a + 1, a + 1, b, b + 1]:
+				st.add_index(q)
+	return st.commit()
+
+
+## The top half of rounded(): a soft slab to lay on a face.
+static func pillow(h: float, r: float, seg: int) -> ArrayMesh:
+	var arr := rounded(h, r, seg).surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	for k in range(0, ix.size(), 3):
+		if vs[ix[k]].z > -0.001 or vs[ix[k + 1]].z > -0.001 or vs[ix[k + 2]].z > -0.001:
+			if (vs[ix[k]].z + vs[ix[k + 1]].z + vs[ix[k + 2]].z) / 3.0 > -0.05:
+				for q in 3:
+					keep.append(ix[k + q])
+	arr[Mesh.ARRAY_INDEX] = keep
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pts := []
@@ -202,6 +240,8 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0) -> ArrayMesh:
 			var pi_ := p.normalized() * hole
 			var qi := q.normalized() * hole
 			_quad(st, p + z, q + z, qi + z, pi_ + z)
+			if front_only:                                  # it lies on a face: the back is never seen
+				continue
 			_quad(st, q - z, p - z, pi_ - z, qi - z)
 			_quad(st, q - z - q + qi, p - z - p + pi_, pi_ + z, qi + z)
 		else:

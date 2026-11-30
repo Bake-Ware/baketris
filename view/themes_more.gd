@@ -15,7 +15,7 @@ static func block_mesh(t: int) -> ArrayMesh:
 	match t:
 		ABYSS:                                                      # a coral shell with a glowing bell on each side
 			var parts := [[BlockMesh.rounded(0.47, 0.13, 2), Transform3D(), Color(0, 0, 0)]]
-			var dome := BlockMesh.rounded(0.33, 0.325, 4)
+			var dome := BlockMesh.cap(0.33, 14, 4)
 			for f: Array in BlockMesh.AX:
 				var b := Basis(f[0] * 1.0, f[1] * 1.0, f[2] * 0.55)
 				parts.append([dome, Transform3D(b, f[2] * 0.36), Color(1, 0, 0)])
@@ -24,13 +24,13 @@ static func block_mesh(t: int) -> ArrayMesh:
 			return BlockMesh.origami(0.475)
 		CLOCKWORK:                                                  # an enamelled brass case, a wheel on its faces
 			var parts := [[BlockMesh.profiled(0.485, 0.055, [[0.085, 0.0], [0.02, -0.045]]), Transform3D(), Color(0, 0, 0)]]
-			var g := BlockMesh.gear(0.22, 9, 0.06, 0.07)
+			var g := BlockMesh.gear(0.22, 8, 0.06, 0.07, true)
 			for f: Array in BlockMesh.AX:
 				parts.append([g, Transform3D(Basis(f[0], f[1], f[2]), f[2] * 0.465), Color(1, 0, 0)])
 			return BlockMesh.merge(parts)
 		CIRCUIT:                                                    # a chip and its legs
 			var parts := [[BlockMesh.profiled(0.43, 0.05, [[0.03, 0.0], [0.015, -0.02]]), Transform3D(), Color(0, 0, 0)]]
-			var leg := BlockMesh.profiled(0.5, 0.06, [])
+			var leg := BlockMesh.box(Vector3.ONE)
 			for k in 3:
 				var o := -0.26 + k * 0.26
 				for s in [-1, 1]:
@@ -40,8 +40,8 @@ static func block_mesh(t: int) -> ArrayMesh:
 		TEMPLE:                                                     # carved: two steps in
 			return BlockMesh.profiled(0.485, 0.035, [[0.10, 0.0], [0.012, -0.045], [0.07, -0.045], [0.012, -0.085]])
 		BAKERY:                                                     # a bun under icing
-			var ice := BlockMesh.rounded(0.39, 0.16, 3)
-			var parts := [[BlockMesh.rounded(0.475, 0.14, 3), Transform3D(), Color(0, 0, 0)]]
+			var ice := BlockMesh.pillow(0.39, 0.16, 2)
+			var parts := [[BlockMesh.rounded(0.475, 0.14, 2), Transform3D(), Color(0, 0, 0)]]
 			for f: Array in BlockMesh.AX:
 				parts.append([ice, Transform3D(Basis(f[0], f[1], f[2] * 0.22), f[2] * 0.425), Color(1, 0, 0)])
 			return BlockMesh.merge(parts)
