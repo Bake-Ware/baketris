@@ -85,10 +85,10 @@ func _initialize() -> void:
 					fill(9, 5)
 					put(Rules.L, 1, 4, 18)
 					main.ses.energy.e = 0.95
-					await frames(150)
-					main.ses.energy.e = 0.95
 					main.view.heat_s = 3.0
-					await frames(3)
+					await frames(90)
+					main.view.heat_s = 3.0
+					await frames(2)
 				"over":
 					await game(Rules.BAKETRIS)
 					fill(6, 5)

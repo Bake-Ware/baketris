@@ -20,7 +20,7 @@ void fragment() {
 	float stripe = step(abs(wp.y - 6.0), 0.8) * smoothstep(0.35, 0.5, fbm(wp.xy * 1.3 + 2.0));
 	float haz = step(0.5, fract((wp.x + wp.y) * 0.35));
 	col = mix(col, mix(vec3(0.05), vec3(0.62, 0.42, 0.03), haz), stripe * 0.8);
-	col *= 0.42 * mix(1.0, 0.55, smoothstep(13.0, 6.0, abs(wp.x)));     // darker behind the well and the HUD
+	col *= 0.55 * mix(1.0, 0.55, smoothstep(13.0, 6.0, abs(wp.x)));     // darker behind the well and the HUD
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 	NORMAL_MAP = vec3(0.5 + (j - 0.5) * 0.5, 0.5 + (br - 0.6) * 0.3, 1.0);

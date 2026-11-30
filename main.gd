@@ -237,8 +237,8 @@ func _on_locked(i: Dictionary) -> void:
 	if not demo:
 		_call(i)
 	if c >= 4:
-		_snd("kaboom", 1.0, 0.92 + randf() * 0.1)
-		_snd("c4", 0.9)
+		_snd("kaboom", 0.85, 0.92 + randf() * 0.1)
+		_snd("c4", 0.6)
 		audio.boom(1.3)
 		buzz(4)
 	elif c > 0:
@@ -288,7 +288,7 @@ func _on_overdrive(is_armed: bool) -> void:
 
 
 func _on_smash(i: Dictionary) -> void:
-	_snd("smash", 1.0)
+	_snd("smash", 0.9)
 	audio.boom(1.2)
 	buzz(5)
 	if not demo:

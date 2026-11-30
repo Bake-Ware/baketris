@@ -32,6 +32,7 @@ var well_root := Node3D.new()
 var stack_mm: MultiMeshInstance3D
 var piece_mm: MultiMeshInstance3D
 var ghost_mm: MultiMeshInstance3D
+var mini_mm: MultiMeshInstance3D
 var chunks: GPUParticles3D
 var sparks: GPUParticles3D
 var meter_mat: ShaderMaterial
@@ -76,7 +77,8 @@ func setup(s: Session, theme_: int) -> void:
 	cam.make_current()
 	row_off.resize(Rules.H)
 	stack_mm = _mm(MAX_BLOCKS)
-	piece_mm = _mm(64)
+	piece_mm = _mm(16)
+	mini_mm = _mm(40)
 	ghost_mm = _mm(8)
 	ghost_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunks = _particles(1400, 1.15)
@@ -96,9 +98,9 @@ func setup(s: Session, theme_: int) -> void:
 		beams.append(b)
 	for k in 5:
 		var tm := TorusMesh.new()
-		tm.inner_radius = 0.972
+		tm.inner_radius = 0.982
 		tm.outer_radius = 1.0
-		tm.rings = 40
+		tm.rings = 72
 		tm.ring_segments = 4
 		rings.append([_glow_node(tm, 0), 9.0, 1.0, 1.0])
 	for k in 8:
@@ -163,10 +165,11 @@ func set_theme(t: int) -> void:
 		pal.append(c.srgb_to_linear())
 	tdata = Themes.build(t, theme_root)
 	var mesh := Themes.block_mesh(t)
-	for m: MultiMeshInstance3D in [stack_mm, piece_mm, ghost_mm]:
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm, ghost_mm, mini_mm]:
 		m.multimesh.mesh = mesh
 	stack_mm.material_override = Themes.block_material(t, 0.0)
 	piece_mm.material_override = Themes.block_material(t, 1.0)
+	mini_mm.material_override = Themes.block_material(t, 0.35)
 	ghost_mm.material_override = Themes.shader_mat("ghost")
 	for m: MultiMeshInstance3D in [stack_mm, piece_mm]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -224,7 +227,7 @@ func _build_well() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		well_root.add_child(mi)
 	# the hold and next panels, behind their pieces
-	for d: Array in [[Vector3(-9.15, 18.5, -1.0), Vector2(5.3, 4.1)], [Vector3(9.15, 12.45, -1.0), Vector2(5.3, 14.2)]]:
+	for d: Array in [[Vector3(-9.12, 18.78, -1.0), Vector2(5.28, 4.08)], [Vector3(9.12, 13.73, -1.0), Vector2(5.28, 14.17)]]:
 		var pq := QuadMesh.new()
 		pq.size = d[1]
 		var pm := StandardMaterial3D.new()
@@ -294,7 +297,7 @@ func _effects(dt: float) -> void:
 			t[0].visible = t[1] < 0.2
 			(t[0].material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * (1.0 - t[1] / 0.2))
 	light_pop.light_energy = maxf(0.0, light_pop.light_energy - dt * 26.0)
-	flash = maxf(0.0, flash - dt * 3.2)
+	flash = maxf(0.0, flash - dt * 4.2)
 	aberr = maxf(0.0, aberr - dt * 2.2)
 	if wave_t >= 0.0:
 		wave_t += dt * 1.5
@@ -434,6 +437,7 @@ func _piece(dt: float, playing: bool) -> void:
 	squash = maxf(0.0, squash - dt * 9.0)
 	if not show_piece:
 		mm.visible_instance_count = 0
+		mini_mm.multimesh.visible_instance_count = 0
 		return
 	if g.cur >= 0 and not g.over and not g.topped and dive.is_empty() and ses.blast.used == 0:
 		var want := Vector2(g.px, g.py)
@@ -475,11 +479,14 @@ func _piece(dt: float, playing: bool) -> void:
 					gm.visible_instance_count = 4
 	if not dive.is_empty():
 		n = _cells(mm, n, dive.type, dive.rot, Vector3(dive.x + 0.5 - 5.0, dive.y + 0.5, 0), 1.0)
+	mm.visible_instance_count = n
+	mm = mini_mm.multimesh
+	n = 0
 	if menu_k < 0.5:
 		if g.hold >= 0:
-			n = _mini(mm, n, g.hold, Vector3(-8.75, 17.75, 0), 0.74, 0.35 if g.hold_used else 1.0)
+			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.0, 0), 0.74, 0.35 if g.hold_used else 1.0)
 		for k in mini(5, g.queue.size()):
-			n = _mini(mm, n, g.queue[k], Vector3(8.75, 17.75 - k * 2.5 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
+			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.1 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
 	mm.visible_instance_count = n
 
 
@@ -684,7 +691,7 @@ func kaboom(at: Vector3) -> void:
 	trauma = maxf(trauma, shake_m if shake_m > 0 else 0.0)
 	kick_v += Vector3(0, -22, 26) * shake_m
 	punch = 0.10 * maxf(0.35, shake_m)
-	flash = 0.75
+	flash = 0.5
 	flash_col = Color(Themes.FX[theme].spark).lerp(Color.WHITE, 0.6)
 	aberr = 1.0
 	wave(at, 1.0)
@@ -710,7 +717,7 @@ func _on_smash(i: Dictionary) -> void:
 	for k in range(0, 8, 2):
 		cells.append((i.to - cl[k + 1]) * Rules.W + i.x + cl[k])
 	dive = {"type": i.type, "rot": i.rot, "x": i.x, "from": i.from, "to": i.to, "y": float(i.from), "t": 0.0, "hit": hit, "cells": cells, "hit_floor": false}
-	flash = 0.35
+	flash = 0.22
 	flash_col = Color("ff7a2a")
 	kick_v += Vector3(0, -6, 0) * shake_m
 	dirty = true
@@ -722,7 +729,7 @@ func _smash_impact() -> void:
 	trauma = 1.0 if shake_m > 0 else 0.0
 	kick_v += Vector3(0, -38, 18) * shake_m
 	punch = 0.13 * maxf(0.35, shake_m)
-	flash = 0.8
+	flash = 0.5
 	flash_col = Color("ffb060")
 	aberr = 1.0
 	wave(at, 1.3)
@@ -777,7 +784,7 @@ func _on_step(step: int, up: bool) -> void:
 
 
 func _on_overdrive(_armed: bool) -> void:
-	flash = 0.55
+	flash = 0.35
 	flash_col = Color("ff5c3c")
 	aberr = 0.9
 	punch = maxf(punch, 0.07)

@@ -11,7 +11,7 @@ const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
 	["ff2f9e", "2fa8ff", "ffbe24", "18ffc4", "9c4cff", "9aff2c", "ff5526"],
 	["ff3f74", "58a8ff", "ffb021", "35e0a8", "a868ff", "b4e032", "ff4d12"],
-	["ff6fc0", "4cb8ff", "ffd25c", "52f0d4", "a47cff", "b0f060", "ff7f5a"],
+	["ff4fb0", "2f9fff", "ffc030", "20e8c0", "8a50ff", "98e830", "ff5a30"],
 	["ff3f9f", "3f9fff", "ffcf2f", "2fefbf", "9f5fff", "9fef2f", "ff5f2f"],
 	["e0588f", "3f93d4", "f0b02c", "36ad95", "8460c0", "8dbb3c", "e2592f"]]
 const UI := [
@@ -20,7 +20,7 @@ const UI := [
 	{"text": "ffe9d0", "dim": "a07a62", "accent": "ff9a2a", "hot": "ff3a10", "panel": "140806cc", "line": "7a2c10"},
 	{"text": "f2fbff", "dim": "86a8bc", "accent": "6fe8ff", "hot": "ff6a8a", "panel": "06182acc", "line": "4a90b8"},
 	{"text": "d8ffe8", "dim": "5f9a86", "accent": "ffe04a", "hot": "ff4a6a", "panel": "04100cdd", "line": "2fbf8f"},
-	{"text": "3a2a22", "dim": "8a6a55", "accent": "d8542a", "hot": "e02a4a", "panel": "fff4e2d8", "line": "c89a68"}]
+	{"text": "fff6e6", "dim": "e0c4a6", "accent": "ffb84a", "hot": "e02a4a", "panel": "4a3226e0", "line": "c89a68"}]
 # what flies off: gravity, chunk size, glow, spark colour, spark gravity
 const FX := [
 	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
@@ -299,7 +299,7 @@ static func _neon(root: Node3D, env: Environment, out: Dictionary) -> void:
 	for k in 9:
 		for s in [-1, 1]:
 			var z := -4.0 - k * 5.0
-			var x: float = s * (14.5 + k * 1.1)
+			var x: float = s * (15.8 + k * 2.9)
 			var c := Color("ff2fa0") if (k + int(s > 0)) % 2 else Color("22b8ff")
 			_mesh(root, BlockMesh.box(Vector3(0.18, 12 + k * 2.2, 0.18)), shader_mat("glow", {"col": c, "power": 0.9, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z))
 			_mesh(root, _quad(Vector2(2.6, 13 + k * 2.2)), shader_mat("glow", {"col": c, "power": 0.18, "shape": 1, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z + 0.1))
@@ -361,13 +361,13 @@ static func _forge(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _glacier(root: Node3D, env: Environment, out: Dictionary) -> void:
-	_sky(env, "sky_aurora", {}, 0.9)
+	_sky(env, "sky_aurora", {}, 0.6)
 	env.glow_intensity = 0.55
 	env.fog_enabled = true
 	env.fog_light_color = Color("2a5a78")
 	env.fog_density = 0.009
 	env.fog_sky_affect = 0.0
-	_sun(root, Color("d8ecff"), 1.5, Vector3(-46, -28, 0))
+	_sun(root, Color("d8ecff"), 1.15, Vector3(-46, -28, 0))
 	var aur := _omni(root, Color("3fffc0"), 1.4, Vector3(8, 17, 5), 22.0)
 	_omni(root, Color("7a6aff"), 1.2, Vector3(-9, 4, 5), 20.0)
 	var ice := shader_mat("ice")
@@ -417,7 +417,7 @@ static func _voxel(root: Node3D, env: Environment, out: Dictionary) -> void:
 	var cus := []
 	for y in 20:
 		for x in 34:
-			xfs.append(Transform3D(Basis().scaled(Vector3(1.3, 1.3, 3.0)), Vector3((x - 16.5) * 1.42, (y - 2.5) * 1.42, -11)))
+			xfs.append(Transform3D(Basis().scaled(Vector3(1.3, 1.3, 3.0)), Vector3((x - 16.5) * 1.42, (y - 2.5) * 1.42, -12.5)))
 			cus.append(Color(x - 16.5, y - 9.5, 0, 0))
 	_multi(root, BlockMesh.box(Vector3.ONE), shader_mat("vox_wall"), xfs, cus)
 	var inv := []                                                                       # two stepped towers
@@ -443,12 +443,12 @@ static func _towers(n: int) -> Array:
 
 
 static func _toybox(root: Node3D, env: Environment, out: Dictionary) -> void:
-	_sky(env, "sky_day", {}, 0.85)
+	_sky(env, "sky_day", {}, 0.5)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 6.0
 	env.glow_intensity = 0.25
 	env.glow_hdr_threshold = 1.2
-	var sun := _sun(root, Color("fff0d4"), 1.35, Vector3(-48, 32, 0))
+	var sun := _sun(root, Color("fff0d4"), 1.25, Vector3(-48, 32, 0))
 	_mesh(root, _quad(Vector2(120, 70)), _std(Color("e9c79a"), 0, 0.9), Vector3(0, -1.6, -20), Vector3(-PI / 2, 0, 0))
 	var rug := CylinderMesh.new()
 	rug.top_radius = 13

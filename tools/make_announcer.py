@@ -1,0 +1,145 @@
+"""Makes Baketris's announcer clips: assets/voice/*.ogg. Run on a desk machine, never on
+the Deck (it has no TTS); the clips are committed.
+
+The voice: Piper (https://github.com/OHF-Voice/piper1-gpl), its en_US "joe" medium voice
+from rhasspy/piper-voices (the models MIT; joe's dataset CC0, per its MODEL_CARD). Plain
+words, said by Piper, then made deep and heavy with ffmpeg: the Rook Deck app's chain
+(rubberband down 6 semitones, low-end lift, tanh soft clip, compression, slap-back echo,
+limiter), unchanged, and after it the LOUD stage, new here: more compression, then gain
+into a look-ahead limiter until the clip measures TARGET LUFS, with a true-peak ceiling.
+Original audio: nothing from any game.
+
+    uv venv -p 3.12 /tmp/ttsvenv && . /tmp/ttsvenv/bin/activate
+    uv pip install piper-tts==1.8.0
+    python tools/make_announcer.py [--before DIR_OF_THE_OLD_CLIPS]
+
+It prints each clip's length, peak and loudness (and the old clip's, with --before): the
+check that it is speech, not silence or clipping, since it can't be listened to here."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "assets" / "voice"
+CACHE = Path.home() / ".cache" / "rookmote-tts"
+RAW = HERE.parent / "scratch" / "voice-raw"
+VOICE = "en/en_US/joe/medium/en_US-joe-medium"
+BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+TARGET = -9.0            # LUFS, integrated
+CEILING = -1.2           # dBTP after the Vorbis encode, at most
+
+# name -> what it says (plain words; the game picks the clip)
+CLIPS = {
+    "single": "Single!",
+    "double": "Double!",
+    "triple": "Triple!",
+    "baketris": "Bake! Tris!",
+    "tspin": "T-spin!",
+    "combo": "Combo!",
+    "megacombo": "Mega combo!",
+    "backtoback": "Back to back!",
+    "allclear": "All clear!",
+    "blast": "Chain blast!",
+    "overdrive": "Overdrive!",
+}
+
+FILTER = ("rubberband=pitch=0.707:tempo=0.94:formant=preserved,"
+          "highpass=f=55,bass=g=7:f=120:w=0.8,equalizer=f=2500:t=q:w=1.2:g=3,"
+          "volume=2.2,asoftclip=type=tanh,"
+          "acompressor=threshold=-18dB:ratio=4:attack=5:release=120:makeup=4,"
+          "aecho=0.85:0.55:55|110|170:0.32|0.2|0.1,"
+          "apad=pad_dur=0.15,alimiter=limit=0.89,aresample=44100")
+# the hotter master: even out, a little presence, then gain into a limiter run at 4x so
+# the peaks between samples are held too
+LOUD = ("acompressor=threshold=-20dB:ratio=3:attack=3:release=90:makeup=2,"
+        "equalizer=f=3200:t=q:w=1.0:g=2,volume={gain}dB,"
+        "aresample=176400,alimiter=limit={limit}:attack=2:release=40:level=false,aresample=44100")
+
+
+def fetch(name: str) -> Path:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    p = CACHE / Path(name).name
+    if not p.exists():                       # curl: it retries (the model is 60 MB)
+        subprocess.run(["curl", "-sL", "--retry", "3", "-o", str(p), BASE + name], check=True)
+    return p
+
+
+def measure(path: Path) -> dict:
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(path), "-af", "volumedetect,ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    out = {}
+    for line in r.splitlines():
+        if "max_volume" in line:
+            out["peak_db"] = float(line.split(":")[1].split()[0])
+        if "mean_volume" in line:
+            out["mean_db"] = float(line.split(":")[1].split()[0])
+        if line.strip().startswith("I:") and "LUFS" in line:
+            out["lufs"] = float(line.split(":")[1].split()[0])
+        if line.strip().startswith("Peak:"):
+            out["true_peak_db"] = float(line.split(":")[1].split()[0])
+    d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                       capture_output=True, text=True).stdout.strip()
+    out["seconds"] = round(float(d), 2)
+    return out
+
+
+def master(raw: Path, dst: Path) -> dict:
+    """The chain, then gain until it measures TARGET, the limiter lowered while the true peak is over CEILING."""
+    gain, limit = 0.0, 0.84
+    m: dict = {}
+    for _ in range(14):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af",
+                        FILTER + "," + LOUD.format(gain=round(gain, 2), limit=round(limit, 4)), "-ac", "1",
+                        "-c:a", "libvorbis", "-q:a", "5", str(dst)], check=True)
+        m = measure(dst)
+        if m["true_peak_db"] > CEILING:
+            limit *= 0.97
+        elif abs(m["lufs"] - TARGET) > 0.25 and gain < 18:
+            gain += (TARGET - m["lufs"]) * 0.9
+        else:
+            break
+    m["gain_db"] = round(gain, 2)
+    return m
+
+
+def main() -> int:
+    from piper import PiperVoice, SynthesisConfig
+    before = Path(sys.argv[sys.argv.index("--before") + 1]) if "--before" in sys.argv else None
+    model = fetch(VOICE + ".onnx")
+    fetch(VOICE + ".onnx.json")
+    card = fetch(VOICE.rsplit("/", 1)[0] + "/MODEL_CARD")
+    print(card.read_text().split("## Training")[0].strip())
+    voice = PiperVoice.load(str(model))
+    cfg = SynthesisConfig(length_scale=1.25, noise_scale=0.5, noise_w_scale=0.6)
+    OUT.mkdir(parents=True, exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)
+    report = {}
+    bad = 0
+    for name, text in CLIPS.items():
+        raw = RAW / f"{name}.wav"
+        with wave.open(str(raw), "wb") as w:
+            voice.synthesize_wav(text, w, syn_config=cfg)
+        dst = OUT / f"{name}.ogg"
+        m = master(raw, dst)
+        report[name] = {"after": m}
+        if before and (before / f"{name}.ogg").exists():
+            report[name]["before"] = measure(before / f"{name}.ogg")
+        b = report[name].get("before", {})
+        print(f"{name:11s} {text!r:18s} before {b.get('lufs')} LUFS peak {b.get('true_peak_db')}   after {m['lufs']} LUFS peak {m['true_peak_db']}   {m['seconds']} s")
+        if m["seconds"] < 0.3 or m.get("mean_db", -99) < -40 or m["true_peak_db"] > -0.3:
+            print(f"  !! {name} looks wrong (too short, silent or clipped)", file=sys.stderr)
+            bad = 1
+    (OUT / "README").write_text(
+        "Baketris's announcer clips, made by tools/make_announcer.py with Piper's en_US joe medium voice\n"
+        "(rhasspy/piper-voices, MIT; dataset CC0), pitched down and processed with ffmpeg. Original audio.\n"
+        "Measurements when made (before: the Rook Deck app's clips):\n" + json.dumps(report, indent=1) + "\n")
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main())

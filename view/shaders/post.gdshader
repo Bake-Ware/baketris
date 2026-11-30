@@ -20,7 +20,7 @@ void fragment() {
 		vec2 d = (uv - wave_at) * asp;
 		float r = length(d);
 		float ring = exp(-pow((r - wave * 1.5) / 0.10, 2.0)) * (1.0 - wave);
-		uv -= normalize(d + 0.0001) / asp * ring * 0.055 * wave_k;
+		uv -= normalize(d + 0.0001) / asp * ring * 0.032 * wave_k;
 	}
 	vec3 col;
 	float ab = aberr * 0.006 + crt * 0.0007;

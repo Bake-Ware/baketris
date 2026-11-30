@@ -9,6 +9,6 @@ void fragment() {
 	ALBEDO = vec3(0.06, 0.05, 0.048) * (0.5 + n);
 	ROUGHNESS = 0.9;
 	float low = exp(-max(0.0, wp.y + 1.0) / glow_h);
-	float seam = 1.0 - smoothstep(0.0, 0.05, abs(fbm(wp.xy * 0.5 + wp.zz * 0.3) - 0.5));
-	EMISSION = under * (low * 0.25 * (1.0 + 0.4 * heat) + seam * (0.10 + 0.32 * heat) * (0.7 + 0.5 * beat));
+	float seam = 1.0 - smoothstep(0.0, 0.035, abs(fbm(wp.xy * 0.4 + wp.zz * 0.3) - 0.5));
+	EMISSION = under * (low * 0.25 * (1.0 + 0.4 * heat) + seam * (0.06 + 0.10 * heat) * (0.7 + 0.5 * beat));
 }

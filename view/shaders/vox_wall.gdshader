@@ -11,7 +11,8 @@ void vertex() {
 	float w = sin(c.x * 0.45 + t) + sin(c.y * 0.6 - t * 1.3) + sin((c.x + c.y) * 0.3 + t * 0.7) + sin(length(c - vec2(0.0, 4.0)) * 0.7 - t * 2.0);
 	hgt = floor(w * 2.0) / 2.0;
 	on = NORMAL;
-	VERTEX.z += hgt * (0.8 + 0.5 * heat + 0.5 * beat);
+	float clear_ = smoothstep(4.0, 11.0, abs(c.x * 1.42));      // flat behind the well
+	VERTEX.z += hgt * (0.35 + 0.16 * heat + 0.15 * beat) * (0.25 + 0.75 * clear_);
 }
 void fragment() {
 	vec3 a = mix(vec3(0.02, 0.10, 0.22), vec3(0.16, 0.03, 0.22), step(0.0, hgt));

@@ -217,28 +217,29 @@ func _extrude(s: String, x: float, y: float, sz: int, c: Color, depth: int) -> v
 
 
 func _banner() -> void:
-	if ban_t > 1.7:
+	if ban_t > 1.6:
 		return
 	var k := ban_t
-	var a := clampf((1.7 - k) * 3.0, 0, 1)
-	var slam := exp(-k * 11.0)
-	var y := 330.0
-	var h := 150.0 * clampf(k * 10.0, 0, 1) * (1.0 if k < 1.3 else clampf((1.7 - k) * 2.5, 0, 1))
-	draw_rect(Rect2(0, y - h * 0.62, size.x, h), Color(0.06, 0.0, 0.0, 0.72 * a))
-	var hot := Color(1.0, 0.32, 0.08, a)
+	var a := clampf((1.6 - k) * 3.5, 0, 1)
+	var up := smoothstep(0.34, 0.62, k)                  # then up, out of the way of the play
+	var y := lerpf(330.0, 112.0, up)
+	var sc := lerpf(1.0, 0.56, up)
+	var h := 150.0 * sc * clampf(k * 12.0, 0, 1)
+	draw_rect(Rect2(0, y - h * 0.62, size.x, h), Color(0.06, 0.0, 0.0, 0.62 * a * (1.0 - 0.6 * up)))
 	for s in [-1, 1]:
 		var ey: float = y - h * 0.12 + s * h * 0.5
-		draw_rect(Rect2(0, ey - 3, size.x, 6), hot)
+		draw_rect(Rect2(0, ey - 3, size.x, 6), Color(1.0, 0.32, 0.08, a))
 		var off := fmod(k * 900.0, 60.0)
 		for n in int(size.x / 60) + 3:
-			var x := (n * 60 - off * s) as float
-			draw_colored_polygon(PackedVector2Array([Vector2(x, ey - 3 + s * 6), Vector2(x + 30, ey - 3 + s * 6), Vector2(x + 18, ey + 3 + s * 14), Vector2(x - 12, ey + 3 + s * 14)]), Color(1, 0.65, 0.1, a * 0.8))
-	var sz := int(150 * (1.0 + slam * 1.6))
+			var x: float = n * 60 - off * s
+			draw_colored_polygon(PackedVector2Array([Vector2(x, ey - 3 + s * 6), Vector2(x + 30, ey - 3 + s * 6),
+				Vector2(x + 18, ey + 3 + s * 14), Vector2(x - 12, ey + 3 + s * 14)]), Color(1, 0.65, 0.1, a * 0.8 * (1.0 - up)))
+	var sz := int(150 * sc * (1.0 + exp(-k * 11.0) * 1.6))
 	var jig := Vector2(sin(k * 90.0), cos(k * 77.0)) * 7.0 * exp(-k * 4.0)
 	var c := Color(1, 0.9, 0.55, a).lerp(Color(1, 0.35, 0.1, a), 0.5 + 0.5 * sin(k * 22.0))
-	_extrude(ban, cx + jig.x, y + 26 + jig.y, sz, c, 9)
-	if ban_sub != "" and k > 0.18:
-		txt(ban_sub, cx, y + 84, 34, Color(1, 1, 1, a), 1, HEAVY, 10, Color(0.4, 0.05, 0))
+	_extrude(ban, cx + jig.x, y + 26 * sc + jig.y, sz, c, int(9 * sc))
+	if ban_sub != "" and k > 0.3:
+		txt(ban_sub, cx, y + 66 * sc + 16, int(34 * lerpf(1.0, 0.75, up)), Color(1, 1, 1, a), 1, HEAVY, 10, Color(0.4, 0.05, 0))
 
 
 func _ready_txt() -> void:

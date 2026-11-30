@@ -24,11 +24,11 @@ void fragment() {
 	float lit = floor((clamp(on.y * 0.35 + on.z * 0.45 + 0.35 - on.x * 0.2, 0.0, 1.2)) * 4.0) / 4.0;
 	EMISSION = c3 * q * (0.22 + 0.55 * lit + 0.16 * band * (0.5 + heat) + 0.15 * beat * heat * 0.5);
 	// armed: the piece burns
-	float a = armed * piece;
+	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
 		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.85, 0.35), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
-		EMISSION = mix(EMISSION, fire * 1.7, a * (0.55 + 0.45 * f));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}
 	EMISSION += col * piece * 0.10;

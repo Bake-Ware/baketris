@@ -1,0 +1,185 @@
+Baketris's announcer clips, made by tools/make_announcer.py with Piper's en_US joe medium voice
+(rhasspy/piper-voices, MIT; dataset CC0), pitched down and processed with ffmpeg. Original audio.
+Measurements when made (before: the Rook Deck app's clips):
+{
+ "single": {
+  "after": {
+   "mean_db": -12.2,
+   "peak_db": -1.4,
+   "lufs": -10.6,
+   "true_peak_db": -1.4,
+   "seconds": 1.46,
+   "gain_db": 18.9
+  },
+  "before": {
+   "mean_db": -16.9,
+   "peak_db": -1.8,
+   "lufs": -15.2,
+   "true_peak_db": -1.8,
+   "seconds": 1.46
+  }
+ },
+ "double": {
+  "after": {
+   "mean_db": -12.4,
+   "peak_db": -1.2,
+   "lufs": -10.8,
+   "true_peak_db": -1.2,
+   "seconds": 1.32,
+   "gain_db": 18.27
+  },
+  "before": {
+   "mean_db": -19.2,
+   "peak_db": -2.9,
+   "lufs": -16.9,
+   "true_peak_db": -2.9,
+   "seconds": 1.32
+  }
+ },
+ "triple": {
+  "after": {
+   "mean_db": -12.8,
+   "peak_db": -1.3,
+   "lufs": -11.4,
+   "true_peak_db": -1.3,
+   "seconds": 1.39,
+   "gain_db": 19.08
+  },
+  "before": {
+   "mean_db": -19.1,
+   "peak_db": -3.6,
+   "lufs": -17.0,
+   "true_peak_db": -3.6,
+   "seconds": 1.47
+  }
+ },
+ "baketris": {
+  "after": {
+   "mean_db": -13.4,
+   "peak_db": -1.5,
+   "lufs": -10.9,
+   "true_peak_db": -1.4,
+   "seconds": 2.51,
+   "gain_db": 19.62
+  },
+  "before": {
+   "mean_db": -19.2,
+   "peak_db": -2.5,
+   "lufs": -16.7,
+   "true_peak_db": -2.5,
+   "seconds": 2.56
+  }
+ },
+ "tspin": {
+  "after": {
+   "mean_db": -11.8,
+   "peak_db": -1.4,
+   "lufs": -10.3,
+   "true_peak_db": -1.4,
+   "seconds": 1.57,
+   "gain_db": 18.9
+  },
+  "before": {
+   "mean_db": -18.4,
+   "peak_db": -2.7,
+   "lufs": -15.9,
+   "true_peak_db": -2.7,
+   "seconds": 1.58
+  }
+ },
+ "combo": {
+  "after": {
+   "mean_db": -12.0,
+   "peak_db": -1.5,
+   "lufs": -10.7,
+   "true_peak_db": -1.5,
+   "seconds": 1.42,
+   "gain_db": 18.09
+  },
+  "before": {
+   "mean_db": -18.6,
+   "peak_db": -2.0,
+   "lufs": -16.8,
+   "true_peak_db": -2.0,
+   "seconds": 1.42
+  }
+ },
+ "megacombo": {
+  "after": {
+   "mean_db": -11.3,
+   "peak_db": -1.5,
+   "lufs": -10.6,
+   "true_peak_db": -1.5,
+   "seconds": 1.86,
+   "gain_db": 18.27
+  },
+  "before": {
+   "mean_db": -18.6,
+   "peak_db": -2.4,
+   "lufs": -17.3,
+   "true_peak_db": -2.4,
+   "seconds": 1.96
+  }
+ },
+ "backtoback": {
+  "after": {
+   "mean_db": -12.2,
+   "peak_db": -1.5,
+   "lufs": -10.5,
+   "true_peak_db": -1.5,
+   "seconds": 1.66,
+   "gain_db": 18.54
+  },
+  "before": {
+   "mean_db": -18.8,
+   "peak_db": -3.1,
+   "lufs": -16.9,
+   "true_peak_db": -3.1,
+   "seconds": 1.66
+  }
+ },
+ "allclear": {
+  "after": {
+   "mean_db": -11.6,
+   "peak_db": -1.3,
+   "lufs": -10.4,
+   "true_peak_db": -1.3,
+   "seconds": 1.78,
+   "gain_db": 19.35
+  },
+  "before": {
+   "mean_db": -17.9,
+   "peak_db": -3.4,
+   "lufs": -16.1,
+   "true_peak_db": -3.4,
+   "seconds": 1.73
+  }
+ },
+ "blast": {
+  "after": {
+   "mean_db": -12.8,
+   "peak_db": -1.9,
+   "lufs": -10.6,
+   "true_peak_db": -1.8,
+   "seconds": 1.94,
+   "gain_db": 17.01
+  },
+  "before": {
+   "mean_db": -17.5,
+   "peak_db": -2.0,
+   "lufs": -15.0,
+   "true_peak_db": -2.0,
+   "seconds": 1.98
+  }
+ },
+ "overdrive": {
+  "after": {
+   "mean_db": -11.6,
+   "peak_db": -1.3,
+   "lufs": -10.4,
+   "true_peak_db": -1.3,
+   "seconds": 1.66,
+   "gain_db": 19.17
+  }
+ }
+}

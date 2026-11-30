@@ -1,0 +1,69 @@
+extends SceneTree
+## Frame times with a full board exploding at OVERDRIVE, per theme (needs a display).
+##   godot --path . --disable-vsync -s tests/perf.gd -- --fresh --nofocus
+
+var main: Node
+
+func stat(a: Array) -> String:
+	a.sort()
+	var s := 0.0
+	for v: float in a:
+		s += v
+	return "avg %.2f p99 %.2f max %.2f" % [s / a.size(), a[int(a.size() * 0.99)], a[-1]]
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	main.settings.path = "user://perf.json"
+	for k in 30:
+		await process_frame
+	var vp := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	for t in Themes.COUNT:
+		main.settings.theme = t
+		main.view.set_theme(t)
+		for warm in 2:                                     # the first run warms the pipelines
+			main.start_game(Rules.BAKETRIS)
+			main.ready_t = 0
+			main.view.menu_k = 0.0
+			for k in 4:
+				await process_frame
+			var gpu := []
+			var cpu := []
+			var proc := []
+			var phys := []
+			var delta := []
+			for lap in 3:
+				var g: Rules = main.ses.game
+				g.grid.fill(0)
+				for r in 20:
+					for c in 10:
+						if c != 9 or r > 3:
+							g.grid[r * 10 + c] = 1 + (r * 3 + c) % 7
+				for r in range(17, 21):
+					for c in range(6, 10):
+						g.grid[r * 10 + c] = 0
+				for r in range(0, 20):
+					g.grid[r * 10 + 9] = 0
+				g.cur = Rules.I
+				g.rot = 1
+				g.px = 7
+				g.py = 20
+				main.ses.energy.e = 1.0
+				main.ses.smash.armed = false
+				main.ses.smash.inside = true
+				main.ses.clock += 500
+				main.ses.press("hard")
+				var t0 := Time.get_ticks_msec()
+				while Time.get_ticks_msec() - t0 < 1900:
+					var a := Time.get_ticks_usec()
+					await process_frame
+					delta.append((Time.get_ticks_usec() - a) / 1000.0)
+					gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+					cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+					proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
+					phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
+			if warm == 1:
+				print("%-10s gpu ms: %s | render cpu: %s | script: %s | physics: %s | frame: %s (n %d, draws %d, tris %d)" % [Themes.NAMES[t], stat(gpu), stat(cpu), stat(proc), stat(phys), stat(delta), delta.size(),
+					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	quit()
