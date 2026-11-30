@@ -1,0 +1,89 @@
+class_name Settings
+extends RefCounted
+## The settings and the bests, in the game's own user dir (user://baketris.json).
+
+const PATH := "user://baketris.json"
+const ARRS := [0, 8, 16, 25, 33, 50, 66, 83, 100]
+const SDFS := [5, 10, 20, 40, 41]
+const SONGS := ["KOROBEINIKI", "MOUNTAIN KING", "MINUET IN G", "ODE TO JOY"]
+const SHUFFLE := 4
+const CYCLE := 5
+const MUSIC_OFF := 6
+const SONG_LABELS := ["KOROBEINIKI", "MOUNTAIN KING", "MINUET IN G", "ODE TO JOY", "SHUFFLE", "CYCLE", "OFF"]
+
+var path := PATH
+var das := 150
+var arr_i := 4
+var sdf_i := 2
+var ghost := true
+var up_drop := true                # d-pad up (and stick up) drops, as the pad mapping has it
+var shake := 2
+var haptics := true
+var energy := true
+var smash_all := false             # the smash in Marathon / Sprint / Ultra too
+var theme := 0
+var song := 0
+var vol_master := 10
+var vol_music := 7
+var vol_sfx := 8
+var announcer := true
+var vol_voice := 10
+var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
+var save_fails := 0
+
+const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "theme", "song",
+	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice"]
+const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 5], "song": [0, 6],
+	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10]}
+
+func arr() -> int:
+	return ARRS[arr_i]
+
+func sdf() -> int:
+	return SDFS[sdf_i]
+
+func load_file() -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if not d is Dictionary:
+		return
+	for k: String in KEYS:
+		if not d.has(k):
+			continue
+		var v: Variant = d[k]
+		if get(k) is bool:
+			if v is bool:
+				set(k, v)
+		elif v is float or v is int:
+			set(k, clampi(int(v), RANGES[k][0], RANGES[k][1]))
+	if d.get("bests") is Array:
+		for i in mini(5, d.bests.size()):
+			if d.bests[i] is float or d.bests[i] is int:
+				bests[i] = maxi(0, int(d.bests[i]))
+
+func save() -> bool:
+	var d := {"bests": bests}
+	for k: String in KEYS:
+		d[k] = get(k)
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null or not f.store_string(JSON.stringify(d, " ")):
+		save_fails += 1
+		return false
+	f.close()
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) == OK
+
+## Takes a finished game's result; true if it is a new best.
+func take(mode: int, score: int, ms: float, win: bool) -> bool:
+	if mode == Rules.SPRINT:
+		if not win or (bests[1] != 0 and int(ms) >= bests[1]):
+			return false
+		bests[1] = int(ms)
+	else:
+		if score <= bests[mode]:
+			return false
+		bests[mode] = score
+	save()
+	return true

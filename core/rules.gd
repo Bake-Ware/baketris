@@ -286,8 +286,12 @@ func hard_drop() -> void:
 
 ## The lowest py the current piece can have in an empty well: its bottom on row 0.
 func floor_y() -> int:
+	return floor_y_of(cur, rot)
+
+
+static func floor_y_of(t: int, r: int) -> int:
 	var m := 0
-	var cl: PackedInt32Array = CELLS[cur][rot]
+	var cl: PackedInt32Array = CELLS[t][r]
 	for k in range(1, 8, 2):
 		m = maxi(m, cl[k])
 	return m
