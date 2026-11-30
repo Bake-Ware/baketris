@@ -1,0 +1,8 @@
+.agent/
+.claude/
+.godot/
+build/
+scratch/
+dist/
+__pycache__/
+*.tmp
