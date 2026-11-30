@@ -1,0 +1,494 @@
+{
+ "korobeiniki": {
+  "samples": 1335680,
+  "seconds": 27.827,
+  "notes": {
+   "bass2": {
+    "notes": 220,
+    "chord": 206,
+    "scale": 14,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "gtr2": {
+    "notes": 320,
+    "chord": 320,
+    "scale": 0,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "lead": {
+    "notes": 94,
+    "chord": 82,
+    "scale": 12,
+    "outside": 0,
+    "off_grid": 0
+   }
+  },
+  "stems": {
+   "base": {
+    "lufs": -13.7,
+    "peak": -5.9,
+    "ogg_samples": 1335680,
+    "under_120hz_db": -3.7,
+    "under_180hz_db": -2.9
+   },
+   "bass2": {
+    "lufs": -24.4,
+    "peak": -14.3,
+    "ogg_samples": 1335680,
+    "under_120hz_db": -5.9,
+    "under_180hz_db": -5.5
+   },
+   "gtr2": {
+    "lufs": -20.5,
+    "peak": -13.1,
+    "ogg_samples": 1335680,
+    "under_120hz_db": -42.8,
+    "under_180hz_db": -28.9
+   },
+   "lead": {
+    "lufs": -19.4,
+    "peak": -13.8,
+    "ogg_samples": 1335680,
+    "under_120hz_db": -96.5,
+    "under_180hz_db": -91.2
+   }
+  },
+  "mixes": {
+   "base": {
+    "lufs": -13.7,
+    "true_peak": -5.9,
+    "sample_peak": 0.506,
+    "sub120_db": -3.7,
+    "mud_150_350_db": -8.4,
+    "seam_jump": 0.016
+   },
+   "base+bass2": {
+    "lufs": -13.2,
+    "true_peak": -3.3,
+    "sample_peak": 0.683,
+    "sub120_db": -4.0,
+    "mud_150_350_db": -8.2,
+    "seam_jump": 0.034
+   },
+   "base+gtr2": {
+    "lufs": -12.9,
+    "true_peak": -3.3,
+    "sample_peak": 0.684,
+    "sub120_db": -4.1,
+    "mud_150_350_db": -7.4,
+    "seam_jump": 0.024
+   },
+   "base+lead": {
+    "lufs": -12.6,
+    "true_peak": -3.6,
+    "sample_peak": 0.659,
+    "sub120_db": -4.5,
+    "mud_150_350_db": -9.1,
+    "seam_jump": 0.012
+   },
+   "base+bass2+gtr2": {
+    "lufs": -12.4,
+    "true_peak": -2.0,
+    "sample_peak": 0.793,
+    "sub120_db": -4.3,
+    "mud_150_350_db": -7.5,
+    "seam_jump": 0.041
+   },
+   "base+bass2+lead": {
+    "lufs": -12.2,
+    "true_peak": -2.1,
+    "sample_peak": 0.781,
+    "sub120_db": -4.6,
+    "mud_150_350_db": -8.9,
+    "seam_jump": 0.01
+   },
+   "base+gtr2+lead": {
+    "lufs": -11.9,
+    "true_peak": -2.1,
+    "sample_peak": 0.782,
+    "sub120_db": -4.8,
+    "mud_150_350_db": -8.1,
+    "seam_jump": 0.011
+   },
+   "base+bass2+gtr2+lead": {
+    "lufs": -11.6,
+    "true_peak": -1.1,
+    "sample_peak": 0.88,
+    "sub120_db": -5.0,
+    "mud_150_350_db": -8.1,
+    "seam_jump": 0.017
+   }
+  }
+ },
+ "mountain_king": {
+  "samples": 1396352,
+  "seconds": 29.091,
+  "notes": {
+   "bass2": {
+    "notes": 248,
+    "chord": 240,
+    "scale": 8,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "gtr2": {
+    "notes": 360,
+    "chord": 360,
+    "scale": 0,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "lead": {
+    "notes": 120,
+    "chord": 88,
+    "scale": 32,
+    "outside": 0,
+    "off_grid": 0
+   }
+  },
+  "stems": {
+   "base": {
+    "lufs": -13.5,
+    "peak": -5.6,
+    "ogg_samples": 1396352,
+    "under_120hz_db": -3.7,
+    "under_180hz_db": -2.7
+   },
+   "bass2": {
+    "lufs": -23.8,
+    "peak": -14.4,
+    "ogg_samples": 1396352,
+    "under_120hz_db": -6.4,
+    "under_180hz_db": -6.1
+   },
+   "gtr2": {
+    "lufs": -20.0,
+    "peak": -13.2,
+    "ogg_samples": 1396352,
+    "under_120hz_db": -42.7,
+    "under_180hz_db": -32.3
+   },
+   "lead": {
+    "lufs": -19.3,
+    "peak": -13.7,
+    "ogg_samples": 1396352,
+    "under_120hz_db": -90.1,
+    "under_180hz_db": -88.2
+   }
+  },
+  "mixes": {
+   "base": {
+    "lufs": -13.5,
+    "true_peak": -5.6,
+    "sample_peak": 0.516,
+    "sub120_db": -3.7,
+    "mud_150_350_db": -8.6,
+    "seam_jump": 0.021
+   },
+   "base+bass2": {
+    "lufs": -12.9,
+    "true_peak": -3.9,
+    "sample_peak": 0.635,
+    "sub120_db": -3.9,
+    "mud_150_350_db": -8.5,
+    "seam_jump": 0.027
+   },
+   "base+gtr2": {
+    "lufs": -12.6,
+    "true_peak": -3.2,
+    "sample_peak": 0.689,
+    "sub120_db": -4.2,
+    "mud_150_350_db": -7.7,
+    "seam_jump": 0.035
+   },
+   "base+lead": {
+    "lufs": -12.4,
+    "true_peak": -3.8,
+    "sample_peak": 0.639,
+    "sub120_db": -4.4,
+    "mud_150_350_db": -9.3,
+    "seam_jump": 0.047
+   },
+   "base+bass2+gtr2": {
+    "lufs": -12.1,
+    "true_peak": -2.1,
+    "sample_peak": 0.784,
+    "sub120_db": -4.3,
+    "mud_150_350_db": -7.8,
+    "seam_jump": 0.041
+   },
+   "base+bass2+lead": {
+    "lufs": -11.9,
+    "true_peak": -2.6,
+    "sample_peak": 0.74,
+    "sub120_db": -4.6,
+    "mud_150_350_db": -9.2,
+    "seam_jump": 0.053
+   },
+   "base+gtr2+lead": {
+    "lufs": -11.7,
+    "true_peak": -2.2,
+    "sample_peak": 0.772,
+    "sub120_db": -4.8,
+    "mud_150_350_db": -8.4,
+    "seam_jump": 0.053
+   },
+   "base+bass2+gtr2+lead": {
+    "lufs": -11.3,
+    "true_peak": -1.2,
+    "sample_peak": 0.872,
+    "sub120_db": -4.9,
+    "mud_150_350_db": -8.4,
+    "seam_jump": 0.059
+   }
+  }
+ },
+ "minuet": {
+  "samples": 2003520,
+  "seconds": 41.74,
+  "notes": {
+   "bass2": {
+    "notes": 280,
+    "chord": 264,
+    "scale": 16,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "gtr2": {
+    "notes": 512,
+    "chord": 512,
+    "scale": 0,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "lead": {
+    "notes": 160,
+    "chord": 118,
+    "scale": 42,
+    "outside": 0,
+    "off_grid": 0
+   }
+  },
+  "stems": {
+   "base": {
+    "lufs": -13.4,
+    "peak": -5.8,
+    "ogg_samples": 2003520,
+    "under_120hz_db": -4.2,
+    "under_180hz_db": -3.1
+   },
+   "bass2": {
+    "lufs": -25.2,
+    "peak": -14.4,
+    "ogg_samples": 2003520,
+    "under_120hz_db": -5.9,
+    "under_180hz_db": -5.6
+   },
+   "gtr2": {
+    "lufs": -20.3,
+    "peak": -13.1,
+    "ogg_samples": 2003520,
+    "under_120hz_db": -42.7,
+    "under_180hz_db": -33.7
+   },
+   "lead": {
+    "lufs": -19.3,
+    "peak": -13.6,
+    "ogg_samples": 2003520,
+    "under_120hz_db": -85.4,
+    "under_180hz_db": -84.0
+   }
+  },
+  "mixes": {
+   "base": {
+    "lufs": -13.4,
+    "true_peak": -5.8,
+    "sample_peak": 0.504,
+    "sub120_db": -4.2,
+    "mud_150_350_db": -8.2,
+    "seam_jump": 0.024
+   },
+   "base+bass2": {
+    "lufs": -13.0,
+    "true_peak": -3.8,
+    "sample_peak": 0.636,
+    "sub120_db": -4.5,
+    "mud_150_350_db": -7.9,
+    "seam_jump": 0.037
+   },
+   "base+gtr2": {
+    "lufs": -12.6,
+    "true_peak": -3.5,
+    "sample_peak": 0.664,
+    "sub120_db": -4.6,
+    "mud_150_350_db": -7.3,
+    "seam_jump": 0.022
+   },
+   "base+lead": {
+    "lufs": -12.4,
+    "true_peak": -3.5,
+    "sample_peak": 0.647,
+    "sub120_db": -5.0,
+    "mud_150_350_db": -8.9,
+    "seam_jump": 0.008
+   },
+   "base+bass2+gtr2": {
+    "lufs": -12.2,
+    "true_peak": -2.0,
+    "sample_peak": 0.794,
+    "sub120_db": -4.8,
+    "mud_150_350_db": -7.2,
+    "seam_jump": 0.035
+   },
+   "base+bass2+lead": {
+    "lufs": -12.0,
+    "true_peak": -2.0,
+    "sample_peak": 0.785,
+    "sub120_db": -5.2,
+    "mud_150_350_db": -8.6,
+    "seam_jump": 0.011
+   },
+   "base+gtr2+lead": {
+    "lufs": -11.7,
+    "true_peak": -1.9,
+    "sample_peak": 0.805,
+    "sub120_db": -5.3,
+    "mud_150_350_db": -8.0,
+    "seam_jump": 0.032
+   },
+   "base+bass2+gtr2+lead": {
+    "lufs": -11.4,
+    "true_peak": -1.2,
+    "sample_peak": 0.87,
+    "sub120_db": -5.5,
+    "mud_150_350_db": -7.8,
+    "seam_jump": 0.019
+   }
+  }
+ },
+ "ode_to_joy": {
+  "samples": 2925824,
+  "seconds": 60.955,
+  "notes": {
+   "bass2": {
+    "notes": 392,
+    "chord": 368,
+    "scale": 24,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "gtr2": {
+    "notes": 688,
+    "chord": 688,
+    "scale": 0,
+    "outside": 0,
+    "off_grid": 0
+   },
+   "lead": {
+    "notes": 156,
+    "chord": 150,
+    "scale": 6,
+    "outside": 0,
+    "off_grid": 0
+   }
+  },
+  "stems": {
+   "base": {
+    "lufs": -13.2,
+    "peak": -5.3,
+    "ogg_samples": 2925824,
+    "under_120hz_db": -5.4,
+    "under_180hz_db": -2.9
+   },
+   "bass2": {
+    "lufs": -24.5,
+    "peak": -14.3,
+    "ogg_samples": 2925824,
+    "under_120hz_db": -6.5,
+    "under_180hz_db": -6.2
+   },
+   "gtr2": {
+    "lufs": -20.8,
+    "peak": -12.7,
+    "ogg_samples": 2925824,
+    "under_120hz_db": -41.1,
+    "under_180hz_db": -35.0
+   },
+   "lead": {
+    "lufs": -19.2,
+    "peak": -13.9,
+    "ogg_samples": 2925824,
+    "under_120hz_db": -91.4,
+    "under_180hz_db": -90.3
+   }
+  },
+  "mixes": {
+   "base": {
+    "lufs": -13.2,
+    "true_peak": -5.3,
+    "sample_peak": 0.537,
+    "sub120_db": -5.3,
+    "mud_150_350_db": -8.1,
+    "seam_jump": 0.016
+   },
+   "base+bass2": {
+    "lufs": -12.8,
+    "true_peak": -3.5,
+    "sample_peak": 0.657,
+    "sub120_db": -5.5,
+    "mud_150_350_db": -8.0,
+    "seam_jump": 0.02
+   },
+   "base+gtr2": {
+    "lufs": -12.5,
+    "true_peak": -3.3,
+    "sample_peak": 0.68,
+    "sub120_db": -5.7,
+    "mud_150_350_db": -7.3,
+    "seam_jump": 0.016
+   },
+   "base+lead": {
+    "lufs": -12.3,
+    "true_peak": -3.7,
+    "sample_peak": 0.653,
+    "sub120_db": -6.0,
+    "mud_150_350_db": -8.8,
+    "seam_jump": 0.006
+   },
+   "base+bass2+gtr2": {
+    "lufs": -12.2,
+    "true_peak": -2.0,
+    "sample_peak": 0.796,
+    "sub120_db": -5.8,
+    "mud_150_350_db": -7.3,
+    "seam_jump": 0.02
+   },
+   "base+bass2+lead": {
+    "lufs": -11.9,
+    "true_peak": -2.4,
+    "sample_peak": 0.755,
+    "sub120_db": -6.1,
+    "mud_150_350_db": -8.6,
+    "seam_jump": 0.007
+   },
+   "base+gtr2+lead": {
+    "lufs": -11.7,
+    "true_peak": -1.8,
+    "sample_peak": 0.812,
+    "sub120_db": -6.3,
+    "mud_150_350_db": -7.9,
+    "seam_jump": 0.005
+   },
+   "base+bass2+gtr2+lead": {
+    "lufs": -11.4,
+    "true_peak": -1.3,
+    "sample_peak": 0.86,
+    "sub120_db": -6.4,
+    "mud_150_350_db": -7.9,
+    "seam_jump": 0.007
+   }
+  }
+ }
+}

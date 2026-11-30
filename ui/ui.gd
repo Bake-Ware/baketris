@@ -146,10 +146,12 @@ func _hud() -> void:
 	var s: Settings = main.settings
 	var lx := cx - 8.75 * U
 	var rx := cx + 8.75 * U
-	panel(Rect2(lx - 92, 32, 184, 142), 1.0, false)
-	txt("HOLD", lx - 80, 60, 24, col("text"), 0, HEAVY, 6)
-	panel(Rect2(rx - 92, 32, 184, 494), 1.0, false)
-	txt("NEXT", rx - 80, 60, 24, col("text"), 0, HEAVY, 6)
+	var hr: Rect2 = main.view.panel_rect(0)
+	var nr: Rect2 = main.view.panel_rect(1)
+	panel(hr, 1.0, false)
+	txt("HOLD", hr.position.x + 12, hr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
+	panel(nr, 1.0, false)
+	txt("NEXT", nr.position.x + 12, nr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
 	var y := 250.0
 	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if main.settings.theme != 5 else Color("ffd089"), 1, HEAVY, 8, hud_out())
 	y += 44

@@ -299,9 +299,9 @@ static func _neon(root: Node3D, env: Environment, out: Dictionary) -> void:
 	for k in 9:
 		for s in [-1, 1]:
 			var z := -4.0 - k * 5.0
-			var x: float = s * (15.8 + k * 2.9)
+			var x: float = s * (15.8 + k * 3.8)
 			var c := Color("ff2fa0") if (k + int(s > 0)) % 2 else Color("22b8ff")
-			_mesh(root, BlockMesh.box(Vector3(0.18, 12 + k * 2.2, 0.18)), shader_mat("glow", {"col": c, "power": 0.9, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z))
+			_mesh(root, BlockMesh.box(Vector3(0.18, 12 + k * 2.2, 0.18)), shader_mat("glow", {"col": c, "power": 0.7, "beat_k": 0.8}), Vector3(x, 4.6 + k * 1.1, z))
 			_mesh(root, _quad(Vector2(2.6, 13 + k * 2.2)), shader_mat("glow", {"col": c, "power": 0.18, "shape": 1, "beat_k": 0.9}), Vector3(x, 4.6 + k * 1.1, z + 0.1))
 	# turning rings behind the well
 	var rings := Node3D.new()
@@ -357,7 +357,7 @@ static func _forge(root: Node3D, env: Environment, out: Dictionary) -> void:
 		low.light_energy = (4.5 + heat * 1.8 + beat * (0.5 + heat)) * (0.9 + 0.1 * sin(time * 7.0) * sin(time * 3.1)))
 	out.well = {"base": Color(0.03, 0.012, 0.008, 0.90), "line": Color("5a2010"), "style": 1, "line_w": 0.05}
 	out.frame = {"base": Color("1c1412"), "glow": Color("ff5a12"), "metal": 0.6, "rough": 0.5, "lit": 0.55}
-	out.vignette = 0.4
+	out.vignette = 0.28
 
 
 static func _glacier(root: Node3D, env: Environment, out: Dictionary) -> void:

@@ -63,6 +63,7 @@ var dirty := true
 var pvis := Vector2.ZERO            # where the piece is drawn
 var plast := -2
 var squash := 0.0
+var warm_n := 0
 var rng := RandomNumberGenerator.new()
 
 
@@ -182,9 +183,21 @@ func set_theme(t: int) -> void:
 	sparks.material_override = Themes.shader_mat("spark", {"power": fx.spower})
 	_build_well()
 	dirty = true
+	_warm()
 	if post:
 		post.set_shader_parameter("crt", tdata.post)
 		post.set_shader_parameter("vignette", tdata.vignette)
+
+
+## Draws one of everything that only shows in a bang, unseen, so its pipelines are built
+## with the theme and not in the middle of the first one.
+func _warm() -> void:
+	for p: GPUParticles3D in [chunks, sparks]:
+		_emit(p, Vector3(0, 10, -0.4), Vector3.ZERO, 0.002, 0.1, Color.BLACK)
+	for n: Array in [rings[0], bars[0], trail[0]]:
+		n[0].visible = true
+		(n[0].material_override as ShaderMaterial).set_shader_parameter("power", 0.0)
+	warm_n = 4
 
 
 func _build_well() -> void:
@@ -277,6 +290,12 @@ func update(dt: float, playing: bool) -> void:
 
 
 func _effects(dt: float) -> void:
+	if warm_n > 0:
+		warm_n -= 1
+		if warm_n == 0:
+			for n: Array in [rings[0], bars[0], trail[0]]:
+				n[0].visible = false
+		return
 	for r: Array in rings:
 		if r[1] < r[2]:
 			r[1] += dt
@@ -580,6 +599,17 @@ func _bar(row: float, c: Color, dur: float) -> void:
 			b[0].position = Vector3(0, row + 0.5, 0.62)
 			(b[0].material_override as ShaderMaterial).set_shader_parameter("col", c)
 			return
+
+
+## Where the hold (0) or next (1) panel is on the screen now.
+func panel_rect(i: int) -> Rect2:
+	if i >= panels.size() or not is_instance_valid(panels[i]):
+		return Rect2()
+	var p := panels[i].position
+	var h: Vector2 = (panels[i].mesh as QuadMesh).size * 0.5
+	var a := cam.unproject_position(p + Vector3(-h.x, h.y, 0))
+	var b := cam.unproject_position(p + Vector3(h.x, -h.y, 0))
+	return Rect2(a, b - a)
 
 
 func _screen(at: Vector3) -> Vector2:

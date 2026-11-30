@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Baketris
+Comment=Falling blocks that blow up
+Exec=@DIR@/baketris.x86_64
+Path=@DIR@
+Icon=@DIR@/icon.png
+Categories=Game;BlocksGame;
+Terminal=false
