@@ -303,13 +303,13 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 	_mesh(arm, bulb, _std(Color.WHITE, 0, 1, Color("ffce80"), 5.0), Vector3(0, -5.15, 0))
 	_mesh(arm, _quad(Vector2(5, 5)), shader_mat("glow", {"col": Color("ffb45a"), "power": 0.22, "shape": 2, "beat_k": 0.1}), Vector3(0, -5.2, 0.3))
 	var lamp := _omni(arm, Color("ffb469"), 5.0, Vector3(0.6, -5.6, 1.5), 24.0)
-	var red := _omni(root, Color("ff3a12"), 0.0, Vector3(12, 6, 3), 26.0)
+	var red := _omni(root, Color("ff3a12"), 0.0, Vector3(11, 12, 0), 30.0)
 	var beacon := _mesh(root, bulb, _std(Color("300a06"), 0, 0.5, Color("ff2a10"), 0.3), Vector3(13.4, 17.2, -5.6))
 	_motes(root, 220, {"col": Color("ffd8a0"), "col2": Color("8a7a68"), "size": 0.075, "power": 0.4, "drift": Vector3(0.15, -0.12, 0.05)})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		arm.rotation.z = sin(time * (1.1 + heat * 0.25)) * (0.05 + 0.05 * heat)
 		lamp.light_energy = 5.0 + heat * 0.8 + beat * heat * 0.6 - (2.5 if fmod(time * 7.3, 23.0) < 0.5 else 0.0)
-		red.light_energy = maxf(0.0, heat - 0.5) * 1.6 * (0.5 + 0.5 * sin(time * 6.0))
+		red.light_energy = maxf(0.0, heat - 0.5) * 3.4 * (0.5 + 0.5 * sin(time * 6.0))
 		(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + red.light_energy * 1.6)
 	out.well = {"base": Color(0.03, 0.026, 0.022, 0.93), "line": Color("4a4034"), "style": 0, "line_w": 0.028}
 	out.frame = {"base": Color("4a3a1c"), "glow": Color("ff9a2a"), "metal": 0.75, "rough": 0.45, "lit": 0.06}

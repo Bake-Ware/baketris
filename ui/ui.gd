@@ -4,6 +4,7 @@ extends Control
 
 const HEAVY := preload("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
 const SEMI := preload("res://assets/fonts/FiraSansCondensed-SemiBold.ttf")
+const LOGO := preload("res://assets/logo.png")
 const U := 35.15                    # pixels a block, at the well's plane
 const DESC := {
 	"BAKETRIS": "A 4-line clear blows the stack apart. No line limit.",
@@ -279,31 +280,25 @@ func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -
 			txt(s, x, y + i * step, sz, lc, align, HEAVY, 8, Color(0, 0, 0, 0.75) if not light() else Color(0.25, 0.14, 0.1, 0.9))
 
 
-func _title(x: float, y: float, sz: int) -> void:
-	var word := "BAKETRIS"
-	var px := x
-	for i in word.length():
-		var c: Color = main.view.pal_ui[(i * 3 + 2) % 7].lightened(0.15)
-		var bob := sin(t * 2.2 + i * 0.6) * 4.0
-		var d := c.darkened(0.6)
-		for k in range(8, 0, -1):
-			if k == 8:
-				draw_string_outline(HEAVY, Vector2(px + k, y + bob + k), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 14, Color(0, 0, 0, 0.8))
-			draw_string(HEAVY, Vector2(px + k, y + bob + k), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, d)
-		draw_string(HEAVY, Vector2(px, y + bob), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
-		px += HEAVY.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x - 2
+## The logotype, the same as the box art's.
+func _title(x: float, y: float, w: float) -> void:
+	var h := w * LOGO.get_height() / LOGO.get_width()
+	var bob := sin(t * 1.6) * 4.0
+	draw_texture_rect(LOGO, Rect2(x, y - h * 0.5 + bob, w, h), false)
 
 
 func _boot() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03))
-	_title(cx - 235, 400, 128)
+	_title(cx - 340, 360, 680)
 	var k: float = clampf(main.boot_i / (Themes.COUNT * 3.0), 0, 1)
 	draw_rect(Rect2(cx - 220, 470, 440, 8), Color(1, 1, 1, 0.12))
 	draw_rect(Rect2(cx - 220, 470, 440 * k, 8), Color("ffb84a"))
+	txt("GETTING THE THEMES READY   %d / %d" % [mini(main.boot_i / 3 + 1, Themes.COUNT), Themes.COUNT], cx, 516, 24, Color(1, 1, 1, 0.75), 1)
+	txt("(the very first start takes longer)", cx, 546, 18, Color(1, 1, 1, 0.4), 1)
 
 
 func _menu() -> void:
-	_title(70, 165, 128)
+	_title(10, 128, 600)
 	_items(main.MENU_ITEMS, 92, 262, 60, 40)
 	var it: String = main.MENU_ITEMS[main.sel]
 	var d: String = DESC[it]

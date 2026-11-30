@@ -26,7 +26,7 @@ void fragment() {
 	METALLIC = 0.25;
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.9;
-	EMISSION = col * (0.16 + 0.10 * heat + 0.10 * beat * heat * 0.4) * (0.4 + shard) + mix(col, vec3(1.0), 0.6) * (fres * (0.20 + 0.06 * heat) + star * 0.9) + col * smoothstep(0.75, 1.0, edge) * 0.10 * heat;
+	EMISSION = col * (0.15 + 0.05 * heat + 0.06 * beat * heat * 0.4) * (0.4 + shard) + mix(col, vec3(1.0), 0.6) * (fres * (0.18 + 0.03 * heat) + star * 0.9) + col * smoothstep(0.75, 1.0, edge) * 0.10 * heat;
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {

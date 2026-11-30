@@ -229,6 +229,14 @@ func set_theme(t: int, warm := false) -> void:
 		post.set_shader_parameter("vignette", tdata.vignette)
 
 
+## The fade between themes drawn once or twice while the game starts, so it is ready too.
+func warm_fade() -> void:
+	if snap and post:
+		snap.render_target_update_mode = SubViewport.UPDATE_ONCE
+		post.set_shader_parameter("snap", snap.get_texture())
+		fade_t = 0.02
+
+
 ## To another theme during play: the old picture stays over the surroundings and fades away
 ## (0.6 s) while the well, and the piece in it, are the new theme's from the first frame.
 func switch_theme(t: int) -> void:

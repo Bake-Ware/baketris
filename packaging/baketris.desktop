@@ -2,8 +2,8 @@
 Type=Application
 Name=Baketris
 Comment=Falling blocks that blow up
-Exec=@DIR@/baketris.x86_64
+Exec="@DIR@/baketris.sh"
 Path=@DIR@
-Icon=@DIR@/icon.png
+Icon=@DIR@/steam/icon.png
 Categories=Game;BlocksGame;
 Terminal=false

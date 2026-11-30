@@ -24,5 +24,5 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 	NORMAL_MAP = vec3(0.5 + (j - 0.5) * 0.5, 0.5 + (br - 0.6) * 0.3, 1.0);
-	EMISSION = vec3(1.0, 0.25, 0.05) * heat * 0.015 * (0.5 + beat);
+	EMISSION = vec3(1.0, 0.25, 0.05) * heat * 0.030 * (0.5 + beat) * (0.4 + 0.9 * fbm(wp.xy * 0.3 + vec2(0.0, -TIME * 0.4)));
 }

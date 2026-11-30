@@ -1,34 +1,43 @@
 #!/bin/sh
-# Installs Baketris for the current user (deck on a Steam Deck), no root needed:
-#   ./install.sh [directory]        default: ~/Games/baketris
+# Installs Baketris on a Steam Deck, as user deck, no root needed:
+#   ./install.sh               into /home/deck/Games/Baketris
+#   ./install.sh DIRECTORY     somewhere else
+# The launcher is baketris.sh in there; a Steam shortcut to it keeps working over upgrades.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-DIR=${1:-"$HOME/Games/baketris"}
+DIR=${1:-/home/deck/Games/Baketris}
 APPS=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
-mkdir -p "$DIR" "$APPS"
+mkdir -p "$DIR/steam"
 DIR=$(cd "$DIR" && pwd)
+# in beside, then renamed over: an upgrade never leaves half a file, nor touches a running game
+put() {
+    cp "$HERE/$1" "$DIR/.$(basename "$1").new"
+    chmod "$2" "$DIR/.$(basename "$1").new"
+    mv -f "$DIR/.$(basename "$1").new" "$DIR/$1"
+}
 if [ "$HERE" != "$DIR" ]; then
-    for f in baketris.x86_64 baketris.pck icon.png README.md LICENSES.txt OFL-fonts.txt VERSION; do
-        # in beside, then renamed over: an upgrade never leaves half a file
-        cp "$HERE/$f" "$DIR/.$f.new" && mv -f "$DIR/.$f.new" "$DIR/$f"
-    done
-    mkdir -p "$DIR/steam"
-    cp "$HERE"/steam/*.png "$DIR/steam/"
+    if [ -e "$DIR/baketris.sh" ] && ! cmp -s "$HERE/baketris.sh" "$DIR/baketris.sh"; then
+        cp -p "$DIR/baketris.sh" "$DIR/baketris.sh.old"
+        echo "(the launcher that was there is kept as baketris.sh.old)"
+    fi
+    for f in baketris.pck icon.png README.md LICENSES.txt OFL-fonts.txt baketris.desktop VERSION; do put "$f" 644; done
+    for f in baketris.x86_64 baketris.sh install.sh; do put "$f" 755; done
+    for f in "$HERE"/steam/*.png; do put "steam/$(basename "$f")" 644; done
 fi
-chmod 755 "$DIR/baketris.x86_64"
-sed "s|@DIR@|$DIR|g" "$HERE/baketris.desktop" > "$APPS/baketris.desktop"
-[ "$HERE" = "$DIR" ] || cp "$HERE/baketris.desktop" "$DIR/baketris.desktop"
+if mkdir -p "$APPS" 2>/dev/null; then
+    sed "s|@DIR@|$DIR|g" "$HERE/baketris.desktop" > "$APPS/baketris.desktop.new" && mv -f "$APPS/baketris.desktop.new" "$APPS/baketris.desktop"
+fi
 cat <<M
 
-Baketris $(cat "$HERE/VERSION") is in $DIR
+Baketris $(cat "$HERE/VERSION") is in $DIR; it starts with $DIR/baketris.sh
 (settings and bests are kept apart, in ~/.local/share/baketris)
 
-To play it from Gaming Mode:
-  1. Desktop Mode: open Steam > Games > Add a Non-Steam Game to My Library...
-  2. Tick "Baketris" (or Browse... to $DIR/baketris.x86_64), Add Selected Programs.
-  3. Its controller layout: "Gamepad". No Proton: it is a Linux game.
-  4. The art, in $DIR/steam: right-click the game in the library >
-     Manage > Set custom artwork: capsule_600x900.png (the tall one); on its page,
-     right-click the banner > Set Custom Background: hero_1920x620.png, and
-     Set Custom Logo: logo_1280x480.png. header_920x430.png is the wide capsule.
+If it is not in Steam yet:
+  1. Desktop Mode: Steam > Games > Add a Non-Steam Game to My Library... > Browse...
+     to $DIR/baketris.sh, Add Selected Programs, and name it Baketris.
+  2. Its controller layout: "Gamepad". No Proton: it is a Linux game.
+The art is in $DIR/steam. Right-click the game in the library >
+Manage > Set custom artwork: portrait.png (the tall capsule), wide.png (the wide one);
+on its page, right-click the banner > Set Custom Background: hero.png, Set Custom Logo:
+logo.png. The shortcut's own icon (Properties): icon.png.
 M

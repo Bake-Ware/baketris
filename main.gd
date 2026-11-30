@@ -113,12 +113,15 @@ func _boot() -> void:
 	var t := boot_i / 3
 	if boot_i % 3 == 0 and t < Themes.COUNT:
 		view.set_theme((theme_now + 1 + t) % Themes.COUNT, true)
+		view.warm_fade()
 		if t == 0:
 			ses.game.next_piece()
 	boot_i += 1
 	if boot_i > Themes.COUNT * 3 + 2:
 		ses.game.grid.fill(0)
 		ui.fade = 1.0
+		if OS.get_cmdline_user_args().has("--time"):
+			print("ready after %d ms" % Time.get_ticks_msec())
 		go_menu()
 
 

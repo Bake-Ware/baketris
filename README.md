@@ -38,19 +38,31 @@ Menus: A picks, B goes back, left and right change. Settings and bests are in `~
 ## Themes
 
 GARAGE (painted crates, brick and a swinging lamp), NEON (tubes, rings, a grid floor), FORGE (cracked crust over a
-lava field), GLACIER (ice, snow, aurora), VOXEL TUBE (27-cube blocks behind a CRT), TOYBOX (wooden blocks, daylight).
+lava field), GLACIER (ice, snow, aurora), VOXEL TUBE (27-cube blocks behind a CRT), TOYBOX (wooden blocks, daylight),
+ABYSS (glowing shells, kelp, jellyfish), PAPER (folded blocks, cut-out mountains), CLOCKWORK (enamelled brass among
+turning gears), CIRCUIT (chips on a board), TEMPLE (carved stone in a jungle), BAKERY (iced buns, an oven), COSMOS (cut
+gems, a ringed planet). Each has its own sounds.
+
+**THEME CYCLE**: OFF (the picked theme), EACH GAME (the next one every new game), EVERY 10 LINES (changes in play: the
+surroundings fade over, the well and the piece never). **CYCLE ORDER**: IN ORDER, or SHUFFLE (all of them before any
+comes again). Every theme is built while the game starts and kept, so a change costs nothing.
 
 ## Install on the Deck
 
-    tar xf baketris-deck-1.0.0.tar.gz && baketris/install.sh
+    tar xf baketris-deck-1.1.0.tar.gz && baketris/install.sh
 
-It installs to `~/Games/baketris` and prints how to add it to Steam. Needs no Proton and no root.
+It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
+so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
+`portrait.png`, `wide.png`, `hero.png`, `logo.png`, `icon.png`.
 
 ## Build
 
     GODOT=/path/to/godot-4.7.1 packaging/build.sh      # dist/baketris-deck-<version>.tar.gz
 
-needs the official 4.7.1 export templates in `~/.local/share/godot/export_templates/4.7.1.stable`.
+needs the official 4.7.1 export templates in `~/.local/share/godot/export_templates/4.7.1.stable`. With `BAKE=1` and a
+display the shaders go in compiled (a quicker first start); after adding a shader run `tools/make_baked.sh`.
+
+The box art: `tests/art.gd` renders its layers from the game's own blocks, `tools/compose_art.py` puts them together.
 
 Tests (headless, no display):
 
@@ -60,14 +72,14 @@ Tests (headless, no display):
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
     godot --headless --path . -s tests/test_stems.gd                     # the stems loop on the same frame
 
-`tests/shots.gd`, `tests/perf.gd` and `tests/art.gd` render pictures, frame times and the Steam art; they need a
+`tests/shots.gd`, `tests/perf.gd`, `tests/perf_switch.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
 display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
 
 ## How it is put together
 
-- `core/`: `rules.gd` (rules.py, itself Game.java, in GDScript), `energy.gd`, `smash.gd`, `blast.gd` (Jolt bodies on the
+- `core/`: `rules.gd` (rules.py, itself Game.java, in GDScript), `energy.gd`, `smash.gd`, `theme_cycle.gd`, `blast.gd` (Jolt bodies on the
   physics server), `session.gd` (a game in play, no drawing), `settings.gd`, `bot.gd` (plays behind the menu and in the soak test)
-- `view/`: `board_view.gd`, `themes.gd`, `block_mesh.gd`, the shaders. `ui/`: the HUD and menus. `audio/`: sound.
+- `view/`: `board_view.gd`, `themes.gd`, `themes_more.gd`, `block_mesh.gd`, the shaders. `ui/`: the HUD and menus. `audio/`: sound.
 - Renderer: Godot's Mobile (Vulkan), 2x MSAA, one shadowed sun, glow.
 
 ## How the audio was made
