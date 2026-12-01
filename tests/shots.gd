@@ -81,6 +81,21 @@ func _initialize() -> void:
 					main.view.menu_k = 1.0
 					main.state = main.CONTROLS
 					await frames(10)
+				"morph":                                  # into the next theme, at four moments
+					await game(Rules.BAKETRIS)
+					fill(8, 2)
+					put(Rules.T, 0, 4, 14)
+					main.ses.game.hold = Rules.I
+					await frames(30)
+					var to: int = themes[(themes.find(t) + 1) % themes.size()]
+					main.view.prepare(to)
+					main.view.morph(to, 1.3)
+					for q in 4:
+						while main.view.morph_to >= 0 or main.view.morph_k < [0.2, 0.4, 0.6, 0.8][q]:
+							await frames(1)
+							put(Rules.T, 0, 4, 14)
+						await shot("%d_morph%d" % [t, q])
+					await frames(60)
 				"play":
 					await game(Rules.BAKETRIS)
 					fill(8, 2)

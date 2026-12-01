@@ -1,14 +1,18 @@
 shader_type spatial;
 render_mode cull_back, fog_disabled;
 #include "common.gdshaderinc"
+#include "morph.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
+varying flat float turn;
 varying vec3 op;
 varying vec3 on;
 void vertex() {
 	inst = INSTANCE_CUSTOM;
 	op = VERTEX;
 	on = NORMAL;
+	turn = morph_glow(MODEL_MATRIX[3].xyz);
+	VERTEX = morph_shape(VERTEX, MODEL_MATRIX[3].xyz);
 }
 void fragment() {
 	vec3 col = inst.rgb;
@@ -32,4 +36,5 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}
 	EMISSION += col * piece * 0.10;
+	EMISSION = mix(EMISSION, inst.rgb * 1.6 + 0.35, turn * 0.8);
 }

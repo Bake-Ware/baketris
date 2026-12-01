@@ -101,17 +101,6 @@ func _ready() -> void:
 	view.post = rect.material
 	view.shake_m = SHAKE[settings.shake]
 	view.show_ghost = settings.ghost
-	view.snap = SubViewport.new()
-	view.snap.size = get_viewport().get_visible_rect().size
-	view.snap.disable_3d = true
-	view.snap.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var tr := TextureRect.new()
-	tr.texture = get_viewport().get_texture()
-	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.snap.add_child(tr)
-	add_child(view.snap)
 	view.setup(ses, theme_now)
 	ses.moved.connect(func() -> void: moved_snd = true)
 	ses.rotated.connect(func() -> void: audio.play("rot", 0.5))
@@ -151,17 +140,20 @@ func _boot() -> void:
 		go_menu()
 
 
-## Puts a theme on now (gently: in play, the picture turns into it).
-func set_theme_now(t: int, gently := false) -> void:
+## Puts a theme on now: at once, or the picture turning into it (quickly, under the wizard's
+## cursor; or in play, with the music's style crossing on the bar line in the middle of it).
+enum { AT_ONCE, QUICK, GENTLY }
+func set_theme_now(t: int, how := AT_ONCE) -> void:
 	theme_now = t
 	theme_to = t
 	settings.theme_at = t
-	audio.use_theme(t, gently)
-	if gently:
-		view.switch_theme(t)
-		ui.toast(Themes.NAMES[t])
-	else:
+	audio.use_theme(t, how == GENTLY)
+	if how == AT_ONCE:
 		view.set_theme(t)
+	else:
+		view.morph(t, BoardView.MORPH_T if how == GENTLY else BoardView.MORPH_QUICK)
+	if how == GENTLY:
+		ui.toast(Themes.NAMES[t])
 	_look_ahead()
 
 
@@ -190,14 +182,20 @@ func _themes_tick(dt: float) -> void:
 			ask_theme(rest_on)
 			rest_on = -1
 	if theme_to != theme_now and view.ready_to_show(theme_to):
-		set_theme_now(theme_to)
-	if next_theme >= 0 and state == PLAY and not ses.busy():
+		set_theme_now(theme_to, QUICK)
+	if next_theme >= 0 and state == PLAY and not ses.busy() and not view.morphing():
 		if not view.ready_to_show(next_theme):
 			view.want(next_theme)
-		else:
+		elif _on_time():
 			var t := next_theme
 			next_theme = -1
-			set_theme_now(t, true)
+			set_theme_now(t, GENTLY)
+
+
+## The middle of the change is to be on a bar line of the music, where the style crosses.
+func _on_time() -> bool:
+	var left := audio.to_bar()
+	return left <= 0.0 or absf(left - BoardView.MORPH_T * 0.5) < 0.05 or audio.bar_len() < 0.8
 
 
 # -- states ----------------------------------------------------------------------------------

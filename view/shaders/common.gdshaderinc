@@ -12,6 +12,22 @@ float hash31(vec3 p) {
 	p += dot(p, p.yzx + 33.33);
 	return fract((p.x + p.y) * p.z);
 }
+// the same for whole numbers, exact (no seams where two cells' sums are rounded differently)
+float ihash(vec2 p) {
+	ivec2 i = ivec2(floor(p)) + 32768;
+	uint n = uint(i.x) * 1597334677u ^ uint(i.y) * 3812015801u;
+	n = (n ^ (n >> 15u)) * 2246822519u;
+	n ^= n >> 13u;
+	return float(n & 0xffffu) / 65536.0;
+}
+float inoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(ihash(i), ihash(i + vec2(1, 0)), f.x), mix(ihash(i + vec2(0, 1)), ihash(i + vec2(1, 1)), f.x), f.y);
+}
+float ifbm(vec2 p) {
+	return inoise(p) * 0.55 + inoise(p * 2.03 + 17.1) * 0.28 + inoise(p * 4.1 + 5.3) * 0.17;
+}
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);

@@ -8,9 +8,6 @@ uniform float flash = 0.0;
 uniform vec3 flash_col : source_color = vec3(1.0);
 uniform float aberr = 0.0;
 uniform float vignette = 0.25;
-uniform sampler2D snap : filter_linear, repeat_disable;   // the old theme's last frame
-uniform float snap_k = 0.0;
-uniform vec4 well_rect = vec4(0.0);
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 asp = vec2(1.6, 1.0);
@@ -44,14 +41,5 @@ void fragment() {
 	vec2 v = SCREEN_UV - 0.5;
 	col *= 1.0 - vignette * smoothstep(0.25, 0.95, dot(v, v) * 2.6);
 	col = mix(col, flash_col, clamp(flash, 0.0, 1.0));
-	if (snap_k > 0.0) {
-		// over the surroundings only: never over the well, and a slanted edge runs across as it goes
-		vec2 d = max(well_rect.xy - SCREEN_UV, SCREEN_UV - well_rect.zw);
-		float out_ = smoothstep(-0.004, 0.012, max(d.x, d.y));
-		float run = (abs(SCREEN_UV.x - 0.5) * 2.0 + SCREEN_UV.y * 0.25) / 1.25;
-		float k = smoothstep(0.0, 0.25, run * 0.8 - (1.0 - snap_k) * 1.15 + 0.35);
-		col = mix(col, texture(snap, SCREEN_UV).rgb, out_ * k);
-		col += vec3(1.0, 0.9, 0.7) * out_ * k * (1.0 - k) * 0.6;
-	}
 	COLOR = vec4(col, 1.0);
 }

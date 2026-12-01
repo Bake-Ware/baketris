@@ -7,7 +7,9 @@ const MAX_BLOCKS := 440
 const FOV := 50.0
 const CAM_D := 24.4
 const CAM_Y := 10.5
-const FADE_T := 0.6                 # s: one theme's surroundings into the next's
+const MORPH_T := 1.3                # s: one theme into the next, in play
+const MORPH_QUICK := 0.45           # ... under the wizard's cursor
+const TAKES := [4, 6, 4, 7, 1, 7, 0, 5, 7, 1, 4, 0, 0, 3, 2, 1, 5, 2, 7, 4]      # how each of the first twenty comes (morph.gdshader's kinds)
 const DIVE := 0.12                  # s the smash takes to the floor
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
@@ -19,9 +21,20 @@ var tdata := {}
 var fx_now := {}
 var built := {}                     # theme -> what prepare() made
 var we := WorldEnvironment.new()
-var snap: SubViewport               # the last frame, kept for the fade between themes
-var fade_t := 0.0
-var fade_n := 0
+var vp: SubViewport                 # the 3D is drawn here, and its picture on the screen through the theme's pass
+var screen: TextureRect             # ... by this
+var old_clip: Control               # while one theme turns into another: the well as the old one's pass shows it
+var old_pass: TextureRect
+var veil: ColorRect                 # ... and the old picture round it, being eaten
+var snap: SubViewport               # ... which is kept here
+var snap_pic: TextureRect
+var morph_to := -1                  # the theme that is coming
+var morph_k := 1.0                  # 0..1
+var morph_dur := MORPH_T
+var morph_hold := 0                 # frames until the old picture is kept
+var morph_far := 30.0
+var morph_mid := Callable()
+var twins := {}                     # MultiMesh -> the one that draws the same blocks as the old theme's
 var calm := true                    # nothing is being played: loading may hold a frame up
 var ask_t := 0.0
 var tasks := {}                     # theme -> the worker task putting it together
@@ -32,6 +45,7 @@ var trash: Array[Node] = []
 var morph_from := -1
 var warm_vp: SubViewport
 var warm_we: WorldEnvironment
+var warm_pass: TextureRect
 var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
@@ -96,12 +110,16 @@ func setup(s: Session, theme_: int) -> void:
 	cam.fov = FOV
 	cam.near = 0.5
 	cam.far = 150.0
-	add_child(cam)
+	_screen_setup()
 	cam.make_current()
 	row_off.resize(Rules.H)
 	stack_mm = _mm(MAX_BLOCKS)
 	piece_mm = _mm(16)
 	mini_mm = _mm(40)
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm, mini_mm]:
+		var tw := _mm(m.multimesh.instance_count)
+		tw.visible = false
+		twins[m.multimesh] = tw
 	ghost_mm = _mm(8)
 	ghost_mm.multimesh.mesh = BlockMesh.rounded(0.47, 0.03, 1)
 	ghost_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -146,7 +164,7 @@ func setup(s: Session, theme_: int) -> void:
 	warm_vp = SubViewport.new()
 	warm_vp.size = Vector2i(96, 60)
 	warm_vp.own_world_3d = true
-	warm_vp.msaa_3d = get_viewport().msaa_3d
+	warm_vp.msaa_3d = vp.msaa_3d
 	warm_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var wc := Camera3D.new()
 	warm_vp.add_child(wc)
@@ -154,6 +172,75 @@ func setup(s: Session, theme_: int) -> void:
 	warm_vp.add_child(warm_we)
 	add_child(warm_vp)
 	set_theme(theme_)
+
+
+## The 3D goes to a viewport of its own, and that onto the screen under the flat things, so a
+## theme's full-screen pass never touches the HUD.
+func _screen_setup() -> void:
+	var main_vp := get_viewport()
+	vp = SubViewport.new()
+	vp.msaa_3d = main_vp.msaa_3d
+	vp.positional_shadow_atlas_size = main_vp.positional_shadow_atlas_size
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.gui_disable_input = true
+	vp.handle_input_locally = false
+	add_child(vp)
+	vp.add_child(cam)
+	main_vp.disable_3d = true
+	snap = SubViewport.new()
+	snap.disable_3d = true
+	snap.gui_disable_input = true
+	snap.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	snap_pic = _picture()
+	snap.add_child(snap_pic)
+	add_child(snap)
+	var cl := CanvasLayer.new()
+	cl.layer = 0
+	add_child(cl)
+	warm_pass = _picture()
+	warm_pass.visible = false
+	screen = _picture()
+	old_clip = Control.new()
+	old_clip.clip_contents = true
+	old_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	old_clip.visible = false
+	old_pass = _picture()
+	old_clip.add_child(old_pass)
+	veil = ColorRect.new()
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.visible = false
+	veil.material = Themes.shader_mat("morph")
+	for c: Control in [warm_pass, screen, old_clip, veil]:
+		cl.add_child(c)
+	main_vp.size_changed.connect(_resize)
+	_resize()
+
+
+func _picture() -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = vp.get_texture()
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _resize() -> void:
+	var px: Vector2i = (get_viewport() as Window).size if get_viewport() is Window else Vector2i(get_viewport().get_visible_rect().size)
+	var ui := get_viewport().get_visible_rect().size
+	if px.x < 16 or px.y < 16:
+		px = Vector2i(ui)
+	vp.size = px
+	snap.size = px
+	snap_pic.size = px
+	for c: Control in [screen, old_pass, veil]:
+		c.size = ui
+	warm_pass.size = Vector2(2, 2)
+
+
+## Where a place in the world is on the screen, in the flat things' coordinates.
+func on_screen(at: Vector3) -> Vector2:
+	return cam.unproject_position(at) / Vector2(vp.size) * get_viewport().get_visible_rect().size
 
 
 func _glow_node(mesh: Mesh, shape: int) -> MeshInstance3D:
@@ -256,6 +343,7 @@ func _assemble(t: int) -> Dictionary:
 	b.spark_p = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
 	b.spark_m = Themes.shader_mat("spark", {"power": fx.spower})
 	_build_well(t, b)
+	b.mats = [b.stack, b.piece, b.mini] + b.well_mats
 	b.waiting = []                       # [parent, child]: to be put in, a few a frame
 	for p: Node3D in [b.root, b.well]:
 		for c in p.get_children():
@@ -360,7 +448,7 @@ func _pump(dt: float) -> void:
 	if tasks.is_empty() and built.size() > RESIDENT:
 		var old := -1
 		for t: int in built:
-			if t != theme and t != morph_from and not wanted.has(t) and built[t].state == READY and (old < 0 or built[t].used < built[old].used):
+			if t != theme and t != morph_from and t != morph_to and not wanted.has(t) and built[t].state == READY and (old < 0 or built[t].used < built[old].used):
 				old = t
 		if old >= 0:
 			_discard(built[old])
@@ -372,12 +460,17 @@ func _warm_up(b: Dictionary) -> void:
 	if warm_vp == null:
 		return
 	warm_we.environment = b.data.env
+	if b.data.get("pass"):
+		warm_pass.material = b.data.pass
+		warm_pass.visible = true
 	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _admitted(b: Dictionary) -> void:
 	if warm_we:
 		warm_we.environment = null
+	if warm_pass:
+		warm_pass.visible = false
 	for s: Node in b.seeds:
 		s.queue_free()
 	b.seeds = []
@@ -430,11 +523,23 @@ func prepare(t: int) -> void:
 		_admitted(b)
 
 
+## A theme on, at once.
 func set_theme(t: int, warm := false) -> void:
+	_morph_end()
 	prepare(t)
 	if built.has(theme):
 		built[theme].root.visible = false
 		built[theme].well.visible = false
+	_wear(t)
+	screen.material = tdata.get("pass")
+	if post:
+		post.set_shader_parameter("crt", tdata.post)
+		post.set_shader_parameter("vignette", tdata.vignette)
+	if warm:
+		_warm()
+
+
+func _wear(t: int) -> void:
 	theme = t
 	var b: Dictionary = built[t]
 	b.used = Engine.get_process_frames()
@@ -461,36 +566,127 @@ func set_theme(t: int, warm := false) -> void:
 	panels = b.panels
 	meter_mat = b.meter
 	dirty = true
-	if warm:
-		_warm()
+
+
+# -- one theme into another ------------------------------------------------------------------
+## The picture as it is is kept (a frame), then everything is the new theme's: the old picture
+## lies over what stands round the well and is eaten from the piece outwards; in the well, which
+## stays as live as ever, each block goes through a ball into the other theme's block as the
+## front comes past it, and the well's own parts change along it.
+func morph(t: int, dur := MORPH_T) -> void:
+	if t == theme and morph_to < 0:
+		return
+	if morph_k < 1.0:
+		_morph_end()
+	morph_to = t
+	morph_dur = dur
+	morph_hold = 2
+	snap_pic.material = screen.material
+	snap.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func morphing() -> bool:
+	return morph_to >= 0 or morph_k < 1.0
+
+
+func _morph_begin() -> void:
+	var t := morph_to
+	morph_to = -1
+	if t == theme or not ready_to_show(t):
+		return
+	morph_from = theme
+	morph_k = 0.0
+	var old: Dictionary = built[theme]
+	old.root.visible = false
+	var g := ses.game
+	var c := Vector3(0, 10, 0)
+	if g.cur >= 0 and show_piece and menu_k < 0.5:
+		c = Vector3(pvis.x + 2.0 - 5.0, pvis.y - 0.5, 0)
+	var at := on_screen(c) / get_viewport().get_visible_rect().size
+	RenderingServer.global_shader_parameter_set("morph_c", Vector4(c.x, c.y, at.x, at.y))
+	for m: MultiMeshInstance3D in [stack_mm, piece_mm, mini_mm]:
+		var tw: MultiMeshInstance3D = twins[m.multimesh]
+		tw.multimesh.mesh = old.mesh
+		tw.material_override = m.material_override
+		tw.visible = true
+	old_pass.material = screen.material
+	_wear(t)
+	screen.material = tdata.get("pass")
+	for b: Array in [[old, -1.0], [built[t], 1.0]]:
+		for m: ShaderMaterial in b[0].mats:
+			m.set_shader_parameter("role", b[1])
+	var vm := veil.material as ShaderMaterial
+	vm.set_shader_parameter("snap", snap.get_texture())
+	vm.set_shader_parameter("kind", tdata.get("take", TAKES[t] if t < TAKES.size() else 0))
+	vm.set_shader_parameter("col", Themes.ui(t, "accent"))
+	var vs := get_viewport().get_visible_rect().size
+	var unit := absf(on_screen(Vector3(0, 11, 0)).y - on_screen(Vector3(0, 10, 0)).y) / vs.y
+	vm.set_shader_parameter("unit", unit)
+	vm.set_shader_parameter("aspect", vs.x / vs.y)
+	var far := 0.0
+	for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		far = maxf(far, ((q - at) * Vector2(vs.x / vs.y, 1.0)).length())
+	morph_far = far / unit + 5.0
+	if vm.get_shader_parameter("kind") == 6:
+		morph_far = maxf(morph_far, 1.5 / unit)
+	veil.visible = true
+	old_clip.visible = old_pass.material != screen.material
+	if warm_n == 0:
+		_ring(c + Vector3(0, 0, -0.8), 20.0, 0.8, Themes.ui(t, "accent"))
+	_morph_step(0.0)
+
+
+func _morph_step(dt: float) -> void:
+	if morph_hold > 0:
+		morph_hold -= 1
+		if morph_hold == 0:
+			_morph_begin()
+		return
+	if morph_k >= 1.0:
+		return
+	morph_k = minf(1.0, morph_k + minf(dt, 0.033) / morph_dur)
+	RenderingServer.global_shader_parameter_set("morph_r", morph_far * pow(morph_k, 1.35))
+	var vs := get_viewport().get_visible_rect().size
+	var p0 := on_screen(Vector3(-5.6, 20.9, 0.6))
+	var p1 := on_screen(Vector3(5.5, -0.6, 0.6))
+	(veil.material as ShaderMaterial).set_shader_parameter("well_rect", Vector4(p0.x / vs.x, p0.y / vs.y, p1.x / vs.x, p1.y / vs.y))
+	var r := Rect2(p0, p1 - p0)
+	if old_clip.visible:                       # the old theme's pass over the well, shrinking away from the piece
+		var keep := r.size.y * clampf(1.0 - morph_k * 2.4, 0.0, 1.0)
+		old_clip.visible = keep > 1.0
+		old_clip.position = r.position
+		old_clip.size = Vector2(r.size.x, keep)
+		old_pass.position = -r.position
+	if post and built.has(morph_from):
+		var od: Dictionary = built[morph_from].data
+		post.set_shader_parameter("crt", lerpf(od.post, tdata.post, morph_k))
+		post.set_shader_parameter("vignette", lerpf(od.vignette, tdata.vignette, morph_k))
+	if morph_k >= 1.0:
+		_morph_end()
+
+
+func _morph_end() -> void:
+	morph_hold = 0
+	morph_to = -1
+	morph_k = 1.0
+	if morph_from < 0:
+		return
+	for t: int in [morph_from, theme]:
+		if built.has(t):
+			for m: ShaderMaterial in built[t].mats:
+				m.set_shader_parameter("role", 0.0)
+	if built.has(morph_from) and morph_from != theme:
+		built[morph_from].well.visible = false
+		built[morph_from].root.visible = false
+	for m: MultiMesh in twins:
+		twins[m].visible = false
+	RenderingServer.global_shader_parameter_set("morph_r", 1000.0)
+	veil.visible = false
+	old_clip.visible = false
+	morph_from = -1
 	if post:
 		post.set_shader_parameter("crt", tdata.post)
 		post.set_shader_parameter("vignette", tdata.vignette)
-
-
-## The fade between themes drawn once or twice while the game starts, so it is ready too.
-func warm_fade() -> void:
-	if snap and post:
-		snap.render_target_update_mode = SubViewport.UPDATE_ONCE
-		post.set_shader_parameter("snap", snap.get_texture())
-		fade_t = 0.02
-
-
-## To another theme during play: the old picture stays over the surroundings and fades away
-## (0.6 s) while the well, and the piece in it, are the new theme's from the first frame.
-func switch_theme(t: int) -> void:
-	if t == theme:
-		return
-	if snap and post:
-		snap.render_target_update_mode = SubViewport.UPDATE_ONCE
-		post.set_shader_parameter("snap", snap.get_texture())
-		fade_t = FADE_T
-		fade_n = 0
-	set_theme(t)
-	_ring(Vector3(0, 10, -0.8), 20.0, 0.8, Themes.ui(t, "accent"))
-	for s in [-1, 1]:
-		for k in 26:
-			_emit(sparks, Vector3(s * 5.3, k * 0.8, 0.3), Vector3(s * (3 + rng.randf() * 8), 2 + rng.randf() * 5, rng.randf() * 4), 0.13, 0.6 + rng.randf() * 0.4, Themes.ui(t, "accent"))
 
 
 ## Draws one of everything that only shows in a bang, unseen, so its pipelines are built
@@ -520,6 +716,7 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 	well_root.add_child(back)
 	# something for the blocks' shadows to fall on, drawn under the lines
 	var mat := Themes.shader_mat("frame", f)
+	built_.well_mats = [back.material_override, mat]
 	var parts := [[Vector3(0.42, 21.2, 1.5), Vector3(-5.24, 10.1, 0)], [Vector3(0.42, 21.2, 1.5), Vector3(5.24, 10.1, 0)],
 		[Vector3(11.4, 0.5, 1.9), Vector3(0, -0.28, 0)]]
 	match theme:
@@ -630,17 +827,8 @@ func _effects(dt: float) -> void:
 		wave_t += dt * 1.5
 		if wave_t > 1.0:
 			wave_t = -1.0
-	if fade_t > 0.0:
-		fade_n += 1
-		if fade_n > 1:
-			fade_t = maxf(0.0, fade_t - minf(dt, 0.033))
+	_morph_step(dt)
 	if post:
-		post.set_shader_parameter("snap_k", smoothstep(0.0, 1.0, fade_t / FADE_T))
-		if fade_t > 0.0:
-			var vs := Vector2(get_viewport().get_visible_rect().size)
-			var p0 := cam.unproject_position(Vector3(-6.1, 22.5, 0.6)) / vs
-			var p1 := cam.unproject_position(Vector3(5.7, -0.8, 0.6)) / vs
-			post.set_shader_parameter("well_rect", Vector4(p0.x, p0.y, p1.x, p1.y))
 		post.set_shader_parameter("flash", flash)
 		post.set_shader_parameter("flash_col", flash_col)
 		post.set_shader_parameter("aberr", aberr + 0.15 * maxf(0.0, heat_s - 2.0) * beat)
@@ -650,8 +838,13 @@ func _effects(dt: float) -> void:
 
 
 func _put(mm: MultiMesh, n: int, xf: Transform3D, c: Color, seed_: float) -> void:
+	var d := Color(c.r, c.g, c.b, seed_)
 	mm.set_instance_transform(n, xf)
-	mm.set_instance_custom_data(n, Color(c.r, c.g, c.b, seed_))
+	mm.set_instance_custom_data(n, d)
+	if morph_from >= 0 and twins.has(mm):
+		var tw: MultiMesh = twins[mm].multimesh
+		tw.set_instance_transform(n, xf)
+		tw.set_instance_custom_data(n, d)
 
 
 func _stack(dt: float) -> void:
@@ -713,7 +906,13 @@ func _stack(dt: float) -> void:
 			vis[b] = x
 			_put(mm, n, x, pal[bl.colors[b] - 1], fmod(b * 0.377, 1.0))
 			n += 1
+	_count(mm, n)
+
+
+func _count(mm: MultiMesh, n: int) -> void:
 	mm.visible_instance_count = n
+	if morph_from >= 0:
+		twins[mm].multimesh.visible_instance_count = n
 
 
 static func _square(b: Basis) -> Quaternion:
@@ -767,8 +966,8 @@ func _piece(dt: float, playing: bool) -> void:
 		b.visible = false
 	squash = maxf(0.0, squash - dt * 9.0)
 	if not show_piece:
-		mm.visible_instance_count = 0
-		mini_mm.multimesh.visible_instance_count = 0
+		_count(mm, 0)
+		_count(mini_mm.multimesh, 0)
 		return
 	if g.cur >= 0 and not g.over and not g.topped and dive.is_empty() and ses.blast.used == 0:
 		var want := Vector2(g.px, g.py)
@@ -810,7 +1009,7 @@ func _piece(dt: float, playing: bool) -> void:
 					gm.visible_instance_count = 4
 	if not dive.is_empty():
 		n = _cells(mm, n, dive.type, dive.rot, Vector3(dive.x + 0.5 - 5.0, dive.y + 0.5, 0), 1.0)
-	mm.visible_instance_count = n
+	_count(mm, n)
 	mm = mini_mm.multimesh
 	n = 0
 	if menu_k < 0.5:
@@ -818,7 +1017,7 @@ func _piece(dt: float, playing: bool) -> void:
 			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0)
 		for k in mini(5, g.queue.size()):
 			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.3 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
-	mm.visible_instance_count = n
+	_count(mm, n)
 
 
 func _dive(dt: float) -> void:
@@ -926,13 +1125,13 @@ func panel_rect(i: int) -> Rect2:
 		return Rect2()
 	var p := panels[i].position
 	var h: Vector2 = (panels[i].mesh as QuadMesh).size * 0.5
-	var a := cam.unproject_position(p + Vector3(-h.x, h.y, 0))
-	var b := cam.unproject_position(p + Vector3(h.x, -h.y, 0))
+	var a := on_screen(p + Vector3(-h.x, h.y, 0))
+	var b := on_screen(p + Vector3(h.x, -h.y, 0))
 	return Rect2(a, b - a)
 
 
 func _screen(at: Vector3) -> Vector2:
-	return cam.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
+	return cam.unproject_position(at) / Vector2(vp.size)
 
 
 func wave(at: Vector3, k: float) -> void:

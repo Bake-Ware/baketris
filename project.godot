@@ -61,3 +61,11 @@ armed={
 "type": "float",
 "value": 0.0
 }
+morph_r={
+"type": "float",
+"value": 1000.0
+}
+morph_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

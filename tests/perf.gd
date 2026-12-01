@@ -20,7 +20,9 @@ func _initialize() -> void:
 	for k in 30:
 		await process_frame
 	var vp := root.get_viewport_rid()
+	var v3: RID = main.view.vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
+	RenderingServer.viewport_set_measure_render_time(v3, true)
 	var only: Array = Array(OS.get_cmdline_user_args()[2].split(",")) if OS.get_cmdline_user_args().size() > 2 else []
 	for t in Themes.COUNT:
 		if only and not str(t) in only:
@@ -64,8 +66,8 @@ func _initialize() -> void:
 					await process_frame
 					delta.append((Time.get_ticks_usec() - a) / 1000.0)
 					spikes.append([delta[-1], Time.get_ticks_msec() - t0, lap, main.ses.blast.used, Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)])
-					gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
-					cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+					gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp) + RenderingServer.viewport_get_measured_render_time_gpu(v3))
+					cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.viewport_get_measured_render_time_cpu(v3))
 					proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
 					phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
 			if warm == 1:

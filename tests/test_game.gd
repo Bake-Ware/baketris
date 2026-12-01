@@ -30,6 +30,7 @@ func _initialize() -> void:
 	music()
 	await themes()
 	await cycling()
+	await morphs()
 	await soak()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("game"))
@@ -592,6 +593,75 @@ func cycling() -> void:
 	for k in 200:
 		await frames(1)
 	TestLib.ok(main.view.built.size() <= BoardView.RESIDENT and main.view.trash.is_empty(), "and the others are let go")
+
+
+## One theme into another: the states of it.
+func morphs() -> void:
+	var v: BoardView = main.view
+	main.set_theme_now(0)
+	main.settings.theme = 0
+	main.settings.theme_cycle = ThemeCycle.OFF
+	await play(Rules.ZEN)
+	for t in [3, 9]:
+		v.want(t)
+		for k in 900:
+			if v.ready_to_show(t):
+				break
+			await frames(1)
+	v.morph(3)
+	TestLib.ok(v.morphing() and v.theme == 0, "the old one is on while its picture is kept")
+	await frames(3)
+	TestLib.ok(v.theme == 3 and v.morph_from == 0 and v.morph_k < 0.2 and v.veil.visible, "then the new one, turning")
+	TestLib.ok(v.built[0].stack.get_shader_parameter("role") == -1.0 and v.built[3].piece.get_shader_parameter("role") == 1.0, "one goes, one comes")
+	TestLib.ok(not v.built[0].root.visible and v.built[3].root.visible and v.built[0].well.visible and v.built[3].well.visible, "both wells, the new surroundings")
+	var tw: MultiMesh = v.twins[v.piece_mm.multimesh].multimesh
+	TestLib.ok(tw.visible_instance_count == v.piece_mm.multimesh.visible_instance_count and tw.visible_instance_count >= 4, "the piece is drawn as both")
+	TestLib.ok(v.twins[v.piece_mm.multimesh].visible and tw.mesh == v.built[0].mesh, "the old one's shape too")
+	var px: int = main.ses.game.px
+	main.ses.press("left")
+	await frames(1)
+	main.ses.release("left")
+	TestLib.eq(main.ses.game.px, px - 1, "and it moves")
+	var n0: int = main.ses.game.pieces
+	main.ses.clock += 500
+	main.ses.press("hard")
+	await frames(2)
+	TestLib.ok(main.ses.game.pieces > n0 and v.morphing(), "and drops, the picture still turning")
+	var f := 0
+	while v.morphing() and f < 300:
+		await frames(1)
+		f += 1
+	TestLib.ok(f > 40 and f < 110, "it takes about 1.3 s (%d frames)" % f)
+	TestLib.ok(not v.veil.visible and not v.twins[v.stack_mm.multimesh].visible and v.built[0].stack.get_shader_parameter("role") == 0.0 and v.built[3].stack.get_shader_parameter("role") == 0.0 and not v.built[0].well.visible, "and leaves nothing behind")
+	# another asked for in the middle of it
+	v.morph(9, 1.3)
+	await frames(20)
+	v.morph(0, 0.45)
+	await frames(4)
+	TestLib.ok(v.theme == 0 and v.morph_from == 9 and v.built[3].stack.get_shader_parameter("role") == 0.0 and not v.built[3].well.visible, "a third takes over cleanly")
+	v.set_theme(3)
+	TestLib.ok(v.theme == 3 and not v.morphing() and v.built[0].stack.get_shader_parameter("role") == 0.0 and v.built[9].stack.get_shader_parameter("role") == 0.0, "and one put on at once ends it")
+	v.morph(3)
+	TestLib.ok(not v.morphing(), "the same theme is nothing to do")
+	# in time with the music
+	if main.audio.song >= 0 and main.audio.playing():
+		var lefts := []
+		for k in 3:
+			main.next_theme = [0, 3, 9][k]
+			for q in 400:
+				var l: float = main.audio.to_bar()
+				await frames(1)
+				if main.next_theme < 0:
+					lefts.append(l)
+					break
+			for q in 120:
+				await frames(1)
+		print("seconds to the bar line when three morphs began (0.65 wanted): ", lefts)
+		for l: float in lefts:
+			TestLib.ok(l == 0.0 or absf(l - 0.65) < 0.09, "the middle of it is on the bar line")
+	main.go_menu()
+	main.set_theme_now(0)
+	await frames(3)
 
 
 func soak() -> void:
