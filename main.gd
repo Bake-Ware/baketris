@@ -28,8 +28,8 @@ var audio: AudioDirector
 var bot := Bot.new()
 var state := BOOT
 var boot_i := 0
-var boot_seeded := 0
-var boot_wait := 0
+var theme_to := 0                     # the theme asked for (theme_now until it is loaded)
+var upcoming := -1                    # a cycle's next one
 var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
 var cycle := ThemeCycle.new(Themes.COUNT)
 var next_theme := -1                  # a switch waiting for the blast to be over
@@ -67,6 +67,7 @@ func _ready() -> void:
 	add_child(audio)
 	mode = settings.mode
 	theme_now = settings.theme_at if settings.theme_cycle else settings.theme
+	theme_to = theme_now
 	audio.use_theme(theme_now)
 	var ul := CanvasLayer.new()
 	ul.layer = 1
@@ -113,41 +114,28 @@ func _ready() -> void:
 	ses.blast_landed.connect(_on_landed)
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	for i in 60:                                       # something on every material while they warm
+	for i in 60:                                       # something on its materials while they warm
 		ses.game.grid[i] = 1 + i % 7
 
 
-## Every theme built and drawn once, behind the loading screen, so none is built in play.
-## First all of them are put where the camera does not look: the engine starts compiling
-## what they are drawn with, on every core at once, and the drawing then waits for little.
+## The loading screen: until the theme it starts in is ready (the rest come as they are wanted).
 func _boot() -> void:
-	if boot_wait < 3:                                   # the loading screen first
-		boot_wait += 1
-		return
-	if boot_i == 0 and not view.seeded:
-		view.seed_pipelines()
-		boot_seeded = Time.get_ticks_msec()
-		return
-	if boot_i == 2:
-		view.end_seeding()
-	var t := boot_i / 3
-	if boot_i >= 3 and boot_i % 3 == 0 and t - 1 < Themes.COUNT:
-		t -= 1
-		view.set_theme((theme_now + 1 + t) % Themes.COUNT, true)
-		view.warm_fade()
-		if t == 0:
-			ses.game.next_piece()
 	boot_i += 1
-	if boot_i > Themes.COUNT * 3 + 5:
+	if boot_i == 3:
+		view.set_theme(theme_now, true)
+		ses.game.next_piece()
+	if boot_i > 8:
 		ses.game.grid.fill(0)
 		ui.fade = 1.0
 		if OS.get_cmdline_user_args().has("--time"):
-			print("ready after %d ms (built and seeded at %d)" % [Time.get_ticks_msec(), boot_seeded])
+			print("ready after %d ms" % Time.get_ticks_msec())
 		go_menu()
 
 
+## Puts a theme on now (gently: in play, the picture turns into it).
 func set_theme_now(t: int, gently := false) -> void:
 	theme_now = t
+	theme_to = t
 	settings.theme_at = t
 	audio.use_theme(t, gently)
 	if gently:
@@ -155,6 +143,35 @@ func set_theme_now(t: int, gently := false) -> void:
 		ui.toast(Themes.NAMES[t])
 	else:
 		view.set_theme(t)
+	_look_ahead()
+
+
+## A theme wanted on as soon as it is loaded (the wizard's cursor, a new game).
+func ask_theme(t: int) -> void:
+	theme_to = t
+	view.want(t)
+	audio.want_theme(t)
+
+
+## Loads what a cycle will want next, ahead of time.
+func _look_ahead() -> void:
+	upcoming = -1
+	if settings.theme_cycle != ThemeCycle.OFF:
+		upcoming = cycle.next(theme_now, settings.theme_shuffle)
+		view.want(upcoming)
+		audio.want_theme(upcoming)
+
+
+func _themes_tick() -> void:
+	if theme_to != theme_now and view.ready_to_show(theme_to):
+		set_theme_now(theme_to)
+	if next_theme >= 0 and state == PLAY and not ses.busy():
+		if not view.ready_to_show(next_theme):
+			view.want(next_theme)
+		else:
+			var t := next_theme
+			next_theme = -1
+			set_theme_now(t, true)
 
 
 # -- states ----------------------------------------------------------------------------------
@@ -212,8 +229,7 @@ func take_choice() -> void:
 			if sel < Themes.COUNT:
 				settings.theme_cycle = ThemeCycle.OFF
 				settings.theme = sel
-				if sel != theme_now:
-					set_theme_now(sel)
+				ask_theme(sel)
 			else:
 				settings.theme_cycle = CYCLE_ITEMS[sel - Themes.COUNT][0]
 				settings.theme_shuffle = CYCLE_ITEMS[sel - Themes.COUNT][1]
@@ -251,7 +267,7 @@ func start_game(m: int) -> void:
 	next_theme = -1
 	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle)
 	if th != theme_now:
-		set_theme_now(th)
+		ask_theme(th)
 	state = READY
 	ready_t = 1300.0
 	go_played = false
@@ -332,7 +348,8 @@ func _process(delta: float) -> void:
 		BOOT:
 			_boot()
 		READY:
-			ready_t -= ms
+			if theme_to == theme_now or ready_t > 600.0:      # the game waits for its theme, not the other way round
+				ready_t -= ms
 			if ready_t <= 500 and not go_played:
 				go_played = true
 				audio.play("go", 0.7)
@@ -343,19 +360,19 @@ func _process(delta: float) -> void:
 		PLAY:
 			ses.tick(ms)
 			audio.want_layers = ses.heat
-			if next_theme >= 0 and not ses.busy():
-				set_theme_now(next_theme, true)
-				next_theme = -1
 		OVER:
 			over_t += dt
 		MENU, SETTINGS, CONTROLS:
 			if demo:
 				bot.tick(ses, ms, 420.0)
 				ses.tick(ms)
+	if state != BOOT:
+		_themes_tick()
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
 	view.beat = audio.beat
+	view.calm = state != PLAY
 	view.update(dt, state == PLAY or demo)
 	ui.tick(dt)
 
@@ -373,7 +390,7 @@ func _on_hard(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
 
 func _on_locked(i: Dictionary) -> void:
 	if not demo and cycle.lines(settings.theme_cycle, ses.game.lines):
-		next_theme = cycle.next(theme_now, settings.theme_shuffle)
+		next_theme = upcoming if upcoming >= 0 else cycle.next(theme_now, settings.theme_shuffle)
 	var names := ["", "SINGLE", "DOUBLE", "TRIPLE", "BAKETRIS!"]
 	var c: int = i.cleared
 	var lines := []
@@ -781,7 +798,7 @@ func value(row: String) -> String:
 	var on := func(b: bool) -> String: return "ON" if b else "OFF"
 	var pct := func(v: int) -> String: return "%d%%" % (v * 10)
 	match row:
-		"THEME": return Themes.NAMES[theme_now]
+		"THEME": return Themes.NAMES[theme_to]
 		"THEME CYCLE": return ThemeCycle.LABELS[settings.theme_cycle]
 		"CYCLE ORDER": return ThemeCycle.ORDERS[int(settings.theme_shuffle)]
 		"SONG": return Settings.song_label(settings.song)
@@ -807,8 +824,8 @@ func adjust(d: int) -> void:
 	var s := settings
 	match ROWS[sel]:
 		"THEME":
-			s.theme = posmod(theme_now + d, Themes.COUNT)
-			set_theme_now(s.theme)
+			s.theme = posmod(theme_to + d, Themes.COUNT)
+			ask_theme(s.theme)
 			view.add_trauma(0.3)
 			audio.play("hard", 0.8)
 			return

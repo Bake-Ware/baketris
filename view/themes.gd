@@ -76,14 +76,15 @@ const FX := [
 const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert"]
 
-static var _mesh_cache := {}
-
-
 static func palette(t: int) -> Array[Color]:
 	var out: Array[Color] = []
 	for h: String in PALETTES[t]:
 		out.append(Color(h))
 	return out
+
+
+static func fx(t: int) -> Dictionary:
+	return FX[t]
 
 
 static func light(t: int) -> bool:
@@ -95,24 +96,83 @@ static func ui(t: int, k: String) -> Color:
 
 
 static func block_mesh(t: int) -> ArrayMesh:
-	if _mesh_cache.has(t):
-		return _mesh_cache[t]
-	var m: ArrayMesh
 	match t:
-		0: m = BlockMesh.paneled(0.485, 0.05, 0.13, -0.055, 0.045)
-		1: m = BlockMesh.paneled(0.475, 0.07, 0.07, -0.14, 0.0, 0.07)
-		2: m = BlockMesh.paneled(0.48, 0.11, 0.02, 0.07, 0.0, 0.17)
-		3: m = BlockMesh.rounded(0.485, 0.17, 4)
-		4: m = BlockMesh.voxels(0.485, 3, 0.012)
-		5: m = BlockMesh.rounded(0.48, 0.085, 2)
-		_: m = ThemesMore.block_mesh(t) if t < 13 else ThemesNew.block_mesh(t)
-	_mesh_cache[t] = m
-	return m
+		0: return BlockMesh.paneled(0.485, 0.05, 0.13, -0.055, 0.045)
+		1: return BlockMesh.paneled(0.475, 0.07, 0.07, -0.14, 0.0, 0.07)
+		2: return BlockMesh.paneled(0.48, 0.11, 0.02, 0.07, 0.0, 0.17)
+		3: return BlockMesh.rounded(0.485, 0.17, 4)
+		4: return BlockMesh.voxels(0.485, 3, 0.012)
+		5: return BlockMesh.rounded(0.48, 0.085, 2)
+	return ThemesMore.block_mesh(t) if t < 13 else ThemesNew.block_mesh(t)
+
+
+# Reading a shader from the engine's cache holds the frame up (12-55 ms here), whichever thread
+# asks. So a theme put together on a worker asks the main thread for each one it has not got,
+# and BoardView hands them out when a held frame is not seen.
+static var shaders := {}
+static var asked: Array[String] = []
+static var ask_m := Mutex.new()
+static var answered := Semaphore.new()
+static var giving_up := false
+
+
+static func shader(path: String) -> Shader:
+	ask_m.lock()
+	var s: Shader = shaders.get(path)
+	ask_m.unlock()
+	if s:
+		return s
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		return give(path)
+	ask_m.lock()
+	if not asked.has(path):
+		asked.append(path)
+	ask_m.unlock()
+	while true:
+		answered.wait()
+		ask_m.lock()
+		s = shaders.get(path)
+		ask_m.unlock()
+		if s or giving_up:
+			return s
+		answered.post()                      # for another worker: pass it on
+		OS.delay_msec(4)
+	return null
+
+
+## Loads one (main thread) and tells whoever waits.
+static func give(path: String) -> Shader:
+	var s: Shader = load("res://view/shaders/%s.gdshader" % path)
+	ask_m.lock()
+	shaders[path] = s
+	asked.erase(path)
+	ask_m.unlock()
+	answered.post()
+	return s
+
+
+## Lets go of one that nothing uses, once there are many.
+static func trim(most: int) -> void:
+	if shaders.size() <= most:
+		return
+	ask_m.lock()
+	for k: String in shaders:
+		if (shaders[k] as Shader).get_reference_count() == 1:
+			shaders.erase(k)
+			break
+	ask_m.unlock()
+
+
+static func next_asked() -> String:
+	ask_m.lock()
+	var p: String = asked[0] if not asked.is_empty() else ""
+	ask_m.unlock()
+	return p
 
 
 static func shader_mat(path: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://view/shaders/%s.gdshader" % path)
+	m.shader = shader(path)
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
 	return m

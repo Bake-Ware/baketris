@@ -291,11 +291,9 @@ func _title(x: float, y: float, w: float) -> void:
 func _boot() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03))
 	_title(cx - 340, 360, 680)
-	var k: float = clampf(main.boot_i / (Themes.COUNT * 3.0), 0, 1)
+	var k: float = clampf(main.boot_i / 9.0, 0, 1)
 	draw_rect(Rect2(cx - 220, 470, 440, 8), Color(1, 1, 1, 0.12))
 	draw_rect(Rect2(cx - 220, 470, 440 * k, 8), Color("ffb84a"))
-	txt("GETTING THE THEMES READY   %d / %d" % [mini(maxi(1, main.boot_i / 3), Themes.COUNT), Themes.COUNT], cx, 516, 24, Color(1, 1, 1, 0.75), 1)
-	txt("(the very first start takes longer)", cx, 546, 18, Color(1, 1, 1, 0.4), 1)
 
 
 func _menu() -> void:

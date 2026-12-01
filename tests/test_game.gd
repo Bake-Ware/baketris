@@ -122,7 +122,8 @@ func wizard() -> void:
 	TestLib.ok(main.audio.playing() and main.audio.song == 2, "the music plays on")
 	for k in 3:
 		await send(DOWN)
-	TestLib.eq([main.theme_now, main.view.theme, s.theme, s.theme_cycle], [3, 3, 3, 0], "the theme under the cursor is shown")
+	TestLib.eq([s.theme, main.theme_to], [3, 3], "the theme under the cursor is asked for")
+	TestLib.ok(await themed(3), "and shown")
 	await send(B)
 	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
 	TestLib.eq(main.sel, 2, "to what was picked")
@@ -136,6 +137,7 @@ func wizard() -> void:
 	main.go_menu()
 	for k in 4:
 		await send(A)
+	await themed(3)
 	TestLib.eq([main.state, main.ses.game.mode, main.ses.game.level, main.view.theme, main.audio.song], [main.READY, Rules.MARATHON, 9, 3, 2], "A, A, A, A: again, as it was")
 	TestLib.ok(absf(main.ses.game.gravity_ms() - 1000.0 * pow(0.8 - 8 * 0.007, 8)) < 0.001, "at level 9's speed")
 	var f := Settings.new()
@@ -265,6 +267,14 @@ func pad() -> void:
 	main.go_menu()
 	await frames(2)
 
+## Until the theme asked for is on.
+func themed(t: int) -> bool:
+	for k in 900:
+		if main.theme_now == t and main.view.theme == t:
+			return true
+		await frames(1)
+	return false
+
 func fill_meter() -> void:
 	main.ses.energy.reset()
 	main.ses.energy.e = 0.99
@@ -369,7 +379,9 @@ func cycling() -> void:
 	s.theme_cycle = ThemeCycle.EACH_GAME
 	for want in [4, 5, 6]:
 		await play(Rules.SPRINT)
+		await themed(want)
 		TestLib.eq([main.theme_now, main.view.theme, main.audio.theme, s.theme_at], [want, want, want, want], "EACH GAME")
+		TestLib.ok(main.state == main.READY or main.state == main.PLAY, "the game waited for it at most")
 	for mode in 5:
 		main.set_theme_now(Themes.COUNT - 2)
 		s.theme_cycle = ThemeCycle.EVERY_10
@@ -389,6 +401,8 @@ func cycling() -> void:
 			main.ses.clock += 500
 			main.ses.press("hard")
 			await frames(1)
+			TestLib.ok(g.cur >= 0 and main.state == main.PLAY, "play goes on while it is loaded")
+			await themed(Themes.COUNT - 1 if k == 0 else 0)
 			TestLib.eq(main.view.theme, Themes.COUNT - 1 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
 			TestLib.ok(g.cur >= 0 and main.view.piece_mm.multimesh.visible_instance_count >= 4, "the piece is still drawn")
 			TestLib.ok(main.state == main.PLAY and not main.ses.busy(), "and play has not stopped")
@@ -414,17 +428,29 @@ func cycling() -> void:
 				if not main.ses.busy():
 					break
 				await frames(1)
-			await frames(2)
-			TestLib.eq(main.view.theme, 1, "right after it")
+			await themed(1)
+			TestLib.eq(main.view.theme, 1, "after it")
 		main.go_menu()
 		await frames(3)
 	s.theme_cycle = ThemeCycle.OFF
 	s.theme = 2
 	await play(Rules.ZEN)
+	await themed(2)
 	TestLib.eq(main.theme_now, 2, "OFF: back to the picked one")
 	main.go_menu()
 	await frames(2)
-	TestLib.ok(main.view.built.size() == Themes.COUNT, "every theme was built at the start")
+	for k in 120:
+		await frames(1)
+	TestLib.ok(main.view.built.size() <= BoardView.RESIDENT, "only a few themes stay in memory (%d)" % main.view.built.size())
+	var seen := []
+	for t in [5, 9, 14, 7, 2]:
+		main.ask_theme(t)
+		await frames(1)
+		seen.append(main.theme_now)
+	TestLib.ok(await themed(2) and not seen.has(9), "a cursor moving on: only the last is shown")
+	for k in 200:
+		await frames(1)
+	TestLib.ok(main.view.built.size() <= BoardView.RESIDENT and main.view.trash.is_empty(), "and the others are let go")
 
 
 func soak() -> void:

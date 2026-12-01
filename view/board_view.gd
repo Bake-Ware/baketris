@@ -16,13 +16,22 @@ var theme := -1
 var pal: Array[Color] = []          # linear
 var pal_ui: Array[Color] = []
 var tdata := {}
+var fx_now := {}
 var built := {}                     # theme -> what prepare() made
 var we := WorldEnvironment.new()
 var snap: SubViewport               # the last frame, kept for the fade between themes
 var fade_t := 0.0
 var fade_n := 0
-var seeded := false
-var seeds: Array = []
+var calm := true                    # nothing is being played: loading may hold a frame up
+var ask_t := 0.0
+var tasks := {}                     # theme -> the worker task putting it together
+var done_q: Array = []
+var done_m := Mutex.new()
+var wanted: Array[int] = []
+var trash: Array[Node] = []
+var morph_from := -1
+var warm_vp: SubViewport
+var warm_we: WorldEnvironment
 var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
@@ -128,6 +137,16 @@ func setup(s: Session, theme_: int) -> void:
 	ses.energy_step.connect(_on_step)
 	ses.overdrive_entered.connect(_on_overdrive)
 	ses.ended.connect(_on_end)
+	warm_vp = SubViewport.new()
+	warm_vp.size = Vector2i(96, 60)
+	warm_vp.own_world_3d = true
+	warm_vp.msaa_3d = get_viewport().msaa_3d
+	warm_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var wc := Camera3D.new()
+	warm_vp.add_child(wc)
+	warm_we = WorldEnvironment.new()
+	warm_vp.add_child(warm_we)
+	add_child(warm_vp)
 	set_theme(theme_)
 
 
@@ -169,72 +188,231 @@ func _particles(n: int, life: float) -> GPUParticles3D:
 	return p
 
 
-## Builds a theme, hidden: its surroundings, well and materials. All of them are built while
-## the game starts and kept, so going to another is only showing it.
-## Every theme built and shown far outside the view: nothing is drawn, but the renderer sets
-## to compiling all their materials in the background.
-func seed_pipelines() -> void:
-	seeded = true
-	for t in Themes.COUNT:
-		prepare(t)
-		var b: Dictionary = built[t]
-		for k in 3:
-			var mi := MultiMeshInstance3D.new()
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = b.mesh
-			mm.instance_count = 1
-			mi.multimesh = mm
-			mi.material_override = [b.stack, b.piece, b.mini][k]
-			mi.position = Vector3(0, -5000, 0)
-			mi.visible = true
-			add_child(mi)
-			seeds.append(mi)
-		if t != theme:
-			for n: Node3D in [b.root, b.well]:
-				n.position = Vector3(0, -5000, 0)
-				n.visible = true
-				for l in n.find_children("*", "Light3D", true, false):
-					l.visible = false
-				seeds.append([n])
+# -- the themes, loaded as they are wanted ------------------------------------------------------
+## A few themes are in memory: the one that is on, the one it is turning into, the one wanted
+## next. One is put together on a worker thread, goes into the scene a few nodes a frame, far
+## outside the view, where the renderer compiles what it is drawn with in the background; when
+## that has gone quiet it is drawn once into a tiny viewport (its sky, its lights), and is READY.
+enum { SEEDING, WARMING, READY }
+const RESIDENT := 4                 # themes kept; past that the longest unused goes
+const SHADERS_KEPT := 40            # read shaders kept, used or not
+const ADD_A_FRAME := 6              # nodes into the tree a frame
+const FREE_A_FRAME := 5             # and out of memory
+const ASK_MAX := 25.0               # s a shader may wait for a good moment
+const QUIET := 10                   # frames without a new pipeline: they are compiled
 
 
-func end_seeding() -> void:
-	for s: Variant in seeds:
-		if s is Array:
-			var n: Node3D = s[0]
-			n.position = Vector3.ZERO
-			n.visible = built.has(theme) and (n == built[theme].root or n == built[theme].well)
-			for l in n.find_children("*", "Light3D", true, false):
-				l.visible = true
-		else:
-			(s as Node).queue_free()
-	seeds.clear()
-
-
-func prepare(t: int) -> void:
+## Asks for a theme ahead of time. ready(t) tells when it can be shown without a hitch.
+func want(t: int) -> void:
+	wanted.erase(t)
+	wanted.append(t)
+	if wanted.size() > 2:
+		wanted.pop_front()
 	if built.has(t):
-		return
-	var b := {"root": Node3D.new(), "well": Node3D.new()}
-	theme_root.add_child(b.root)
-	well_root.add_child(b.well)
+		built[t].used = Engine.get_process_frames()
+	elif not tasks.has(t):
+		tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
+
+
+func ready_to_show(t: int) -> bool:
+	return built.has(t) and built[t].state == READY
+
+
+func _assemble_task(t: int) -> void:
+	var b := _assemble(t)
+	done_m.lock()
+	done_q.append([t, b])
+	done_m.unlock()
+
+
+## Everything a theme is, made but not in the scene (any thread).
+func _assemble(t: int) -> Dictionary:
+	var b := {"root": Node3D.new(), "well": Node3D.new(), "used": 0, "state": SEEDING, "frames": 0, "quiet": 0, "count": -1, "seeds": []}
 	b.data = Themes.build(t, b.root)
 	b.mesh = Themes.block_mesh(t)
 	b.stack = Themes.block_material(t, 0.0)
 	b.piece = Themes.block_material(t, 1.0)
 	b.mini = Themes.block_material(t, 0.35)
 	b.ghost = Themes.shader_mat("ghost", {"light": 1.0 if Themes.light(t) else 0.0})
-	var fx: Dictionary = Themes.FX[t]
+	var fx: Dictionary = Themes.fx(t)
+	b.fx = fx
 	b.chunk_p = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
 	b.chunk_mesh = Themes.chunk_mesh(t)
 	b.chunk_m = Themes.shader_mat("chunk", {"emis": fx.emis, "metal": fx.metal, "rough": 0.45})
 	b.spark_p = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
 	b.spark_m = Themes.shader_mat("spark", {"power": fx.spower})
 	_build_well(t, b)
-	b.root.visible = false
-	b.well.visible = false
+	b.waiting = []                       # [parent, child]: to be put in, a few a frame
+	for p: Node3D in [b.root, b.well]:
+		for c in p.get_children():
+			p.remove_child(c)
+			b.waiting.append([p, c])
+	return b
+
+
+## Into the scene, out of sight.
+func _admit(t: int, b: Dictionary) -> void:
+	for n: Node3D in [b.root, b.well]:
+		n.position = Vector3(0, -5000, 0)
+	theme_root.add_child(b.root)
+	well_root.add_child(b.well)
+	for m: ShaderMaterial in [b.stack, b.piece, b.mini]:
+		var mi := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = b.mesh
+		mm.instance_count = 1
+		mi.multimesh = mm
+		mi.material_override = m
+		mi.position = Vector3(0, -5000, 0)
+		add_child(mi)
+		b.seeds.append(mi)
+	b.used = Engine.get_process_frames()
 	built[t] = b
+
+
+func _add_some(b: Dictionary, n: int) -> void:
+	while n > 0 and not b.waiting.is_empty():
+		var w: Array = b.waiting.pop_front()
+		(w[0] as Node3D).add_child(w[1])
+		if w[1] is Light3D:
+			w[1].set_meta("on", true)
+			w[1].visible = false
+		else:
+			for l in w[1].find_children("*", "Light3D", true, false):
+				l.set_meta("on", true)
+				l.visible = false
+		n -= 1
+
+
+func _pipelines() -> int:
+	var n := 0
+	for m in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += int(Performance.get_monitor(m))
+	return n
+
+
+## A frame's worth of loading and unloading.
+func _pump(dt: float) -> void:
+	var ask := Themes.next_asked()
+	if ask != "":
+		# when a held frame is not seen: no game on, or it is frozen for a hit anyway
+		ask_t += dt
+		if calm or ses.hitstop > 0.0 or ask_t > ASK_MAX:
+			ask_t = 0.0
+			Themes.give(ask)
+	done_m.lock()
+	var d: Array = done_q.pop_front() if not done_q.is_empty() else []
+	done_m.unlock()
+	if d:
+		WorkerThreadPool.wait_for_task_completion(tasks[d[0]])
+		tasks.erase(d[0])
+		if built.has(d[0]):
+			_discard(d[1])
+		else:
+			_admit(d[0], d[1])
+	for t: int in built:
+		var b: Dictionary = built[t]
+		match b.state:
+			SEEDING:
+				if not b.waiting.is_empty():
+					_add_some(b, ADD_A_FRAME)
+					b.quiet = 0
+					continue
+				var c := _pipelines()
+				b.quiet = b.quiet + 1 if c == b.count else 0
+				b.count = c
+				b.frames += 1
+				if b.quiet >= QUIET:
+					b.state = WARMING
+					b.frames = 0
+					_warm_up(b)
+				break                            # one at a time
+			WARMING:
+				b.frames += 1
+				if b.frames >= 4:
+					_admitted(b)
+				break
+	for k in FREE_A_FRAME:
+		if trash.is_empty():
+			break
+		var n: Node = trash.pop_back()
+		if is_instance_valid(n):
+			n.queue_free()
+	if tasks.is_empty():
+		Themes.trim(SHADERS_KEPT)
+	if tasks.is_empty() and built.size() > RESIDENT:
+		var old := -1
+		for t: int in built:
+			if t != theme and t != morph_from and not wanted.has(t) and built[t].state == READY and (old < 0 or built[t].used < built[old].used):
+				old = t
+		if old >= 0:
+			_discard(built[old])
+			built.erase(old)
+
+
+## Drawn once, small, in a world of its own: the sky and the passes only its environment has.
+func _warm_up(b: Dictionary) -> void:
+	if warm_vp == null:
+		return
+	warm_we.environment = b.data.env
+	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _admitted(b: Dictionary) -> void:
+	if warm_we:
+		warm_we.environment = null
+	for s: Node in b.seeds:
+		s.queue_free()
+	b.seeds = []
+	for n: Node3D in [b.root, b.well]:
+		n.visible = false
+		n.position = Vector3.ZERO
+		for l in n.find_children("*", "Light3D", true, false):
+			if l.has_meta("on"):
+				l.visible = true
+	b.state = READY
+
+
+func _discard(b: Dictionary) -> void:
+	for s: Node in b.seeds:
+		trash.append(s)
+	for w: Array in b.waiting:
+		trash.append(w[1])
+	b.waiting = []
+	for n: Node3D in [b.root, b.well]:
+		trash.append(n)
+		if n.is_inside_tree():
+			n.visible = false
+		for c in n.get_children():
+			trash.append(c)
+	b.data.tick = []
+
+
+## A theme at once, whatever it costs (the first one; the tests).
+func prepare(t: int) -> void:
+	if tasks.has(t):
+		while not WorkerThreadPool.is_task_completed(tasks[t]):
+			var ask := Themes.next_asked()
+			if ask != "":
+				Themes.give(ask)
+			OS.delay_msec(1)
+		WorkerThreadPool.wait_for_task_completion(tasks[t])
+		tasks.erase(t)
+		done_m.lock()
+		for d: Array in done_q:
+			if d[0] == t:
+				done_q.erase(d)
+				_admit(t, d[1])
+				break
+		done_m.unlock()
+	elif not built.has(t):
+		_admit(t, _assemble(t))
+	var b: Dictionary = built[t]
+	if b.state != READY:
+		_add_some(b, 1 << 20)
+		_admitted(b)
 
 
 func set_theme(t: int, warm := false) -> void:
@@ -244,6 +422,8 @@ func set_theme(t: int, warm := false) -> void:
 		built[theme].well.visible = false
 	theme = t
 	var b: Dictionary = built[t]
+	b.used = Engine.get_process_frames()
+	fx_now = b.fx
 	b.root.visible = true
 	b.well.visible = true
 	pal.clear()
@@ -385,6 +565,7 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 # -- the frame ------------------------------------------------------------------------------
 func update(dt: float, playing: bool) -> void:
 	time += dt
+	_pump(dt)
 	heat_s = lerpf(heat_s, float(ses.heat), 1.0 - exp(-dt * 4.0))
 	armed_s = move_toward(armed_s, 1.0 if ses.smash.armed and ses.smash_allowed() else 0.0, dt * 4.0)
 	RenderingServer.global_shader_parameter_set("heat", heat_s)
@@ -689,7 +870,7 @@ func _emit(p: GPUParticles3D, at: Vector3, vel: Vector3, size: float, life: floa
 
 
 func _shatter(at: Vector3, c: Color, n: int, sp: int, speed: float, bias: Vector3) -> void:
-	var fx: Dictionary = Themes.FX[theme]
+	var fx: Dictionary = fx_now
 	for k in n:
 		var d := Vector3(rng.randf() - 0.5, rng.randf() - 0.35, rng.randf() - 0.3)
 		_emit(chunks, at + d * 0.7, d * speed * (0.6 + rng.randf()) + bias, fx.size * (0.6 + rng.randf() * 0.9), 0.6 + rng.randf() * 0.4,
@@ -762,9 +943,9 @@ func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
 		for k in 5:
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
 			_emit(chunks, Vector3(wx + s * 0.3, fy + 0.08, rng.randf() * 0.8 - 0.2), Vector3(s * (2 + rng.randf() * 6), 2 + rng.randf() * 6, rng.randf() * 7),
-				Themes.FX[theme].size * (0.3 + rng.randf() * 0.4), 0.3 + rng.randf() * 0.25, pal_ui[t] if k % 2 else Color("a8acb4"))
+				fx_now.size * (0.3 + rng.randf() * 0.4), 0.3 + rng.randf() * 0.25, pal_ui[t] if k % 2 else Color("a8acb4"))
 		for k in 3 + ses.heat:
-			_emit(sparks, Vector3(wx, fy + 0.05, 0.4), Vector3((rng.randf() - 0.5) * 26, 3 + rng.randf() * 8, rng.randf() * 8), 0.09, 0.35 + rng.randf() * 0.3, Color(Themes.FX[theme].spark))
+			_emit(sparks, Vector3(wx, fy + 0.05, 0.4), Vector3((rng.randf() - 0.5) * 26, 3 + rng.randf() * 8, rng.randf() * 8), 0.09, 0.35 + rng.randf() * 0.3, Color(fx_now.spark))
 		if dist > 1 and ti < trail.size():
 			var top: float = from - high[c] + 1
 			var bot: float = to - high[c] + 1
@@ -815,7 +996,7 @@ func _on_locked(i: Dictionary) -> void:
 			var out := Vector3((c - 4.5) * (2.2 if big else 1.2), (r + 0.5 - mid) * 3.0 + (7.0 if big else 3.5), 7.0 if big else 3.0)
 			_shatter(at, pal_ui[cols[c] - 1], per, 3 if big else 2, 20.0 if big else 11.0, out)
 		if k < 8:
-			_bar(r, Color.WHITE.lerp(Color(Themes.FX[theme].spark), 0.4), 0.34 if big else 0.25)
+			_bar(r, Color.WHITE.lerp(Color(fx_now.spark), 0.4), 0.34 if big else 0.25)
 	var at := Vector3(0, mid, 0)
 	if big:
 		kaboom(at)
@@ -823,7 +1004,7 @@ func _on_locked(i: Dictionary) -> void:
 		add_trauma(0.2 * cleared + (0.35 if i.spin == 2 else 0.0))
 		kick_v += Vector3(0, -3.0 * cleared, -2.0 * cleared) * shake_m
 		light_pop.position = at + Vector3(0, 0, 4)
-		light_pop.light_color = Color(Themes.FX[theme].spark)
+		light_pop.light_color = Color(fx_now.spark)
 		light_pop.light_energy = 2.0 * cleared
 		if i.spin == 2:
 			_ring(at, 9.0, 0.5, pal_ui[Rules.T])
@@ -831,7 +1012,7 @@ func _on_locked(i: Dictionary) -> void:
 			flash_col = pal_ui[Rules.T]
 	if i.pc:
 		add_trauma(0.6)
-		_ring(Vector3(0, 2, 0), 18.0, 1.0, Color(Themes.FX[theme].spark))
+		_ring(Vector3(0, 2, 0), 18.0, 1.0, Color(fx_now.spark))
 		flash = maxf(flash, 0.5)
 		flash_col = Color.WHITE
 		for k in 80:
@@ -844,10 +1025,10 @@ func kaboom(at: Vector3) -> void:
 	kick_v += Vector3(0, -22, 26) * shake_m
 	punch = 0.10 * maxf(0.35, shake_m)
 	flash = 0.5
-	flash_col = Color(Themes.FX[theme].spark).lerp(Color.WHITE, 0.6)
+	flash_col = Color(fx_now.spark).lerp(Color.WHITE, 0.6)
 	aberr = 1.0
 	wave(at, 1.0)
-	var c := Color(Themes.FX[theme].spark)
+	var c := Color(fx_now.spark)
 	_ring(at, 22.0, 0.7, Color.WHITE)
 	_ring(at, 16.0, 0.9, c)
 	_ring(at + Vector3(0, 0, 0.6), 11.0, 1.1, Themes.ui(theme, "hot"))
@@ -896,7 +1077,7 @@ func _smash_impact() -> void:
 		var s := 14 + rng.randf() * 36
 		_emit(sparks, at, Vector3(cos(a) * s, sin(a) * s, (rng.randf() - 0.3) * 24), 0.18, 0.6 + rng.randf() * 0.6, Color("ff5a1a").lerp(Color("ffe08a"), rng.randf()))
 	for k in 40:
-		_emit(chunks, at, Vector3((rng.randf() - 0.5) * 26, 5 + rng.randf() * 22, rng.randf() * 16), Themes.FX[theme].size * (0.5 + rng.randf()), 1.0, pal_ui[dive.type])
+		_emit(chunks, at, Vector3((rng.randf() - 0.5) * 26, 5 + rng.randf() * 22, rng.randf() * 16), fx_now.size * (0.5 + rng.randf()), 1.0, pal_ui[dive.type])
 
 
 func _on_blast(kind: int, _chain: int, centre: Vector2) -> void:
@@ -911,7 +1092,7 @@ func _on_blast(kind: int, _chain: int, centre: Vector2) -> void:
 	add_trauma(0.5)
 	kick_v += Vector3(0, 10, 14) * shake_m
 	wave(at, 0.8)
-	_ring(at, 15.0, 0.6, Color(Themes.FX[theme].spark))
+	_ring(at, 15.0, 0.6, Color(fx_now.spark))
 
 
 func _on_landed(m: Array) -> void:
@@ -969,7 +1150,26 @@ func reset_fx() -> void:
 
 
 func _exit_tree() -> void:
+	Themes.giving_up = true
+	for k in 32:
+		Themes.answered.post()
+	for t: int in tasks:
+		WorkerThreadPool.wait_for_task_completion(tasks[t])
+	Themes.shaders.clear()
+	Themes.giving_up = false
+	tasks.clear()
+	for d: Array in done_q:
+		_discard(d[1])
+		d[1].root.free()
+		d[1].well.free()
+	for t: int in built:
+		for w: Array in built[t].waiting:
+			w[1].free()
+	for n in trash:
+		if is_instance_valid(n) and not n.is_inside_tree():
+			n.free()
 	built.clear()
 	tdata = {}
 	we.environment = null
-	Themes._mesh_cache.clear()
+	if warm_we:
+		warm_we.environment = null

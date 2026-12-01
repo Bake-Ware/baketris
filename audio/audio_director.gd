@@ -22,7 +22,8 @@ const DUCK_BOOM := 0.30
 
 var settings: Settings
 var sfx := {}
-var theme_sfx: Array[Dictionary] = []
+var sfx_sets := {}                       # theme -> its ten; a few kept
+var sfx_order: Array = []
 var voices := {}
 var players: Array[AudioStreamPlayer] = []
 var next_p := 0
@@ -91,11 +92,6 @@ func _ready() -> void:
 		voices[v] = _load("res://assets/voice/%s.ogg" % v)
 	for n: String in SHARED:
 		sfx[n] = _load("res://assets/sfx/%s.wav" % n)
-	for t in Themes.COUNT:                        # all of them now: a theme change in play loads nothing
-		var d := {}
-		for n: String in SFX:
-			d[n] = _load("res://assets/sfx/t%d_%s.wav" % [t, n])
-		theme_sfx.append(d)
 	apply()
 
 
@@ -106,8 +102,41 @@ func _load(path: String) -> AudioStream:
 func use_theme(t: int, gently := false) -> void:
 	theme = t
 	cross_to(t, not gently)
+	var d := sfx_set(t)
 	for n: String in SFX:
-		sfx[n] = theme_sfx[t][n]
+		sfx[n] = d[n]
+
+
+static func sfx_path(t: int, n: String) -> String:
+	return "res://assets/sfx/t%d_%s.wav" % [t, n]
+
+
+## A theme's sounds, and its style of the song that plays, read ahead of time.
+func want_theme(t: int) -> void:
+	if not sfx_sets.has(t):
+		for n: String in SFX:
+			ResourceLoader.load_threaded_request(sfx_path(t, n))
+		sfx_sets[t] = {}                  # asked for
+		sfx_order.append(t)
+	if song >= 0 and playing():
+		ask(song, t)
+
+
+func sfx_set(t: int) -> Dictionary:
+	var d: Dictionary = sfx_sets.get(t, {})
+	if d.is_empty():
+		for n: String in SFX:
+			d[n] = ResourceLoader.load_threaded_get(sfx_path(t, n)) if sfx_sets.has(t) else _load(sfx_path(t, n))
+		sfx_sets[t] = d
+	sfx_order.erase(t)
+	sfx_order.append(t)
+	while sfx_order.size() > KEEP:
+		var old: int = sfx_order.pop_front()
+		if (sfx_sets[old] as Dictionary).is_empty():      # still being read: let it come
+			for n: String in SFX:
+				ResourceLoader.load_threaded_get(sfx_path(old, n))
+		sfx_sets.erase(old)
+	return d
 
 
 static func db(v: float) -> float:
