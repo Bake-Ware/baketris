@@ -21,9 +21,10 @@ REP = Path(__file__).resolve().parents[2] / "scratch" / "music_rep"
 STEMS = ["base", "bass2", "gtr2", "lead"]
 # Vorbis quality, and sample rate: the added parts have nothing up there to keep (their energy over
 # 10 kHz is under -35 dB or masked), so they are at a lower rate at a better quality. All the rates
-# divide a loop's length exactly.
+# divide a loop's length exactly, and are in the ratio 1, 3/4 or 1/2 to 48 kHz, which the engine's
+# resampler steps in exactly (at 2/3 a stem would drift from the others, 0.5 ms a loop).
 Q = {"base": 2.0, "bass2": 2, "gtr2": 0, "lead": 0}
-RATES = {"base": 48000, "bass2": 24000, "gtr2": 32000, "lead": 32000}
+RATES = {"base": 48000, "bass2": 24000, "gtr2": 36000, "lead": 36000}
 
 
 def write(x, path, q, mono, rate=SR):

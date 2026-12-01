@@ -47,7 +47,7 @@ func _initialize() -> void:
 					lens.append(o.get_length())
 			if want < 0 and lens:
 				want = lens[0]
-			var ok_ := lens.size() == 4 and lens[0] == want
+			var ok_: bool = lens.size() == 4 and lens[0] == want
 			for l: float in lens:
 				ok_ = ok_ and (absf(l - want) < 1e-9 or absf(l * 2 - want) < 1e-9)
 			TestLib.ok(ok_, "%s %s: four stems, whole or half loops, the same as in every style %s" % [Songs.file(s), Songs.STYLES[st], lens])
