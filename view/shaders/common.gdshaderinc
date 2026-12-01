@@ -49,6 +49,13 @@ vec2 face_uv(vec3 p, vec3 n) {
 	if (a.x >= a.y) return p.zy + (n.x > 0.0 ? 13.7 : 21.1);
 	return p.xz + (n.y > 0.0 ? 31.9 : 43.3);
 }
+// the two coordinates of the face, -0.5..0.5, x to the right and y up as it is looked at
+vec2 face_xy(vec3 p, vec3 n) {
+	vec3 a = abs(n);
+	if (a.z >= a.x && a.z >= a.y) return vec2(p.x * sign(n.z), p.y);
+	if (a.x >= a.y) return vec2(-p.z * sign(n.x), p.y);
+	return vec2(p.x, -p.z * sign(n.y));
+}
 // 1 at a block's edges, 0 in the middle of its faces
 float edge_of(vec3 p) {
 	vec3 a = abs(p) * 2.0;

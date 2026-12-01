@@ -124,15 +124,30 @@ func light() -> bool:
 	return Themes.light(main.theme_now)
 
 
+## A theme with dark text on a light picture has its own HUD colours.
+func inked() -> bool:
+	return Themes.UI[main.theme_now].has("hud")
+
+
+func on_accent() -> Color:
+	return col("out") if inked() else Color(0.06, 0.04, 0.04)
+
+
 func hud_text() -> Color:
+	if inked():
+		return col("hud")
 	return Color(1, 0.98, 0.93) if light() else col("text")
 
 
 func hud_dim() -> Color:
+	if inked():
+		return col("hud", 0.85)
 	return Color(1, 0.9, 0.76) if light() else col("text", 0.72)
 
 
 func hud_out() -> Color:
+	if inked():
+		return col("out")
 	return Color(0.28, 0.15, 0.10, 0.95) if light() else Color(0, 0, 0, 0.9)
 
 
@@ -140,6 +155,8 @@ func txt(s: String, x: float, y: float, size_: int, c: Color, align := 0, f: Fon
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
 	var p := Vector2(x - (w * 0.5 if align == 1 else w if align == 2 else 0.0), y)
 	if outline > 0:
+		if inked() and oc.r + oc.g + oc.b < 0.1:
+			oc = Color(Themes.UI[main.theme_now].out, oc.a)
 		oc.a *= c.a
 		draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, oc)
 	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
@@ -216,7 +233,7 @@ func _hud() -> void:
 	panel(nr, 1.0, false)
 	txt("NEXT", nr.position.x + 12, nr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
 	var y := 250.0
-	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if not light() else Color("ffd089"), 1, HEAVY, 8, hud_out())
+	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if not light() or inked() else Color("ffd089"), 1, HEAVY, 8, hud_out())
 	y += 44
 	var rows := [["SCORE", num(roundi(score_v))], ["LINES", str(g.lines) + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")]]
 	if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS:
@@ -319,6 +336,9 @@ func _ready_txt() -> void:
 
 
 func _dim(a: float) -> void:
+	if inked():
+		draw_rect(Rect2(Vector2.ZERO, size), col("out", a))
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, a) if not light() else Color(0.18, 0.11, 0.08, a * 0.8))
 
 
@@ -333,7 +353,7 @@ func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -
 			var yy := y + i * step
 			draw_colored_polygon(PackedVector2Array([Vector2(x0 + sk, yy - sz * 0.95), Vector2(x0 + w + 48 + sk, yy - sz * 0.95),
 				Vector2(x0 + w + 48 - sk, yy + sz * 0.32), Vector2(x0 - sk, yy + sz * 0.32)]), col("accent", 0.95))
-			var dark := Color(0.06, 0.04, 0.04)
+			var dark := on_accent()
 			txt(s, x, yy, sz + 8, dark, align, HEAVY)
 		else:
 			var lc := Color(1, 0.97, 0.9) if light() else col("text")
@@ -365,15 +385,21 @@ func _menu() -> void:
 		M.STEP_LEVEL: _step_level()
 		M.STEP_MUSIC: _step_music()
 		M.STEP_THEME: _step_theme()
+	if not M.cold.is_empty() and M.cold.size() < Themes.COUNT:
+		txt("preparing themes: %d of %d" % [Themes.COUNT - M.cold.size(), Themes.COUNT], size.x - 40, 776, 18, menu_col(), 2, SEMI, 6, menu_out())
 	var last: bool = M.steps()[-1] == M.step
 	_hints([["A", "CHANGE" if M.step == M.STEP_THEME and M.on_cycle() else "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + ([["X", "FAVOURITE"]] if M.step == M.STEP_THEME and not M.on_cycle() else []) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
 
 
 func menu_col() -> Color:
+	if inked():
+		return col("hud")
 	return Color(1, 0.97, 0.9) if light() else col("text")
 
 
 func menu_out() -> Color:
+	if inked():
+		return col("out")
 	return Color(0, 0, 0, 0.85) if not light() else Color(0.25, 0.14, 0.1, 0.95)
 
 
@@ -399,7 +425,7 @@ func _crumbs(y: float) -> void:
 		var w := (640.0 - 8.0 * (all.size() - 1)) / all.size()
 		var on := i == at
 		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else Color(0.02, 0.02, 0.03, 0.62), 8)
-		var dark := Color(0.06, 0.04, 0.04)
+		var dark := on_accent()
 		txt(M.STEP_NAMES[all[i]], x + w * 0.5 - 7, y + 18, 15, dark if on else col("text", 0.6), 1)
 		var sz := 21
 		while SEMI.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w - 34 and sz > 11:
@@ -413,7 +439,7 @@ func _hints(list: Array) -> void:
 	for h: Array in list:
 		var w := SEMI.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18
 		slab(Rect2(x, 758, w, 27), col("accent", 0.9), 4)
-		txt(h[0], x + w * 0.5, 778, 19, Color(0.06, 0.04, 0.04), 1)
+		txt(h[0], x + w * 0.5, 778, 19, on_accent(), 1)
 		txt(h[1], x + w + 12, 778, 20, menu_col(), 0, SEMI, 7, menu_out())
 		x += w + 30 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 
@@ -428,7 +454,7 @@ func _step_mode() -> void:
 			y += 12
 		if on:
 			slab(Rect2(74, y - (36 if big else 27), 570 if big else 240, 46 if big else 36), col("accent", 0.95))
-		var c := Color(0.06, 0.04, 0.04) if on else menu_col()
+		var c := on_accent() if on else menu_col()
 		txt(it, 92, y, 40 if big else 28, c, 0, HEAVY, 0 if on else 8, menu_out())
 		if big and on:
 			txt(DESC[it], 278, y - 3, 19, c, 0, SEMI)
@@ -469,7 +495,7 @@ func _step_music() -> void:
 		var on: bool = i == main.sel
 		if on:
 			slab(Rect2(74, y - 28, 580, 37), col("accent", 0.95))
-		var c := Color(0.06, 0.04, 0.04) if on else col("text")
+		var c := on_accent() if on else col("text")
 		txt(list[i], 92, y, 28, c, 0, HEAVY)
 		if on and main.audio.playing() and main.settings.song != Settings.MUSIC_OFF:
 			for b in 5:                                     # it is playing
@@ -494,7 +520,7 @@ func _step_theme() -> void:
 	var M := main
 	var pr := Rect2(48, 104, 640, 632)
 	panel(pr)
-	var dark := Color(0.06, 0.04, 0.04)
+	var dark := on_accent()
 	var tabs: Array = M.tabs()
 	# the tab that is on, its neighbours to the sides
 	var tx := pr.get_center().x
@@ -534,7 +560,7 @@ func _step_theme() -> void:
 			var on: bool = i == M.sel
 			if on:
 				slab(Rect2(x - 4, y - 26, 292, 34), col("accent", 0.95), 8)
-			var pal := Themes.info(t).palette as Array
+			var pal := Themes.PALETTES[t] as Array
 			for k in 7:                                       # its seven colours
 				draw_rect(Rect2(x + 6 + k * 5, y - 19, 5, 20), Color(pal[k]))
 			var tc := dark if on else col("text", 1.0 if t == M.theme_now else 0.9)
@@ -586,7 +612,7 @@ func _settings() -> void:
 		if v != "":
 			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
 		y += 29.6
-	txt("B  BACK", size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
+	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
 
 
 func _controls() -> void:
@@ -597,7 +623,7 @@ func _controls() -> void:
 		txt(c[0], 84, y, 24, col("accent"))
 		txt(c[1], 330, y, 24, col("text"))
 		y += 41
-	txt("B  BACK", size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
+	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
 
 
 func _list_screen(title: String, list: Array, y: float) -> void:

@@ -365,10 +365,14 @@ def save(name, x):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for t in range(20):
-        for k, v in theme(t).items():
+    import sys
+    sys.modules["make_sfx"] = sys.modules["__main__"]
+    import sfx_more
+    only = [int(a) for a in sys.argv[1:]]                  # some of the later themes alone
+    for t in only or list(range(20)) + sorted(sfx_more.SETS):
+        for k, v in (theme(t) if t < 20 else sfx_more.theme(t)).items():
             r = save(f"t{t}_{k}", v)
             if k in ("move", "hard", "kaboom"):
                 print(t, k, "%.2f s peak %.2f rms %.1f" % r)
-    for k, v in shared().items():
+    for k, v in shared().items() if not only else ():
         print(k, "%.2f s peak %.2f rms %.1f" % save(k, v))

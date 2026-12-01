@@ -19,7 +19,12 @@ const LIST := [
 const STEMS := ["base", "bass2", "gtr2", "lead"]
 ## The themes' music styles, by theme (directories of assets/music).
 const STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clockwork", "circuit", "temple", "bakery", "cosmos",
-	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert"]
+	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
+	"bit8", "bit16", "bit32", "bit64", "dotlcd",
+	"tui", "nixie", "comic", "clay", "studs",
+	"kaiju", "retro", "desk", "toon", "squig",
+	"invent", "video", "fuzzy", "marbles", "blacksun",
+	"oils", "fractal", "planck", "amoeba", "jewels"]
 
 static func count() -> int:
 	return LIST.size()

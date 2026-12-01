@@ -315,6 +315,14 @@ func _begin() -> void:
 			tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
 
 
+## Something is on its way in.
+func loading() -> bool:
+	for t: int in built:
+		if built[t].state != READY:
+			return true
+	return not tasks.is_empty()
+
+
 func ready_to_show(t: int) -> bool:
 	return built.has(t) and built[t].state == READY
 
@@ -334,7 +342,10 @@ func _assemble(t: int) -> Dictionary:
 	b.stack = Themes.block_material(t, 0.0)
 	b.piece = Themes.block_material(t, 1.0)
 	b.mini = Themes.block_material(t, 0.35)
-	b.ghost = Themes.shader_mat("ghost", {"light": 1.0 if Themes.light(t) else 0.0})
+	b.ghost = Themes.shader_mat("ghost", {"light": 1.0 if Themes.light(t) else 0.0, "thick": b.data.get("ghost", 1.0), "ink": b.data.get("ghost_ink", Vector4.ZERO)})
+	for k: String in b.data.get("block_params", {}):
+		for m: ShaderMaterial in [b.stack, b.piece, b.mini]:
+			m.set_shader_parameter(k, b.data.block_params[k])
 	var fx: Dictionary = Themes.fx(t)
 	b.fx = fx
 	b.chunk_p = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
@@ -554,6 +565,7 @@ func _wear(t: int) -> void:
 	we.environment = tdata.env
 	for m: MultiMeshInstance3D in [stack_mm, piece_mm, mini_mm]:
 		m.multimesh.mesh = b.mesh
+	stack_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tdata.get("no_shadow", false) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	stack_mm.material_override = b.stack
 	piece_mm.material_override = b.piece
 	mini_mm.material_override = b.mini
@@ -733,10 +745,12 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 					parts.append([Vector3(0.44, 0.88, 1.2), Vector3(s * 5.26, -0.3 + k, 0)])
 			for k in 11:
 				parts.append([Vector3(0.88, 0.44, 1.2), Vector3(k - 5.0, -0.26, 0)])
+	if tdata.has("frame_only"):
+		parts = tdata.frame_only
 	parts += tdata.get("frame_parts", [])
 	for p: Array in parts:
 		var mi := MeshInstance3D.new()
-		mi.mesh = BlockMesh.rounded(0.5, 0.12, 2) if theme in [3, 5, 6, 11] else BlockMesh.box(Vector3.ONE)
+		mi.mesh = BlockMesh.rounded(0.5, 0.12, 2) if theme in [3, 5, 6, 11] or tdata.get("soft_frame", false) else BlockMesh.box(Vector3.ONE)
 		mi.scale = p[0]
 		mi.position = p[1]
 		mi.material_override = mat
@@ -788,6 +802,14 @@ func update(dt: float, playing: bool) -> void:
 	meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
 	for pn in panels:
 		pn.visible = menu_k < 0.5
+	if tdata.get("pass_well", false):           # the pass wants to know where the well is
+		var vs := get_viewport().get_visible_rect().size
+		var p0 := on_screen(Vector3(-5.05, 20.6, 0.5)) / vs
+		var p1 := on_screen(Vector3(5.05, 0.0, 0.5)) / vs
+		(tdata.pass as ShaderMaterial).set_shader_parameter("well", Vector4(p0.x, p0.y, p1.x, p1.y))
+		for k in 2:
+			var pr := panel_rect(k) if menu_k < 0.5 else Rect2()
+			(tdata.pass as ShaderMaterial).set_shader_parameter(["hold_r", "next_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y))
 	_effects(dt)
 	_stack(dt)
 	_piece(dt, playing)
@@ -1056,7 +1078,7 @@ func _camera(dt: float) -> void:
 		lurch += lurch_v * h
 	var m := trauma * trauma * shake_m
 	var sh := Vector3(_noise(1.0), _noise(2.0), _noise(3.0) * 0.6) * m * 0.75
-	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35)
+	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35) * (0.0 if tdata.get("still", false) else 1.0)
 	var game_pos := Vector3(0, CAM_Y + 0.35, CAM_D - heat_s * 0.14 - beat * heat_s * 0.05) + sway
 	var mpos := Vector3(-11.5 + sin(time * 0.2) * 1.2, 7.0 + sin(time * 0.13), 22.5)
 	var pos := game_pos.lerp(mpos, smoothstep(0.0, 1.0, menu_k))

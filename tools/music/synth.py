@@ -912,3 +912,581 @@ def lufs_k(k):
 def lufs(x):
     """BS.1770 near enough (checked against ffmpeg's): gated 400 ms blocks."""
     return lufs_k(kweight(x))
+
+
+# -- the instruments of the themes from 20 on ---------------------------------------------------------
+def chipduty(m, n, v):
+    """A pulse whose width walks from thin to square while it is held, vibrato late."""
+    f = mtof(m)
+    N = n + 60
+    t = tt(N)
+    fr = vib(f, N, 0.008, 6.5, 0.14)
+    w = np.clip(0.125 + np.floor(t * 18) * 0.0625, 0.125, 0.5)
+    ph = np.cumsum(fr * np.ones(N)) / SR
+    y = np.zeros(N)
+    for k in range(1, 34):
+        if f * k > 14000:
+            break
+        y += np.sin(np.pi * k * w) / k * np.cos(TAU * k * ph)
+    return np.round(y * adsr(n, 60, 0.001, 0.12, 0.65) * 15) / 15 * v * 0.8
+
+
+def arp3(m, n, v):
+    """One voice going round a fifth and an octave sixty times a second."""
+    seg = SR // 60
+    y = np.zeros(n + 40)
+    for i in range(0, n, seg):
+        k = min(seg, n - i)
+        y[i:i + k] = pulse(mtof(m + (0, 7, 12)[(i // seg) % 3]), k, 0.25)
+    return np.round(y * adsr(n, 40, 0.001, 0.2, 0.5) * 15) / 15 * v * 0.6
+
+
+def wave4(m, n, v):
+    """Thirty-two steps of four bits, as a wave table."""
+    f = mtof(m)
+    t = tt(n + 60)
+    tab = np.round((np.sin(TAU * np.arange(32) / 32) + 0.55 * np.sin(TAU * 3 * np.arange(32) / 32 + 0.6) + 0.3 * np.sin(TAU * 5 * np.arange(32) / 32)) * 4.5) / 7.5
+    ph = np.mod(f * t, 1) * 32
+    i = ph.astype(int) % 32
+    fr = ph - np.floor(ph)
+    y = tab[i] * (1 - fr ** 8) + tab[(i + 1) % 32] * fr ** 8
+    return y * adsr(n, 60, 0.002, 0.3, 0.7) * v * 0.7
+
+
+def fmbrass(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.07 * SR)
+    t = tt(tot)
+    ix = (0.6 + 2.6 * (1 - np.exp(-t * 28)) * (0.55 + 0.45 * np.exp(-t * 3))) * v
+    fr = vib(f, tot, 0.005, 5.6, 0.25)
+    ph = TAU * np.cumsum(fr * np.ones(tot)) / SR
+    return (np.sin(ph + ix * np.sin(ph)) + 0.5 * np.sin(ph * 1.003 + ix * 0.8 * np.sin(ph * 1.003))) * adsr(n, tot - n, 0.022, 0.25, 0.8) * v * 0.6
+
+
+def fmslap(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.04 * SR)
+    t = tt(tot)
+    y = np.sin(TAU * f * t + 3.6 * np.exp(-t * 16) * np.sin(TAU * f * 3 * t) + 1.2 * np.exp(-t * 5) * np.sin(TAU * f * t))
+    y[:400] += band_noise(400, 1500, 7000, 3) * np.linspace(1, 0, 400) * 0.25
+    return y * adsr(n, tot - n, 0.002, 0.25, 0.55) * v
+
+
+def fmep(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.2 * SR)
+    t = tt(tot)
+    return (np.sin(TAU * f * t + 1.1 * v * np.exp(-t * 3) * np.sin(TAU * f * t)) + 0.35 * np.sin(TAU * f * t + 2 * np.exp(-t * 14) * np.sin(TAU * f * 14 * t))) * adsr(n, tot - n, 0.002, 0.8, 0.5) * v * 0.7
+
+
+def fmclav(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    t = tt(tot)
+    return np.sin(TAU * f * t + 4.2 * np.exp(-t * 9) * np.sin(TAU * f * 4 * t + 0.6 * np.sin(TAU * f * t))) * adsr(n, tot - n, 0.001, 0.15, 0.5) * v
+
+
+def reese(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    y = sum(saw(f * d, tot, k * 0.31) for k, d in enumerate((0.991, 1.0, 1.0095, 0.502)))
+    return eq(y, [(20, -6), (60, 2), (220, 0), (600, -8), (1400, -20), (6000, -50), (24000, -80)]) * adsr(n, tot - n, 0.01, 0.4, 0.85) * v * 0.4
+
+
+def warmpad(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.4 * SR)
+    y = sum(saw(vib(f * d, tot, 0.003, 0.7 + 0.3 * k, 0.0, k), tot, k * 0.21) for k, d in enumerate((0.995, 1.0, 1.006, 2.003)))
+    return eq(y, [(20, -20), (150, -2), (500, 0), (1300, -6), (3500, -20), (9000, -50), (24000, -80)]) * adsr(n, tot - n, 0.18, 0.5, 0.85) * v * 0.3
+
+
+def harmonica(m, n, v):
+    y = reed(m, n, v, 0.003, 1500)
+    return y * (1 - 0.25 * (0.5 + 0.5 * np.sin(TAU * 5.2 * tt(len(y)))))
+
+
+def d_dpcmkick():
+    n = int(0.16 * SR); t = tt(n)
+    y = np.sin(TAU * np.cumsum(50 + 190 * np.exp(-t * 34)) / SR) * np.exp(-t * 16)
+    return fin(np.round(np.repeat(y[::4], 4)[:n] * 12) / 12, 4)
+def d_dpcmsnare():
+    n = int(0.18 * SR); t = tt(n)
+    y = white(n, 41) * np.exp(-t * 20) * 0.5 + np.sin(TAU * 190 * t) * np.exp(-t * 26) * 0.6
+    return fin(np.round(np.repeat(y[::4], 4)[:n] * 10) / 10, 4)
+def d_pcmsnare():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(np.tanh(1.5 * (band_noise(n, 300, 7500, 42) * (np.exp(-t * 13) * 0.55 + (t < 0.14) * 0.14) + sweep(n, 260, 175, 40) * np.exp(-t * 22))), 8)
+def d_orchhit():
+    n = int(0.5 * SR); t = tt(n)
+    y = sum(saw(130.8 * r, n, i * 0.2) for i, r in enumerate((0.5, 1, 1.5, 2, 2.4, 3))) * 0.16
+    return fin(eq(y, [(20, -6), (200, 0), (3000, 0), (7000, -18), (24000, -60)]) * np.exp(-t * 8) * np.minimum(t / 0.004, 1), 30)
+def d_break():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(np.tanh(1.8 * (band_noise(n, 500, 8500, 43) * np.exp(-t * 24) * 0.6 + sweep(n, 300, 190, 60) * np.exp(-t * 28) * 0.7)), 6)
+def d_ghost():
+    n = int(0.07 * SR); t = tt(n)
+    return fin(band_noise(n, 900, 7000, 44) * np.exp(-t * 55) * 0.5, 4)
+def d_breakkick():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(np.tanh(1.6 * sweep(n, 210, 52, 34)) * np.exp(-t * 15) + band_noise(n, 1000, 5000, 45) * np.exp(-t * 120) * 0.2)
+def d_bonk():
+    n = int(0.12 * SR); t = tt(n)
+    return fin(sweep(n, 520, 300, 30) * np.exp(-t * 26) + 0.4 * np.sin(TAU * 1250 * t) * np.exp(-t * 50))
+def d_boing():
+    n = int(0.22 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(190 + 320 * (t / 0.22) + 40 * np.sin(TAU * 26 * t)) / SR) * np.exp(-t * 13))
+def d_beepkick():
+    n = int(0.09 * SR); t = tt(n)
+    return fin(np.sign(sweep(n, 300, 90, 40)) * np.exp(-t * 26) * 0.6, 4)
+def d_wavenoise():
+    n = int(0.1 * SR); t = tt(n)
+    return fin(np.round(np.repeat(white(n // 9 + 1, 46), 9)[:n] * np.exp(-t * 28) * 5) / 5 * 0.6, 4)
+def d_wavehat():
+    n = int(0.03 * SR); t = tt(n)
+    return fin(np.round(np.repeat(white(n // 3 + 1, 47), 3)[:n] * np.exp(-t * 90) * 5) / 5 * 0.5, 4)
+
+
+def beep(m, n, v):
+    f = mtof(m)
+    e = adsr(n, 200, 0.002, 1.0, 0.95)
+    t = tt(len(e))
+    return (np.sin(TAU * f * t) + 0.12 * np.sin(TAU * 3 * f * t)) * e * v * 0.8
+
+
+def dial(m, n, v):
+    """Two tones at once, as a line sends them."""
+    f = mtof(m)
+    e = adsr(n, 200, 0.003, 1.0, 0.95)
+    t = tt(len(e))
+    return (np.sin(TAU * f * t) + 0.7 * np.sin(TAU * f * 1.498 * t)) * np.sign(0.2 + np.sin(TAU * 18 * t)) * e * v * 0.5
+
+
+def kazoo(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    fr = vib(f, tot, 0.012, 5.5, 0.1) * (1 - 0.05 * np.exp(-t * 22))
+    y = np.tanh(2.2 * saw(fr, tot)) * (0.75 + 0.25 * np.sin(TAU * 31 * t))
+    y = eq(y, [(20, -30), (250, -8), (700, 2), (1400, 5), (2600, 3), (4500, -6), (8000, -26), (24000, -60)])
+    return y * adsr(n, tot - n, 0.03, 0.2, 0.9) * v * 0.5
+
+
+def jawharp(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.25 * SR)
+    t = tt(tot)
+    wob = 500 + 1500 * (0.5 + 0.5 * np.sin(TAU * 3.2 * t - 1.5))
+    y = sum(np.sin(TAU * f * k * t + k) / k ** 0.5 * (0.15 + 1.6 * np.exp(-((f * k - wob) / 260) ** 2)) for k in range(1, 26) if f * k < 6000)
+    return y * np.exp(-t * 2.4) * decayed(tot, 0.05) * v * 0.4
+
+
+def calliope(m, n, v):
+    return flute(m, n, v, 0.14, 0.012, 0.010, 0.18, 0.12) + 0.4 * flute(m + 12, n, v, 0.1, 0.012, 0.012, 0.1, 0.05)
+
+
+def plasticm(m, n, v):
+    return mallet(m, n, v, [1, 2.6, 4.1, 7.3], [1, 0.35, 0.15, 0.08], [12, 20, 30, 50], 0.12, 0.16)
+
+
+def trombone(m, n, v):
+    y = brass(m, n, v, 0.05, 0.75)
+    t = tt(len(y))
+    return y * (1 + 0.1 * np.sin(TAU * 5.0 * t) * np.clip(t * 3 - 0.6, 0, 1))
+
+
+def sax(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    fr = vib(f, tot, 0.010, 5.2, 0.22) * (1 - 0.025 * np.exp(-t * 28))
+    y = 0.6 * saw(fr, tot) + 0.4 * pulse(fr, tot, 0.32)
+    y = np.tanh(1.6 * y) + band_noise(tot, 1500, 6000, m) * 0.03
+    y = eq(y, [(20, -20), (200, -2), (600, 3), (1100, 4), (2200, 0), (4000, -8), (8000, -24), (24000, -60)])
+    return y * adsr(n, tot - n, 0.025, 0.2, 0.85) * v * 0.5
+
+
+def tubeorgan(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    y = np.tanh(1.8 * (np.sin(TAU * f * t) + 0.6 * np.sin(TAU * 2 * f * t) + 0.35 * np.sin(TAU * 3 * f * t))) * (1 - 0.22 * (0.5 + 0.5 * np.sin(TAU * 6.1 * t)))
+    return y * adsr(n, tot - n, 0.008, 0.3, 0.9) * v * 0.5
+
+
+def d_click():
+    n = int(0.025 * SR); t = tt(n)
+    return fin(band_noise(n, 2000, 12000, 51) * np.exp(-t * 420) + np.sin(TAU * 2300 * t) * np.exp(-t * 260) * 0.5, 3)
+def d_snapin():
+    n = int(0.05 * SR); t = tt(n)
+    return fin(band_noise(n, 1500, 9000, 52) * (np.exp(-t * 350) + 0.8 * np.where(t > 0.012, np.exp(-(t - 0.012) * 380), 0)), 4)
+def d_relay():
+    n = int(0.06 * SR); t = tt(n)
+    return fin(band_noise(n, 800, 6000, 53) * (np.exp(-t * 280) + 0.7 * np.where(t > 0.02, np.exp(-(t - 0.02) * 300), 0)) + np.sin(TAU * 240 * t) * np.exp(-t * 90) * 0.4, 4)
+def d_type():
+    n = int(0.04 * SR); t = tt(n)
+    return fin(band_noise(n, 1000, 8000, 54) * np.exp(-t * 200) * 0.8 + np.sin(TAU * 900 * t) * np.exp(-t * 150) * 0.3, 4)
+def d_modem():
+    n = int(0.22 * SR); t = tt(n)
+    f = np.where((t * 40).astype(int) % 2 == 0, 1200.0, 2100.0)
+    return fin(np.sin(TAU * np.cumsum(f) / SR) * np.minimum(t / 0.01, 1) * 0.5 + band_noise(n, 1000, 3000, 55) * 0.15, 8)
+def d_cup():
+    n = int(0.12 * SR); t = tt(n)
+    return fin(sweep(n, 520, 440, 20) * np.exp(-t * 34) + band_noise(n, 500, 3000, 56) * np.exp(-t * 70) * 0.4)
+def d_stomp():
+    n = int(0.25 * SR); t = tt(n)
+    return fin(sweep(n, 110, 58, 22) * np.exp(-t * 15) + band_noise(n, 150, 1200, 57) * np.exp(-t * 45) * 0.5)
+def d_handclap():
+    n = int(0.16 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 90), 0) * a for d, a in ((0, .6), (0.007, .7), (0.017, 1)))
+    return fin(band_noise(n, 900, 5500, 58) * e * 0.5)
+def d_swingride():
+    n = int(0.7 * SR); t = tt(n)
+    return fin(band_noise(n, 4000, 12000, 59) * np.exp(-t * 6) * 0.2 + partials(2700, n, [0.3, 0.25, 0.2, 0.15], [6, 7, 9, 11], [1, 1.53, 2.17, 2.9]))
+
+
+def tremlow(m, n, v):
+    """Low strings bowed hard and short, over and over."""
+    f = mtof(m)
+    tot = n + int(0.08 * SR)
+    t = tt(tot)
+    y = sum(saw(f * d, tot, k * 0.3) for k, d in enumerate((0.996, 1.0, 1.005)))
+    return eq(y, [(20, -12), (90, 0), (900, 0), (2200, -8), (6000, -30), (24000, -70)]) * (0.6 + 0.4 * np.abs(np.sin(np.pi * 9 * t))) * adsr(n, tot - n, 0.02, 0.3, 0.85) * v * 0.4
+
+
+def lowbrass(m, n, v): return brass(m, n, v, 0.05, 1.1)
+
+
+def ondes(m, n, v):
+    """A wavering electric voice."""
+    f = mtof(m)
+    tot = n + int(0.2 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.009 * np.sin(TAU * 5.4 * t)) * (1 - 0.04 * np.exp(-t * 12))
+    ph = np.cumsum(fr) / SR
+    y = np.sin(TAU * ph) + 0.45 * np.sin(TAU * 2 * ph) + 0.3 * np.sin(TAU * 3 * ph) + 0.12 * np.sin(TAU * 5 * ph)
+    return y * adsr(n, tot - n, 0.07, 0.3, 0.9) * v * 0.5
+
+
+def analead(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.08 * SR)
+    t = tt(tot)
+    fr = vib(f, tot, 0.007, 5.2, 0.25)
+    y = saw(fr, tot) + saw(fr * 1.008, tot, 0.3) + 0.6 * pulse(fr * 0.5, tot, 0.5)
+    return eq(y, [(20, -20), (150, -3), (800, 0), (3000, 2), (5500, -6), (11000, -30), (24000, -70)]) * adsr(n, tot - n, 0.01, 0.4, 0.8) * v * 0.35
+
+
+def polypad(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.5 * SR)
+    t = tt(tot)
+    y = sum(pulse(vib(f * d, tot, 0.003, 0.5 + 0.2 * k, 0, k), tot, 0.35 + 0.1 * k, k * 0.27) for k, d in enumerate((0.994, 1.0, 1.007)))
+    cut = 900 + 1400 * np.exp(-t * 1.2)
+    y = eq(y, [(20, -20), (200, -3), (900, 0), (2000, -4), (4500, -16), (10000, -40), (24000, -80)])
+    return y * adsr(n, tot - n, 0.06, 0.8, 0.7) * v * 0.3
+
+
+def gmpiano(m, n, v):
+    """A small sampled piano: four partials too clean, cut short."""
+    f = mtof(m)
+    tot = n + int(0.12 * SR)
+    y = partials(f, tot, [1, 0.5, 0.35, 0.18, 0.12, 0.08], [2.0, 2.6, 3.4, 4.5, 6, 8])
+    y = np.round(y * 60) / 60
+    return y * adsr(n, tot - n, 0.002, 0.8, 0.7) * v * 0.5
+
+
+def gmflute(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    y = np.sin(TAU * f * t) + 0.3 * np.sin(TAU * 2 * f * t) + 0.08 * np.sin(TAU * 3 * f * t)
+    y = np.round(y * 30) / 30
+    return y * (1 + 0.15 * np.sin(TAU * 5 * t)) * adsr(n, tot - n, 0.03, 0.3, 0.9) * v * 0.5
+
+
+def gmstr(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.15 * SR)
+    y = eq(saw(f, tot) + saw(f * 1.004, tot, 0.4), [(20, -12), (400, 0), (2500, -6), (6000, -24), (24000, -60)])
+    return y * adsr(n, tot - n, 0.08, 0.3, 0.85) * v * 0.35
+
+
+def accordion(m, n, v): return reed(m, n, v, 0.010, 2300)
+
+
+def fiddle(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    y = saw(vib(f, tot, 0.009, 5.8, 0.16), tot) + band_noise(tot, 2000, 7000, m) * 0.04
+    return eq(y, [(20, -30), (280, -2), (500, 3), (900, -2), (1700, 2), (3000, 2), (5500, -8), (10000, -30), (24000, -70)]) * adsr(n, tot - n, 0.018, 0.2, 0.88) * v * 0.5
+
+
+def talkbass(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.04 * SR)
+    t = tt(tot)
+    fc = 300 + 1300 * np.exp(-t * 9)
+    y = np.zeros(tot)
+    for k in range(1, 28):
+        if f * k > 5000:
+            break
+        y += np.sin(TAU * f * k * t + k * 0.5) / k ** 0.6 * (0.2 + 1.6 * np.exp(-((f * k - fc) / 300) ** 2))
+    return y * adsr(n, tot - n, 0.003, 0.25, 0.75) * v * 0.45
+
+
+def scratchy(m, n, v):
+    """A short stab off a record."""
+    k = min(n, int(0.16 * SR))
+    y = brass(m, k, v, 0.01, 1.6)
+    return np.round(y * 24) / 24
+
+
+def d_bigdrum():
+    n = int(0.9 * SR); t = tt(n)
+    return fin(np.tanh(1.5 * sweep(n, 92, 41, 10)) * np.exp(-t * 4.6) + band_noise(n, 60, 700, 61) * np.exp(-t * 22) * 0.5, 60)
+def d_tread():
+    n = int(0.5 * SR); t = tt(n)
+    return fin(np.tanh(2.2 * sweep(n, 70, 32, 16)) * np.exp(-t * 8) + band_noise(n, 200, 2400, 62) * np.exp(-t * 30) * 0.35, 40)
+def d_siren():
+    n = int(0.7 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(430 + 190 * np.sin(np.pi * t / 0.7)) / SR) * np.sin(np.pi * t / 0.7) * 0.5, 20)
+def d_gatedtom():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(np.tanh(1.8 * sweep(n, 190, 78, 12)) * np.where(t < 0.2, 1 - t * 1.6, 0.68 * np.exp(-(t - 0.2) * 60)) + band_noise(n, 200, 5000, 63) * np.where(t < 0.18, 0.18, 0), 6)
+def d_linnsnare():
+    n = int(0.28 * SR); t = tt(n)
+    return fin(np.tanh(1.4 * (band_noise(n, 700, 9000, 64) * np.where(t < 0.16, 0.5 * np.exp(-t * 4), 0.5 * np.exp(-0.64) * np.exp(-(t - 0.16) * 60)) + sweep(n, 240, 180, 30) * np.exp(-t * 20) * 0.8)), 6)
+def d_gmsnare():
+    n = int(0.15 * SR); t = tt(n)
+    return fin(np.round(np.repeat((band_noise(n, 700, 6000, 65) * np.exp(-t * 24) * 0.6 + np.sin(TAU * 200 * t) * np.exp(-t * 34) * 0.5)[::3], 3)[:n] * 24) / 24, 4)
+def d_gmkick():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(np.round(sweep(n, 150, 58, 30) * np.exp(-t * 18) * 24) / 24, 4)
+def d_ding():
+    n = int(0.6 * SR)
+    return fin(partials(1046, n, [0.6, 0.3, 0.15], [5, 7, 10], [1, 2.0, 3.01]))
+def d_vinyl():
+    n = int(0.13 * SR); t = tt(n)
+    f = 900 + 1500 * np.sin(np.pi * t / 0.13)
+    return fin(band_noise(n, 600, 5000, 66) * 0.25 * np.sin(np.pi * t / 0.13) + np.sign(np.sin(TAU * np.cumsum(f) / SR)) * 0.12 * np.sin(np.pi * t / 0.13), 5)
+def d_bodhran():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(sweep(n, 150, 96, 24) * np.exp(-t * 13) + band_noise(n, 300, 2500, 67) * np.exp(-t * 60) * 0.35)
+def d_bodhranhi():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(sweep(n, 260, 190, 24) * np.exp(-t * 22) + band_noise(n, 600, 4000, 68) * np.exp(-t * 70) * 0.4)
+def d_hoop():
+    n = int(0.12 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(260 + 900 * np.exp(-t * 18)) / SR) * np.exp(-t * 20))
+
+
+def lute(m, n, v):
+    a, b = pluck(m, n, v, 0.45, 2.6, 0.5, 0.16, 0.15), 0.4 * pluck(m + 12.04, n, v, 0.4, 3.0, 0.5, 0.17, 0.12)
+    k = min(len(a), len(b))
+    a = a.copy()
+    a[:k] += b[:k] * decayed(k, 0.01)
+    return a
+def viol(m, n, v): return strings(m, n, v, 0.05, 0.14, 2600, 0.002, 2)
+def crumhorn(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.04 * SR)
+    y = pulse(f, tot, 0.12)
+    return eq(y, [(20, -30), (200, -6), (800, 3), (1800, 4), (3500, -2), (6500, -20), (24000, -60)]) * adsr(n, tot - n, 0.02, 0.2, 0.95) * v * 0.5
+
+
+def gatedsynth(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    t = tt(tot)
+    y = supersaw(m, n, v, 5000, 0.004, 0.008, 5)[:tot]
+    y = np.pad(y, (0, max(0, tot - len(y))))
+    return y * (np.sin(TAU * 7.6 * t) > -0.2) * 0.9
+
+
+def whistlesyn(m, n, v): return flute(m, n, v, 0.0, 0.02, 0.008, 0.0, 0.0) * 1.0
+
+
+def pickbass(m, n, v):
+    y = pluck(m, n, v, 0.6, 1.0, 0.3, 0.13, 0.1)
+    k = min(n, len(y))
+    y = y.copy()
+    y[:k] += 0.4 * saw(mtof(m), k) * adsr(k, 0, 0.002, 0.2, 0.3) * decayed(k, 0.02) * v
+    return y
+
+
+def mutedtpt(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    y = pulse(vib(f, tot, 0.006, 5.6, 0.2), tot, 0.15)
+    wahw = 1200 + 700 * np.sin(TAU * 2.2 * t - 1)
+    y = eq(y, [(20, -30), (300, -8), (900, 2), (1700, 5), (2600, 0), (4500, -10), (9000, -34), (24000, -60)])
+    return y * adsr(n, tot - n, 0.03, 0.25, 0.85) * v * 0.5
+
+
+def feltpiano(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.3 * SR)
+    y = partials(f, tot, [1, 0.4, 0.16, 0.07, 0.03], [1.6, 2.2, 3.4, 5, 7], [1, 2.001, 3.004, 4.01, 5.02])
+    k = int(0.02 * SR)
+    y[:k] += band_noise(k, 100, 900, m) * np.exp(-np.arange(k) / 250) * 0.10
+    return y * adsr(n, tot - n, 0.006, 1.2, 0.7) * v * 0.6
+
+
+def glassmar(m, n, v): return mallet(m, n, v, [1, 2.32, 4.25, 6.6], [1, 0.4, 0.2, 0.1], [4.5, 6, 9, 13], 0.5, 0.05)
+
+
+def warpmel(m, n, v):
+    """A mellow keyboard on a warped tape."""
+    f = mtof(m)
+    tot = n + int(0.3 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.011 * np.sin(TAU * 1.1 * t + m) + 0.004 * np.sin(TAU * 6.3 * t))
+    ph = np.cumsum(fr) / SR
+    y = np.sin(TAU * ph) + 0.4 * np.sin(TAU * 2 * ph) + 0.25 * np.sin(TAU * 3 * ph) * np.exp(-t * 3)
+    return np.tanh(1.3 * y) * adsr(n, tot - n, 0.03, 0.6, 0.8) * v * 0.5
+
+
+def fuzzlead(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.1 * SR)
+    t = tt(tot)
+    y = np.tanh(6 * (saw(vib(f, tot, 0.010, 5.0, 0.2), tot) + 0.3 * saw(f * 1.004, tot)))
+    return eq(y, [(20, -24), (200, -4), (700, 2), (1500, 3), (3200, 0), (5000, -12), (9000, -36), (24000, -70)]) * adsr(n, tot - n, 0.01, 0.4, 0.85) * v * 0.45
+
+
+def cleanarp(m, n, v): return chorus_tail(pluck(m, n, v, 0.7, 1.2, 0.3, 0.2, 0.5))
+def chorus_tail(y): return y
+
+
+def d_quill():
+    n = int(0.12 * SR); t = tt(n)
+    return fin(band_noise(n, 2500, 9000, 71) * np.abs(np.sin(TAU * 19 * t)) * np.sin(np.pi * t / 0.12) * 0.4)
+def d_tabor():
+    n = int(0.22 * SR); t = tt(n)
+    return fin(sweep(n, 190, 140, 24) * np.exp(-t * 18) + band_noise(n, 500, 5000, 72) * np.exp(-t * 34) * 0.4)
+def d_frame():
+    n = int(0.4 * SR); t = tt(n)
+    return fin(sweep(n, 104, 72, 16) * np.exp(-t * 9) + band_noise(n, 200, 1500, 73) * np.exp(-t * 50) * 0.25)
+def d_gatesnare():
+    n = int(0.3 * SR); t = tt(n)
+    e = np.where(t < 0.19, 0.6, 0.6 * np.exp(-(t - 0.19) * 90))
+    return fin(np.tanh(1.7 * (band_noise(n, 300, 9000, 74) * e + sweep(n, 220, 150, 30) * np.exp(-t * 14))), 6)
+def d_sample():
+    n = int(0.2 * SR); t = tt(n)
+    y = saw(220, n) + saw(277, n) + saw(330, n)
+    return fin(np.round(eq(y, [(20, -20), (400, 0), (2500, 2), (5000, -14), (24000, -60)]) * np.where(t < 0.13, 1, np.exp(-(t - 0.13) * 80)) * 0.25 * 16) / 16, 5)
+def d_paw():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(sweep(n, 90, 55, 20) * np.exp(-t * 16) + band_noise(n, 80, 600, 75) * np.exp(-t * 24) * 0.4)
+def d_mitten():
+    n = int(0.14 * SR); t = tt(n)
+    return fin(band_noise(n, 250, 2200, 76) * np.exp(-t * 26) * 0.6)
+def d_glassclick():
+    n = int(0.15 * SR)
+    return fin(partials(3100, n, [0.5, 0.3, 0.2], [28, 36, 48], [1, 2.32, 4.2]))
+def d_roller():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(band_noise(n, 300, 2000, 77) * (0.5 + 0.5 * np.sin(TAU * 32 * t)) * np.sin(np.pi * t / 0.3) * 0.4)
+def d_slowkick():
+    n = int(0.35 * SR); t = tt(n)
+    return fin(np.tanh(1.8 * sweep(n, 150, 46, 26)) * np.exp(-t * 9))
+def d_fatsnare():
+    n = int(0.35 * SR); t = tt(n)
+    return fin(np.tanh(1.6 * (band_noise(n, 300, 7000, 78) * np.exp(-t * 11) * 0.5 + sweep(n, 230, 165, 24) * np.exp(-t * 16) * 0.9)), 10)
+def d_revcym():
+    n = int(0.8 * SR); t = tt(n)
+    return fin(band_noise(n, 2000, 10000, 79) * (t / 0.8) ** 3 * 0.4, 6)
+
+
+def cello(m, n, v): return strings(m, n, v, 0.06, 0.16, 2400, 0.003, 2)
+def solovln(m, n, v): return fiddle(m, n, v)
+def oudhar(m, n, v): return harp(m, n, v)
+
+
+def shepard(m, n, v):
+    """Octaves over octaves, the middle ones loudest."""
+    f = mtof(m)
+    while f > 110:
+        f /= 2
+    tot = n + int(0.1 * SR)
+    t = tt(tot)
+    y = np.zeros(tot)
+    for k in range(7):
+        fk = f * 2 ** k
+        if fk < 9000:
+            y += np.sin(TAU * fk * t) * np.exp(-((np.log2(fk / mtof(m)) / 1.7) ** 2))
+    return y * adsr(n, tot - n, 0.004, 0.4, 0.6) * v * 0.5
+
+
+def fold(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    d = 1.2 + 3.2 * np.exp(-t * 5)
+    return np.sin(d * np.sin(TAU * f * t) + 0.6 * np.sin(TAU * f * 1.5 * t)) * adsr(n, tot - n, 0.003, 0.3, 0.6) * v * 0.6
+
+
+def plucks(m, n, v):
+    """A string under great tension."""
+    return pluck(m, n, v, 1.1, 0.9, 0.06, 0.04, 0.8, 0.0009, kmax=30)
+
+
+def bowedsaw(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.25 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.010 * np.sin(TAU * 5.1 * t)) * (1 - 0.05 * np.exp(-t * 9))
+    ph = np.cumsum(fr) / SR
+    return (np.sin(TAU * ph) + 0.12 * np.sin(TAU * 2.76 * ph)) * adsr(n, tot - n, 0.09, 0.4, 0.9) * v * 0.7
+
+
+def wet(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.35 * np.exp(-t * 30))
+    return np.sin(TAU * np.cumsum(fr) / SR) * adsr(n, tot - n, 0.004, 0.16, 0.35) * v * 0.8 + 0.2 * np.sin(TAU * np.cumsum(fr * 2) / SR) * np.exp(-t * 18) * v
+
+
+def gurgle(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    return np.tanh(2 * np.sin(TAU * f * t)) * (0.55 + 0.45 * np.sin(TAU * 13 * t + 2 * np.sin(TAU * 3 * t))) * adsr(n, tot - n, 0.01, 0.3, 0.8) * v * 0.6
+
+
+def musicglass(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.4 * SR)
+    t = tt(tot)
+    return (np.sin(TAU * f * t) + 0.3 * np.sin(TAU * 2.01 * f * t) + 0.1 * np.sin(TAU * 3.98 * f * t)) * (1 + 0.12 * np.sin(TAU * 4.6 * t)) * adsr(n, tot - n, 0.07, 0.5, 0.9) * v * 0.5
+
+
+def d_brushstroke():
+    n = int(0.22 * SR); t = tt(n)
+    return fin(band_noise(n, 400, 4000, 81) * np.sin(np.pi * t / 0.22) ** 1.4 * (0.7 + 0.3 * np.sin(TAU * 26 * t)) * 0.5)
+def d_fracclick():
+    n = int(0.12 * SR); t = tt(n)
+    y = sum(np.where(t >= d, np.exp(-(t - d) * 600 * g) * np.sin(TAU * 1500 * g * (t - d)), 0) / g for d, g in ((0, 1), (0.04, 1.5), (0.065, 2.25), (0.08, 3.4)))
+    return fin(y * 0.6, 4)
+def d_subtom():
+    n = int(0.5 * SR); t = tt(n)
+    return fin(sweep(n, 100, 48, 14) * np.exp(-t * 8))
+def d_twang():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(partials(247, n, [0.5, 0.4, 0.35, 0.3, 0.25, 0.2], [10, 11, 12, 13, 15, 17], [1, 2.03, 3.1, 4.3, 5.6, 7.1]))
+def d_pop():
+    n = int(0.06 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(320 + 1300 * t / 0.06) / SR) * np.sin(np.pi * t / 0.06) ** 0.7 * 0.8, 4)
+def d_squish():
+    n = int(0.13 * SR); t = tt(n)
+    return fin(band_noise(n, 300, 2400, 82) * (0.5 + 0.5 * np.sin(TAU * 55 * t)) * np.exp(-t * 22) * 0.6)
+def d_thump():
+    n = int(0.25 * SR); t = tt(n)
+    return fin(sweep(n, 120, 60, 24) * np.exp(-t * 16) + band_noise(n, 100, 800, 83) * np.exp(-t * 40) * 0.3)
+def d_tinkle():
+    n = int(0.5 * SR)
+    return fin(partials(4300, n, [0.4, 0.35, 0.25], [8, 10, 12], [1, 1.34, 1.78]))

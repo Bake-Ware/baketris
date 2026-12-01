@@ -66,12 +66,17 @@ var almost := false
 var danger := false
 var ultra_left := 0.0
 var quitting := false
+var cold: Array = []                  # themes this install has never drawn: their shaders are not compiled yet
+var cold_key := ""
+var idle_t := 0.0
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	if not OS.get_cmdline_user_args().has("--fresh"):
 		settings.load_file()
+	if not OS.get_cmdline_user_args().has("--fresh") and DisplayServer.get_name() != "headless":
+		_cold_start()
 	ses = Session.new(settings)
 	add_child(ses)
 	view = BoardView.new()
@@ -174,7 +179,37 @@ func _look_ahead() -> void:
 		audio.want_theme(upcoming)
 
 
+## Compiling a theme's shaders the first time takes up to a second or two. So that it is not in
+## play, the menu goes through the themes an install has not drawn yet, when nothing is pressed.
+const COLD := "user://drawn.json"
+func _cold_start() -> void:
+	var pck := OS.get_executable_path().get_basename() + ".pck"
+	cold_key = "%s %d" % [ProjectSettings.get_setting("application/config/version"), FileAccess.get_modified_time(pck if FileAccess.file_exists(pck) else OS.get_executable_path())]
+	cold = range(Themes.COUNT)
+	var f := FileAccess.open(COLD, FileAccess.READ)
+	if f:
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		if d is Dictionary and d.get("key") == cold_key and d.get("left") is Array:
+			cold = (d.left as Array).map(func(v: Variant) -> int: return int(v)).filter(func(v: int) -> bool: return v >= 0 and v < Themes.COUNT)
+
+
+func _cold_tick(dt: float) -> void:
+	idle_t += dt
+	if cold.is_empty():
+		return
+	for t: int in view.built:
+		if view.built[t].state == BoardView.READY and cold.has(t):
+			cold.erase(t)
+			var f := FileAccess.open(COLD, FileAccess.WRITE)
+			if f:
+				f.store_string(JSON.stringify({"key": cold_key, "left": cold}))
+			break
+	if (state == MENU or state == CONTROLS or state == SETTINGS) and idle_t > 1.5 and theme_to == theme_now and view.tasks.is_empty() and not view.morphing() and not view.loading() and not cold.is_empty():
+		view.want(cold[0])
+
+
 func _themes_tick(dt: float) -> void:
+	_cold_tick(dt)
 	tab_t += dt
 	if rest_on >= 0:
 		rest_t -= dt
@@ -667,6 +702,8 @@ func in_game() -> bool:
 
 
 func _input(e: InputEvent) -> void:
+	if not (e is InputEventJoypadMotion and absf(e.axis_value) < 0.3) and not e is InputEventMouseMotion:
+		idle_t = 0.0
 	if e is InputEventJoypadButton:
 		pad_dev = e.device
 		pad_button(e.button_index, e.pressed)

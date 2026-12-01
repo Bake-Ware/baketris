@@ -4,15 +4,25 @@ extends RefCounted
 ## particles, well and UI. build() makes one under a Node3D; the shaders follow the
 ## global uniforms heat (the energy), beat and armed.
 
-const COUNT := 20
+const COUNT := 45
 const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"ABYSS", "PAPER", "CLOCKWORK", "CIRCUIT", "TEMPLE", "BAKERY", "COSMOS",
-	"STORM", "PINBALL", "HIVE", "GARDEN", "DISCO", "CATHEDRAL", "DESERT"]
+	"STORM", "PINBALL", "HIVE", "GARDEN", "DISCO", "CATHEDRAL", "DESERT",
+	"8-BIT", "16-BIT", "32-BIT", "64-BIT", "DOT LCD",
+	"TERMINAL", "NIXIE", "COMIC", "CLAY", "STUDS",
+	"KAIJU", "RETROWAVE", "DESKTOP", "TOON", "SQUIGGLE",
+	"INVENTOR", "VIDEO HOUR", "FUZZY", "MARBLES", "BLACK SUN",
+	"OILS", "FRACTAL", "PLANCK", "AMOEBA", "JEWELS"]
 # the picker's groups: new ones at the end only (settings keep the number)
 const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS"]
 const GROUP := [3, 5, 2, 2, 0, 7,
 	3, 1, 2, 0, 3, 7, 4,
-	3, 7, 2, 3, 5, 3, 3]
+	3, 7, 2, 3, 5, 3, 3,
+	0, 0, 0, 0, 0,
+	0, 0, 1, 1, 7,
+	6, 5, 0, 1, 5,
+	1, 5, 2, 2, 6,
+	1, 4, 4, 4, 2]
 # I O T S Z J L
 const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
@@ -34,7 +44,32 @@ const PALETTES := [
 	["e04478", "3a86d0", "e8ae28", "20a890", "8a58c4", "86b82c", "e2501c"],
 	["ff3fa0", "2fa4ff", "ffc424", "14e4c0", "a04cff", "9cf02c", "ff5c24"],
 	["ff4a86", "3f8cff", "ffc02c", "20d8a8", "9858ff", "94e034", "ff5a22"],
-	["d0406c", "2f78c8", "e8a41c", "159c8c", "7448b0", "7aa424", "d44a18"]]
+	["d0406c", "2f78c8", "e8a41c", "159c8c", "7448b0", "7aa424", "d44a18"],
+	["f83888", "3878f8", "f8b800", "00d8a8", "9850f8", "88d818", "f85820"],
+	["e83c8c", "3c88e8", "f0b028", "20c8a0", "8c50e0", "90cc30", "f06028"],
+	["d84080", "3c80c8", "d8a030", "2cb090", "8858c8", "88b038", "d85c30"],
+	["ff4a9a", "2f8cff", "ffc81e", "14d8a8", "9a58ff", "8ee02a", "ff6424"],
+	["4a6a20", "2a5a3a", "8a8a20", "1f6a4a", "3a4a2a", "6a9a20", "7a7a3a"],
+	["ff5090", "40a0ff", "ffd040", "30e8b0", "b070ff", "a0f040", "ff7030"],
+	["ff5a78", "4a8aff", "ffb03a", "40d8a8", "a070ff", "b0d83c", "ff6a2a"],
+	["f02878", "2080f0", "ffc400", "00c8a0", "8a40e8", "88d400", "ff4a14"],
+	["e0507a", "4a86c8", "ecb03a", "3aa890", "8a62b8", "92b844", "e0623a"],
+	["e8408a", "2a6ad8", "f4c820", "18a890", "8a4ac0", "8cc820", "e8501c"],
+	["e8447e", "4a90d8", "f0b030", "30c0a0", "9060d0", "9cc838", "f0602c"],
+	["ff2a90", "2a90ff", "ffc428", "10e0c8", "a040ff", "90f030", "ff5a28"],
+	["c82878", "2858c8", "d8a818", "18a088", "7838b8", "78a818", "d85020"],
+	["ff4a88", "3a9aff", "ffc82a", "1ad8a8", "9a5aff", "9ae030", "ff642a"],
+	["ff6aa8", "4aa0ff", "ffd048", "3ad8b8", "a070f0", "a8e048", "ff8050"],
+	["b03a5a", "3a6a94", "c88a20", "2a8070", "6a4a88", "7a8a2a", "c0501c"],
+	["ff2f88", "2f90ff", "ffd020", "14e0a8", "a04aff", "a0f02a", "ff5a20"],
+	["f05a98", "4aa0e8", "f8c43a", "3cc8a0", "9a70e0", "a0d848", "f4703a"],
+	["e8408a", "3a8ae8", "f4b428", "1cb898", "8a50d8", "8cc82c", "f05c24"],
+	["ff4a90", "4aa8ff", "ffd040", "2ae8b8", "b070ff", "a8f040", "ff7030"],
+	["d8487e", "3f7fc8", "e8b02c", "2c9c88", "8058b8", "88a82c", "d85a28"],
+	["ff3a98", "3a98ff", "ffc838", "18e0c0", "9a50ff", "98e838", "ff6030"],
+	["ff5a9a", "5aa0ff", "ffc84a", "3ae8b8", "b070ff", "a8f050", "ff7a3a"],
+	["d04a86", "3a80b8", "d8a830", "2a9a80", "8058a8", "88a838", "d8683a"],
+	["ff3a8a", "3a8aff", "ffc030", "14d898", "a04aff", "90e030", "ff4a24"]]
 const UI := [
 	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "rad": 3, "panel": "14110ecc", "line": "6b5a3c"},
 	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "rad": 10, "panel": "0a0820c0", "line": "3f7dff"},
@@ -55,7 +90,32 @@ const UI := [
 	{"text": "f6ecec", "dim": "b09aa4", "accent": "ffb0a0", "hot": "ff5a3a", "panel": "140c14d4", "line": "8a5a30", "rad": 2},
 	{"text": "fff0ff", "dim": "b48ac8", "accent": "ff6ad8", "hot": "ffb02a", "panel": "140420cc", "line": "d050c8", "rad": 20},
 	{"text": "f2efff", "dim": "9a98b8", "accent": "c8b4ff", "hot": "ff9a4a", "panel": "0a0a16d4", "line": "6a6880", "rad": 0},
-	{"text": "fff4e0", "dim": "e0c090", "accent": "ffc860", "hot": "ff5a2a", "panel": "4a2e18e0", "line": "c8965a", "rad": 3, "light": true}]
+	{"text": "fff4e0", "dim": "e0c090", "accent": "ffc860", "hot": "ff5a2a", "panel": "4a2e18e0", "line": "c8965a", "rad": 3, "light": true},
+	{"text": "ffffff", "dim": "8880c8", "accent": "f8d838", "hot": "f83858", "rad": 0, "panel": "04020ee0", "line": "5848c8"},
+	{"text": "fff4e0", "dim": "b890c0", "accent": "ffc838", "hot": "ff5060", "rad": 6, "panel": "1a0a30e0", "line": "d89838"},
+	{"text": "f0e6da", "dim": "a08c90", "accent": "ff9a3a", "hot": "ff4a2a", "rad": 0, "panel": "140e14dc", "line": "7a5c48"},
+	{"text": "ffffff", "dim": "c8e0ff", "accent": "ffd83a", "hot": "ff4a5a", "rad": 20, "panel": "0a2a6ad8", "line": "ffe070"},
+	{"text": "1c3418", "dim": "4a6030", "accent": "0c2410", "hot": "000000", "rad": 2, "panel": "b4c078f0", "line": "1c3418", "hud": "10280f", "out": "b4c078"},
+	{"text": "c8ffd8", "dim": "4a9a6a", "accent": "50ff90", "hot": "ff6040", "rad": 0, "panel": "020a06e8", "line": "2fbf6a"},
+	{"text": "ffe6cc", "dim": "a87a58", "accent": "ff9a3a", "hot": "ff4a1a", "rad": 12, "panel": "140804d8", "line": "b8863a"},
+	{"text": "fffaf0", "dim": "d8c8b0", "accent": "ffd800", "hot": "ff2a1a", "rad": 0, "panel": "18102ce8", "line": "fff6e0"},
+	{"text": "fff4e4", "dim": "e0c8b0", "accent": "ffc45a", "hot": "ff5a3a", "rad": 26, "panel": "3a2838e0", "line": "e8a060", "light": true},
+	{"text": "ffffff", "dim": "d8dce0", "accent": "ffd020", "hot": "ff3a2a", "rad": 6, "panel": "202830e0", "line": "f4c820"},
+	{"text": "f4ead8", "dim": "a89888", "accent": "ff8a3a", "hot": "ff3a1a", "rad": 2, "panel": "120c0ad8", "line": "7a5a48"},
+	{"text": "ffeaff", "dim": "c08ac8", "accent": "40e8ff", "hot": "ff4ab0", "rad": 0, "panel": "1a0430d4", "line": "ff50b0"},
+	{"text": "ffffff", "dim": "b8d8d8", "accent": "ffe060", "hot": "ff5050", "rad": 0, "panel": "003c40e8", "line": "c8c8c4"},
+	{"text": "ffffff", "dim": "c8dcff", "accent": "ffe04a", "hot": "ff4a3a", "rad": 14, "panel": "0c2060d8", "line": "ffffff"},
+	{"text": "ffffff", "dim": "e0c8f0", "accent": "ffe83a", "hot": "ff4a90", "rad": 0, "panel": "38186ce0", "line": "30e0c8"},
+	{"text": "38200e", "dim": "6a4a2a", "accent": "5a2c10", "hot": "a82a10", "rad": 0, "panel": "ecd8aef0", "line": "6a4424", "hud": "38200e", "out": "f4e4c0"},
+	{"text": "ffffff", "dim": "b0b0c8", "accent": "ffe030", "hot": "ff2a7a", "rad": 0, "panel": "0c0a14d8", "line": "ffe030"},
+	{"text": "fff6fa", "dim": "e8c8e0", "accent": "ffd86a", "hot": "ff5a8a", "rad": 30, "panel": "4a2a5ae0", "line": "ffb0c8", "light": true},
+	{"text": "fff4e0", "dim": "d8bc98", "accent": "ffc860", "hot": "ff5a3a", "rad": 24, "panel": "38200ee0", "line": "d8984a", "light": true},
+	{"text": "fff2e4", "dim": "d0a890", "accent": "ffc070", "hot": "ff4a3a", "rad": 0, "panel": "140812dc", "line": "ff9a50"},
+	{"text": "fff2d8", "dim": "c8b088", "accent": "ffc84a", "hot": "ff5a2a", "rad": 2, "panel": "141434dc", "line": "b8863a"},
+	{"text": "eee8ff", "dim": "9a8ac8", "accent": "b890ff", "hot": "ff5aa0", "rad": 0, "panel": "0a0420d4", "line": "7a50ff"},
+	{"text": "fff0d8", "dim": "a890c0", "accent": "ffc860", "hot": "ff5a8a", "rad": 30, "panel": "0c0620d4", "line": "c08a40"},
+	{"text": "12302a", "dim": "3a5a50", "accent": "0c4a3a", "hot": "b02a4a", "rad": 30, "panel": "c8d8bcf0", "line": "3a6a5a", "hud": "0e2a24", "out": "dce8d0"},
+	{"text": "fff0e0", "dim": "d0a0a8", "accent": "ffd070", "hot": "ff4a7a", "rad": 10, "panel": "200614dc", "line": "d8a040"}]
 # what flies off: gravity, chunk size, glow, spark colour, spark gravity
 const FX := [
 	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
@@ -77,15 +137,43 @@ const FX := [
 	{"grav": 5.0, "size": 0.24, "emis": 0.20, "metal": 0.0, "spark": "ffc8b8", "sgrav": -1.0, "spower": 1.3},
 	{"grav": 16.0, "size": 0.17, "emis": 0.6, "metal": 0.6, "spark": "ffb0f0", "sgrav": 0.0, "spower": 2.6},
 	{"grav": 26.0, "size": 0.22, "emis": 0.7, "metal": 0.0, "spark": "e0d0ff", "sgrav": -3.0, "spower": 2.0},
-	{"grav": 24.0, "size": 0.22, "emis": 0.08, "metal": 0.0, "spark": "ffe0a0", "sgrav": 6.0, "spower": 0.9}]
+	{"grav": 24.0, "size": 0.22, "emis": 0.08, "metal": 0.0, "spark": "ffe0a0", "sgrav": 6.0, "spower": 0.9},
+	{"grav": 26.0, "size": 0.26, "emis": 1.0, "metal": 0.0, "spark": "f8f8f8", "sgrav": 10.0, "spower": 1.4},
+	{"grav": 22.0, "size": 0.22, "emis": 0.9, "metal": 0.0, "spark": "ffe890", "sgrav": 4.0, "spower": 1.6},
+	{"grav": 30.0, "size": 0.28, "emis": 0.4, "metal": 0.0, "spark": "ffa850", "sgrav": 18.0, "spower": 1.8},
+	{"grav": 18.0, "size": 0.26, "emis": 0.4, "metal": 0.0, "spark": "fff6b0", "sgrav": 6.0, "spower": 1.5},
+	{"grav": 20.0, "size": 0.2, "emis": 0.0, "metal": 0.0, "spark": "000000", "sgrav": 8.0, "spower": 1.0},
+	{"grav": 20.0, "size": 0.24, "emis": 1.0, "metal": 0.0, "spark": "80ffb0", "sgrav": 0.0, "spower": 1.6},
+	{"grav": 24.0, "size": 0.2, "emis": 0.5, "metal": 0.1, "spark": "ff9a4a", "sgrav": 10.0, "spower": 2.4},
+	{"grav": 24.0, "size": 0.28, "emis": 0.9, "metal": 0.0, "spark": "ffe040", "sgrav": 8.0, "spower": 1.6},
+	{"grav": 24.0, "size": 0.26, "emis": 0.06, "metal": 0.0, "spark": "ffe0a8", "sgrav": 14.0, "spower": 0.8},
+	{"grav": 30.0, "size": 0.24, "emis": 0.08, "metal": 0.0, "spark": "fff4c0", "sgrav": 16.0, "spower": 0.9},
+	{"grav": 32.0, "size": 0.27, "emis": 0.05, "metal": 0.0, "spark": "ff9a3a", "sgrav": 6.0, "spower": 2.4},
+	{"grav": 16.0, "size": 0.18, "emis": 1.1, "metal": 0.4, "spark": "ff80d0", "sgrav": 2.0, "spower": 2.2},
+	{"grav": 28.0, "size": 0.24, "emis": 0.9, "metal": 0.0, "spark": "ffffff", "sgrav": 14.0, "spower": 1.2},
+	{"grav": 20.0, "size": 0.24, "emis": 0.9, "metal": 0.0, "spark": "fff8c0", "sgrav": 4.0, "spower": 1.6},
+	{"grav": 16.0, "size": 0.26, "emis": 0.9, "metal": 0.0, "spark": "ffe83a", "sgrav": 4.0, "spower": 1.4},
+	{"grav": 10.0, "size": 0.24, "emis": 0.5, "metal": 0.0, "spark": "6a4424", "sgrav": 6.0, "spower": 0.6},
+	{"grav": 24.0, "size": 0.22, "emis": 0.7, "metal": 0.1, "spark": "fff080", "sgrav": 4.0, "spower": 2.2},
+	{"grav": 8.0, "size": 0.24, "emis": 0.25, "metal": 0.0, "spark": "fff0f4", "sgrav": 2.0, "spower": 0.7},
+	{"grav": 30.0, "size": 0.2, "emis": 0.4, "metal": 0.0, "spark": "fff8e0", "sgrav": 14.0, "spower": 1.6},
+	{"grav": -6.0, "size": 0.24, "emis": 0.7, "metal": 0.0, "spark": "ffd8a0", "sgrav": -12.0, "spower": 1.8},
+	{"grav": 18.0, "size": 0.26, "emis": 0.6, "metal": 0.0, "spark": "ffe08a", "sgrav": 8.0, "spower": 1.0},
+	{"grav": 0.0, "size": 0.2, "emis": 1.0, "metal": 0.0, "spark": "c8a8ff", "sgrav": 0.0, "spower": 2.2},
+	{"grav": 0.0, "size": 0.18, "emis": 1.2, "metal": 0.0, "spark": "ffd890", "sgrav": 0.0, "spower": 2.6},
+	{"grav": -2.0, "size": 0.22, "emis": 0.7, "metal": 0.0, "spark": "f0fff0", "sgrav": -3.0, "spower": 0.7},
+	{"grav": 26.0, "size": 0.2, "emis": 0.8, "metal": 0.3, "spark": "fff0d0", "sgrav": 6.0, "spower": 2.4}]
 const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
-	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert"]
+	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
+	"bit8", "bit16", "bit32", "bit64", "dotlcd",
+	"tui", "nixie", "comic", "clay", "brick",
+	"kaiju", "retro", "desk", "toon", "squig",
+	"invent", "video", "fuzzy", "marble", "blacksun",
+	"oils", "fractal", "planck", "amoeba", "jewel"]
 
-## The new themes' (20 on) own table: palette, ui, fx and the rest; from the batch they are in.
-static func info(t: int) -> Dictionary:
-	if t < 20:
-		return {"palette": PALETTES[t], "ui": UI[t], "fx": FX[t], "shader": SHADERS[t]}
-	return {}
+## The themes from 20 on are in scripts of five.
+static func batch(t: int) -> GDScript:
+	return load("res://view/themes_b%d.gd" % ((t - 20) / 5 + 1))
 
 
 static func palette(t: int) -> Array[Color]:
@@ -119,6 +207,8 @@ static func block_mesh(t: int) -> ArrayMesh:
 		3: return BlockMesh.rounded(0.485, 0.17, 4)
 		4: return BlockMesh.voxels(0.485, 3, 0.012)
 		5: return BlockMesh.rounded(0.48, 0.085, 2)
+	if t >= 20:
+		return batch(t).block_mesh(t)
 	return ThemesMore.block_mesh(t) if t < 13 else ThemesNew.block_mesh(t)
 
 
@@ -195,10 +285,16 @@ static func shader_mat(path: String, params := {}) -> ShaderMaterial:
 
 
 static func block_material(t: int, piece: float) -> ShaderMaterial:
-	return shader_mat("block_" + SHADERS[t], {"piece": piece})
+	var pv := PackedVector3Array()
+	for c: Color in palette(t):
+		c = c.srgb_to_linear()
+		pv.append(Vector3(c.r, c.g, c.b))
+	return shader_mat("block_" + SHADERS[t], {"piece": piece, "pals": pv} if t >= 20 else {"piece": piece})
 
 
 static func chunk_mesh(t: int) -> Mesh:
+	if t >= 20:
+		return batch(t).chunk_mesh(t)
 	match t:
 		6: return BlockMesh.rounded(0.4, 0.39, 3)           # bubbles
 		7: return BlockMesh.box(Vector3(1.1, 0.8, 0.03))    # scraps of paper
@@ -248,7 +344,9 @@ static func build(t: int, root: Node3D) -> Dictionary:
 		4: _voxel(root, env, out)
 		5: _toybox(root, env, out)
 		_:
-			if t < 13:
+			if t >= 20:
+				batch(t).build(t, root, env, out)
+			elif t < 13:
 				ThemesMore.build(t, root, env, out)
 			else:
 				ThemesNew.build(t, root, env, out)

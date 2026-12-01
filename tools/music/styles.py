@@ -263,3 +263,8 @@ STYLES = {
         "gtr2": P("arp", "bouzouki", ["0.00.20.4.44.20.", "4.42.0.24.45.42."], 0, reg=62, gate=0.5, pan=0.4, verb=0.12),
         "lead": P("harm", "sitar", None, 0, gate=1.0, verb=0.25)},
 }
+
+from .styles_more import MORE  # noqa: E402
+
+STYLES.update(MORE)
+NAMES += list(MORE)

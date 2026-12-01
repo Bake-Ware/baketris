@@ -326,9 +326,12 @@ func pad() -> void:
 
 ## Until the theme asked for is on.
 func themed(t: int) -> bool:
-	for k in 900:
+	var t0 := Time.get_ticks_msec()                       # (it may wait for a bar of the music, which is real time)
+	for k in 100000:
 		if main.theme_now == t and main.view.theme == t:
 			return true
+		if k > 900 and Time.get_ticks_msec() - t0 > 5000:
+			return false
 		await frames(1)
 	return false
 
@@ -648,7 +651,8 @@ func morphs() -> void:
 		var lefts := []
 		for k in 3:
 			main.next_theme = [0, 3, 9][k]
-			for q in 400:
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 4000:
 				var l: float = main.audio.to_bar()
 				await frames(1)
 				if main.next_theme < 0:
@@ -656,6 +660,7 @@ func morphs() -> void:
 					break
 			for q in 120:
 				await frames(1)
+		TestLib.eq(lefts.size(), 3, "three began")
 		print("seconds to the bar line when three morphs began (0.65 wanted): ", lefts)
 		for l: float in lefts:
 			TestLib.ok(l == 0.0 or absf(l - 0.65) < 0.09, "the middle of it is on the bar line")
