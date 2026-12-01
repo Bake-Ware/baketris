@@ -78,7 +78,14 @@ func crack(at: Vector2) -> void:
 			var a := TAU * k / n
 			ring.append(Vector2(cos(a), sin(a)) * r * (0.8 + rng.randf() * 0.4))
 		lines.append(ring)
-	cracks.append([at * size, lines, 0.0])
+	var seg := PackedVector2Array()                          # all of it as one list of pieces: one draw
+	for l: PackedVector2Array in lines:
+		for k in l.size() - 1:
+			seg.append(l[k])
+			seg.append(l[k + 1])
+	cracks.append([at * size, seg, 0.0])
+	if cracks.size() > 8:
+		cracks.pop_front()
 
 
 func toast(s: String) -> void:
@@ -176,9 +183,8 @@ func _draw() -> void:
 	for c: Array in cracks:
 		var a := pow(1.0 - c[2] / 1.6, 1.3)
 		draw_set_transform(c[0], 0.0, Vector2.ONE * minf(1.0, 0.55 + c[2] * 9.0))
-		for l: PackedVector2Array in c[1]:
-			draw_polyline(l, Color(0, 0, 0, a * 0.5), 5.0, true)
-			draw_polyline(l, Color(1, 1, 1, a * 0.85), 2.0, true)
+		draw_multiline(c[1], Color(0, 0, 0, a * 0.45), 5.0)
+		draw_multiline(c[1], Color(1, 1, 1, a * 0.85), 2.0)
 		draw_set_transform(Vector2.ZERO)
 	if fade > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
