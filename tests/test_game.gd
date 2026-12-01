@@ -24,6 +24,7 @@ func _initialize() -> void:
 	main.settings.path = "user://test_game.json"
 	main.settings.bests = [0, 0, 0, 0, 0]
 	await menus()
+	await wizard()
 	await pad()
 	await overdrive()
 	music()
@@ -35,8 +36,8 @@ func _initialize() -> void:
 
 func menus() -> void:
 	TestLib.eq(main.state, main.MENU, "starts on the menu")
-	TestLib.eq(main.items()[main.sel], "BAKETRIS", "on BAKETRIS")
-	main.sel = 5
+	TestLib.eq([main.step, main.items()[main.sel]], [main.STEP_MODE, "BAKETRIS"], "on MODE, BAKETRIS")
+	main.sel = main.MENU_ITEMS.find("SETTINGS")
 	await tap(JOY_BUTTON_A)
 	TestLib.eq(main.state, main.SETTINGS, "settings")
 	for i in main.ROWS.size():
@@ -49,7 +50,7 @@ func menus() -> void:
 	await tap(JOY_BUTTON_B)
 	TestLib.eq(main.state, main.MENU, "B goes back")
 	TestLib.ok(FileAccess.file_exists(main.settings.path), "and saves")
-	main.sel = 6
+	main.sel = main.MENU_ITEMS.find("CONTROLS")
 	await tap(JOY_BUTTON_A)
 	TestLib.eq(main.state, main.CONTROLS, "controls")
 	await tap(JOY_BUTTON_B)
@@ -69,10 +70,115 @@ func play(mode: int) -> void:
 	main.ready_t = 10
 	await frames(3)
 
-func pad() -> void:
+## A pad button through the engine's own events, as the Deck sends it.
+func send(b: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(2)
+
+func wizard() -> void:
+	var s: Settings = main.settings
+	var A := JOY_BUTTON_A
+	var B := JOY_BUTTON_B
+	var DOWN := JOY_BUTTON_DPAD_DOWN
+	main.mode = Rules.BAKETRIS
+	s.song = 0
+	s.theme = 0
+	s.theme_cycle = 0
+	main.set_theme_now(0)
+	main.go_menu()
+	await frames(2)
+	TestLib.eq(main.steps(), [main.STEP_MODE, main.STEP_MUSIC, main.STEP_THEME], "BAKETRIS has no options: no such step")
+	await send(B)
+	TestLib.eq([main.state, main.step], [main.MENU, main.STEP_MODE], "B on the first step stays")
+	for k in 2:
+		await send(DOWN)
+	TestLib.eq([main.mode, s.mode], [Rules.MARATHON, Rules.MARATHON], "the cursor picks")
+	await send(A)
+	TestLib.eq(main.step, main.STEP_LEVEL, "Marathon asks its start level")
+	for k in 3:
+		await send(JOY_BUTTON_DPAD_RIGHT)
+	await send(JOY_BUTTON_DPAD_UP)
+	TestLib.eq(s.start_level, 9, "right one, up five")
+	await send(A)
+	TestLib.eq(main.step, main.STEP_MUSIC, "then the music")
+	TestLib.ok(main.audio.playing() and main.audio.song == 0, "the song under the cursor plays")
+	await send(DOWN)
+	TestLib.ok(main.audio.playing() and main.audio.song == 1 and s.song == 1, "and the next as it moves")
+	main.sel = Settings.song_choices().size() - 2
+	await send(DOWN)
+	TestLib.ok(s.song == Settings.MUSIC_OFF and not main.audio.playing(), "OFF is silent")
+	await send(JOY_BUTTON_DPAD_UP)
+	TestLib.ok(s.song == Settings.SHUFFLE and main.audio.playing(), "SHUFFLE plays one of them")
+	await send(JOY_BUTTON_DPAD_UP)
+	TestLib.eq(s.song, Settings.CYCLE, "CYCLE")
 	main.sel = 2
-	await tap(JOY_BUTTON_A)
-	TestLib.eq(main.state, main.READY, "A starts")
+	main.take_choice()
+	await send(A)
+	TestLib.eq(main.step, main.STEP_THEME, "then the theme")
+	TestLib.ok(main.audio.playing() and main.audio.song == 2, "the music plays on")
+	for k in 3:
+		await send(DOWN)
+	TestLib.eq([main.theme_now, main.view.theme, s.theme, s.theme_cycle], [3, 3, 3, 0], "the theme under the cursor is shown")
+	await send(B)
+	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
+	TestLib.eq(main.sel, 2, "to what was picked")
+	await send(B)
+	await send(B)
+	TestLib.eq([main.step, main.items()[main.sel]], [main.STEP_MODE, "MARATHON"], "all the way")
+	await send(JOY_BUTTON_Y)
+	TestLib.eq(main.state, main.SETTINGS, "Y: the settings, from any step")
+	await send(B)
+	TestLib.eq([main.state, main.step], [main.MENU, main.STEP_MODE], "and back to the step")
+	main.go_menu()
+	for k in 4:
+		await send(A)
+	TestLib.eq([main.state, main.ses.game.mode, main.ses.game.level, main.view.theme, main.audio.song], [main.READY, Rules.MARATHON, 9, 3, 2], "A, A, A, A: again, as it was")
+	TestLib.ok(absf(main.ses.game.gravity_ms() - 1000.0 * pow(0.8 - 8 * 0.007, 8)) < 0.001, "at level 9's speed")
+	var f := Settings.new()
+	f.path = s.path
+	f.load_file()
+	TestLib.eq([f.mode, f.start_level, f.song, f.theme], [Rules.MARATHON, 9, 2, 3], "remembered on disk")
+	main.go_menu()
+	await send(A)
+	await send(A)
+	await send(A)
+	main.sel = Themes.COUNT + 3
+	main.take_choice()
+	TestLib.eq([s.theme_cycle, s.theme_shuffle], [ThemeCycle.EVERY_10, true], "the cycles are in the theme step")
+	await send(B)
+	await send(A)
+	TestLib.eq(main.sel, Themes.COUNT + 3, "and remembered")
+	await send(JOY_BUTTON_START)
+	TestLib.eq(main.state, main.READY, "START begins at once")
+	main.go_menu()
+	await send(A)
+	await send(JOY_BUTTON_START)
+	TestLib.eq([main.state, main.ses.game.mode], [main.READY, Rules.MARATHON], "from any step")
+	main.go_menu()
+	main.sel = main.MENU_ITEMS.find("SETTINGS")
+	await send(JOY_BUTTON_START)
+	TestLib.eq([main.state, main.ses.game.mode], [main.READY, Rules.MARATHON], "even on SETTINGS: the last mode")
+	main.ses.game.lines = 95
+	main.ses.game._award(1, [0] as Array[int], 100, false, 0, false, true)
+	TestLib.eq(main.ses.game.level, 10, "the levels go on from there: 96 lines is level 10")
+	s.start_level = 1
+	s.theme_cycle = 0
+	s.theme_shuffle = false
+	s.song = 0
+	main.set_theme_now(0)
+	s.theme = 0
+	main.go_menu()
+	await frames(2)
+
+func pad() -> void:
+	main.mode = Rules.MARATHON
+	main.go_menu()
+	await tap(JOY_BUTTON_START)
+	TestLib.eq(main.state, main.READY, "START starts")
 	TestLib.eq(main.ses.game.mode, Rules.MARATHON, "Marathon")
 	await frames(100)
 	TestLib.eq(main.state, main.PLAY, "and plays after READY")

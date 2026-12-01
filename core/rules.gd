@@ -61,6 +61,7 @@ var last_kick := -1
 var score := 0
 var lines := 0
 var level := 1
+var start_level := 1               # Marathon's: where its levels start
 var combo := -1
 var pieces := 0
 var b2b := false
@@ -117,7 +118,7 @@ func reset(mode_: int, seed_: int) -> void:
 	hold_used = false
 	score = 0
 	lines = 0
-	level = 1
+	level = start_level if mode == MARATHON else 1
 	combo = -1
 	pieces = 0
 	b2b = false
@@ -482,7 +483,7 @@ func _award(cleared: int, rows: Array[int], base: int, difficult: bool, spin: in
 		score += p * level
 	lines += cleared
 	if mode == MARATHON or mode == BAKETRIS:
-		level = mini(lines / 10 + 1, 20)
+		level = mini(maxi(lines / 10 + 1, start_level if mode == MARATHON else 1), 20)
 	if listener:
 		listener.on_lock(cleared, rows, spin, b2b_bonus, combo, pc, hard)
 	if mode == SPRINT and lines >= SPRINT_LINES:

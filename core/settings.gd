@@ -6,10 +6,9 @@ const PATH := "user://baketris.json"
 const ARRS := [0, 8, 16, 25, 33, 50, 66, 83, 100]
 const SDFS := [5, 10, 20, 40, 41]
 const SONGS := ["KOROBEINIKI", "MOUNTAIN KING", "MINUET IN G", "ODE TO JOY"]
-const SHUFFLE := 4
-const CYCLE := 5
-const MUSIC_OFF := 6
-const SONG_LABELS := ["KOROBEINIKI", "MOUNTAIN KING", "MINUET IN G", "ODE TO JOY", "SHUFFLE", "CYCLE", "OFF"]
+const SHUFFLE := 100               # a song setting past the songs: these
+const CYCLE := 101
+const MUSIC_OFF := 102
 
 var path := PATH
 var das := 150
@@ -21,6 +20,8 @@ var shake := 2
 var haptics := true
 var energy := true
 var smash_all := false             # the smash in Marathon / Sprint / Ultra too
+var mode := 3                      # the mode last played
+var start_level := 1               # Marathon's
 var theme := 0                     # the picked theme
 var theme_cycle := 0               # ThemeCycle's OFF, EACH_GAME, EVERY_10
 var theme_shuffle := false
@@ -34,10 +35,18 @@ var vol_voice := 10
 var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
-const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
+const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
 	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice"]
-const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 12], "theme_cycle": [0, 2], "theme_at": [0, 12], "song": [0, 6],
+const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 12], "theme_cycle": [0, 2], "theme_at": [0, 12], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10]}
+
+static func song_choices() -> Array:
+	var a := range(SONGS.size())
+	a.append_array([CYCLE, SHUFFLE, MUSIC_OFF])
+	return a
+
+static func song_label(i: int) -> String:
+	return {CYCLE: "CYCLE", SHUFFLE: "SHUFFLE", MUSIC_OFF: "OFF"}.get(i, SONGS[i] if i < SONGS.size() else "?")
 
 func arr() -> int:
 	return ARRS[arr_i]
@@ -61,13 +70,17 @@ func load_file() -> void:
 				set(k, v)
 		elif v is float or v is int:
 			set(k, clampi(int(v), RANGES[k][0], RANGES[k][1]))
+	if not d.has("ver") and d.get("song") is float and d.song >= 4:      # 1.1's numbers for these
+		song = [SHUFFLE, CYCLE, MUSIC_OFF][clampi(int(d.song) - 4, 0, 2)]
+	if song >= SONGS.size() and song < SHUFFLE:
+		song = 0
 	if d.get("bests") is Array:
 		for i in mini(5, d.bests.size()):
 			if d.bests[i] is float or d.bests[i] is int:
 				bests[i] = maxi(0, int(d.bests[i]))
 
 func save() -> bool:
-	var d := {"bests": bests}
+	var d := {"ver": 2, "bests": bests}
 	for k: String in KEYS:
 		d[k] = get(k)
 	var tmp := path + ".tmp"

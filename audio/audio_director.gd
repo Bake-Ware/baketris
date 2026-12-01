@@ -185,6 +185,10 @@ func start_song(i: int) -> void:
 	music.play()
 
 
+func playing() -> bool:
+	return music.playing
+
+
 func stop_music() -> void:
 	music.stop()
 	music.stream_paused = false
@@ -223,7 +227,7 @@ func _process(dt: float) -> void:
 		if pos < last_pos - 1.0:
 			loops += 1
 			if cycle and loops >= 2:
-				start_song((song + 1) % 4)
+				start_song((song + 1) % SONG_FILES.size())
 				return
 		last_pos = pos
 		var b := int(pos / bar_len())

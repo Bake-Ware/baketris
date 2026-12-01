@@ -5,6 +5,7 @@ extends Control
 const HEAVY := preload("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
 const SEMI := preload("res://assets/fonts/FiraSansCondensed-SemiBold.ttf")
 const LOGO := preload("res://assets/logo.png")
+const THEME_ROWS := 13               # the theme step's rows a column
 const U := 35.15                    # pixels a block, at the well's plane
 const DESC := {
 	"BAKETRIS": "A 4-line clear blows the stack apart. No line limit.",
@@ -273,7 +274,7 @@ func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -
 			var yy := y + i * step
 			draw_colored_polygon(PackedVector2Array([Vector2(x0 + sk, yy - sz * 0.95), Vector2(x0 + w + 48 + sk, yy - sz * 0.95),
 				Vector2(x0 + w + 48 - sk, yy + sz * 0.32), Vector2(x0 - sk, yy + sz * 0.32)]), col("accent", 0.95))
-			var dark := Color(0.06, 0.04, 0.04) if not light() else Color(1, 0.97, 0.9)
+			var dark := Color(0.06, 0.04, 0.04)
 			txt(s, x, yy, sz + 8, dark, align, HEAVY)
 		else:
 			var lc := Color(1, 0.97, 0.9) if light() else col("text")
@@ -298,19 +299,149 @@ func _boot() -> void:
 
 
 func _menu() -> void:
-	_title(10, 128, 600)
-	_items(main.MENU_ITEMS, 92, 262, 60, 40)
-	var it: String = main.MENU_ITEMS[main.sel]
-	var d: String = DESC[it]
-	if d != "":
+	var M := main
+	if M.step == M.STEP_MODE:
+		_title(10, 112, 600)
+	_crumbs(34.0 if M.step != M.STEP_MODE else 196.0)
+	match M.step:
+		M.STEP_MODE: _step_mode()
+		M.STEP_LEVEL: _step_level()
+		M.STEP_MUSIC: _step_music()
+		M.STEP_THEME: _step_theme()
+	var last: bool = M.steps()[-1] == M.step
+	_hints([["A", "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
+
+
+func menu_col() -> Color:
+	return Color(1, 0.97, 0.9) if light() else col("text")
+
+
+func menu_out() -> Color:
+	return Color(0, 0, 0, 0.85) if not light() else Color(0.25, 0.14, 0.1, 0.95)
+
+
+## A slanted slab, the menus' shape.
+func slab(r: Rect2, c: Color, sk := 12.0) -> void:
+	draw_colored_polygon(PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x + sk, r.position.y),
+		Vector2(r.end.x - sk, r.end.y), Vector2(r.position.x - sk, r.end.y)]), c)
+
+
+## Where the wizard is, and what has been picked so far.
+func _crumbs(y: float) -> void:
+	var M := main
+	var x := 60.0
+	var all: Array = M.steps()
+	var at := all.find(M.step)
+	for i in all.size():
+		var v := ""
+		match all[i]:
+			M.STEP_MODE: v = Rules.MODE_NAMES[M.mode]
+			M.STEP_LEVEL: v = "LEVEL %d" % M.settings.start_level
+			M.STEP_MUSIC: v = Settings.song_label(M.settings.song) if M.settings.song != Settings.MUSIC_OFF else "NO MUSIC"
+			M.STEP_THEME: v = Themes.NAMES[M.theme_now] if not M.settings.theme_cycle else "CYCLE"
+		var w := (640.0 - 8.0 * (all.size() - 1)) / all.size()
+		var on := i == at
+		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else Color(0.02, 0.02, 0.03, 0.62), 8)
+		var dark := Color(0.06, 0.04, 0.04)
+		txt(M.STEP_NAMES[all[i]], x + w * 0.5 - 7, y + 18, 15, dark if on else col("text", 0.6), 1)
+		var sz := 21
+		while SEMI.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w - 34 and sz > 11:
+			sz -= 1
+		txt(v, x + w * 0.5 - 7, y + 39, sz, dark if on else col("text", 0.95 if i < at else 0.6), 1)
+		x += w + 8.0
+
+
+func _hints(list: Array) -> void:
+	var x := 60.0
+	for h: Array in list:
+		var w := SEMI.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18
+		slab(Rect2(x, 758, w, 27), col("accent", 0.9), 4)
+		txt(h[0], x + w * 0.5, 778, 19, Color(0.06, 0.04, 0.04), 1)
+		txt(h[1], x + w + 12, 778, 20, menu_col(), 0, SEMI, 7, menu_out())
+		x += w + 30 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+
+
+func _step_mode() -> void:
+	var y := 300.0
+	for i in main.MENU_ITEMS.size():
+		var on: bool = i == main.sel
+		var it: String = main.MENU_ITEMS[i]
+		var big: bool = i < main.MENU_MODE.size()
+		if i == main.MENU_MODE.size():
+			y += 12
+		if on:
+			slab(Rect2(74, y - (36 if big else 27), 570 if big else 240, 46 if big else 36), col("accent", 0.95))
+		var c := Color(0.06, 0.04, 0.04) if on else menu_col()
+		txt(it, 92, y, 40 if big else 28, c, 0, HEAVY, 0 if on else 8, menu_out())
+		if big and on:
+			txt(DESC[it], 278, y - 3, 19, c, 0, SEMI)
+		y += 54 if big else 38
+	if main.sel < main.MENU_MODE.size():
 		var m: int = main.MENU_MODE[main.sel]
 		var b: int = main.settings.bests[m]
-		var lc := Color(1, 0.97, 0.9) if light() else col("text")
-		var oc := Color(0, 0, 0, 0.85) if not light() else Color(0.25, 0.14, 0.1, 0.95)
-		txt(d, 92, 742, 25, lc, 0, SEMI, 8, oc)
 		if b:
-			txt("BEST  " + (ftime(b) if m == Rules.SPRINT else num(b)), 92, 774, 22, col("accent"), 0, SEMI, 8, oc)
-	txt("A  PICK     THEME: " + Themes.NAMES[main.theme_now], size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
+			txt("BEST", 480, y - 60, 18, menu_col(), 0, SEMI, 7, menu_out())
+			txt(ftime(b) if m == Rules.SPRINT else num(b), 480, y - 26, 32, col("accent"), 0, HEAVY, 8, menu_out())
+
+
+func _step_level() -> void:
+	panel(Rect2(48, 104, 640, 560))
+	txt("START LEVEL", 84, 168, 40, col("accent"), 0, HEAVY)
+	var lv: int = main.sel + 1
+	_extrude(str(lv), 368, 372, 190, col("accent"), 7)
+	for i in 20:                                          # a climb of bars
+		var h := 24.0 + i * 5.6
+		var r := Rect2(84 + i * 28.6, 566 - h, 21, h)
+		var on: bool = i == main.sel
+		draw_rect(r, col("hot") if on else col("accent", 0.85) if i < main.sel else col("line", 0.45))
+		txt(str(i + 1), r.position.x + 10.5, 590, 15, col("text") if on else col("dim"), 1)
+	var ms := 1000.0 * pow(0.8 - (lv - 1) * 0.007, lv - 1)
+	txt("a row every %s      left / right one, up / down five" % ("%.0f ms" % ms if ms >= 10 else "%.1f ms" % ms), 368, 640, 22, col("text", 0.85), 1)
+
+
+func _step_music() -> void:
+	panel(Rect2(48, 104, 640, 632))
+	txt("MUSIC", 84, 162, 40, col("accent"), 0, HEAVY)
+	var list: Array = main.items()
+	var rows := mini(list.size(), 13)
+	var top: int = clampi(main.sel - rows / 2, 0, list.size() - rows)
+	var step_ := minf(42.0, 540.0 / rows)
+	for k in rows:
+		var i: int = top + k
+		var y := 212.0 + k * step_
+		var on: bool = i == main.sel
+		if on:
+			slab(Rect2(74, y - 28, 580, 37), col("accent", 0.95))
+		var c := Color(0.06, 0.04, 0.04) if on else col("text")
+		txt(list[i], 92, y, 28, c, 0, HEAVY)
+		if on and main.audio.playing() and main.settings.song != Settings.MUSIC_OFF:
+			for b in 5:                                     # it is playing
+				var h: float = 6.0 + 18.0 * absf(sin(t * (5.0 + b) + b * 1.7)) * (0.4 + 0.6 * main.audio.beat)
+				draw_rect(Rect2(606 + b * 9, y - 1 - h, 6, h), c)
+	if top > 0:
+		txt("▲", 664, 206, 18, col("dim"), 1)
+	if top + rows < list.size():
+		txt("▼", 664, 722, 18, col("dim"), 1)
+
+
+func _step_theme() -> void:
+	panel(Rect2(48, 104, 566, 632))
+	txt("THEME", 84, 154, 36, col("accent"), 0, HEAVY)
+	var list: Array = main.items()
+	for i in list.size():
+		var cyc: bool = i >= Themes.COUNT
+		var cx_ := 76.0 + (i / THEME_ROWS) * 270.0
+		var y := 196.0 + (i % THEME_ROWS) * 40.5
+		var on: bool = i == main.sel
+		if on:
+			slab(Rect2(cx_ - 6, y - 26, 248, 34), col("accent", 0.95), 8)
+		var c := Color(0.06, 0.04, 0.04) if on else col("text", 0.72 if cyc else 1.0)
+		var sz := 25 if not cyc else 20
+		while HEAVY.get_string_size(list[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 224:
+			sz -= 1
+		txt(list[i], cx_ + 6, y, sz, c, 0, HEAVY)
+	if main.settings.theme_cycle:
+		txt(Themes.NAMES[main.theme_now], size.x - 40, 776, 24, menu_col(), 2, HEAVY, 7, menu_out())
 
 
 func _settings() -> void:

@@ -6,6 +6,10 @@ const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
 const ROWS := ["THEME", "THEME CYCLE", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
+enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME }       # the start-game wizard (state MENU)
+const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME"]
+const CYCLE_ITEMS := [[ThemeCycle.EACH_GAME, false, "NEXT ONE EACH GAME"], [ThemeCycle.EVERY_10, false, "NEXT ONE EVERY 10 LINES"],
+	[ThemeCycle.EACH_GAME, true, "SHUFFLE EACH GAME"], [ThemeCycle.EVERY_10, true, "SHUFFLE EVERY 10 LINES"]]
 const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
 const OVER_ITEMS := ["AGAIN", "MENU"]
 const TEST_CALLS := [["overdrive"], ["baketris"], ["triple", "combo"], ["tspin", "backtoback"], ["double", "megacombo"], ["allclear"], ["blast"], ["single"]]
@@ -29,6 +33,7 @@ var cycle := ThemeCycle.new(Themes.COUNT)
 var next_theme := -1                  # a switch waiting for the blast to be over
 var back_to := MENU                   # where SETTINGS returns
 var sel := 0
+var step := STEP_MODE
 var mode := Rules.BAKETRIS
 var ready_t := 0.0
 var go_played := false
@@ -57,6 +62,7 @@ func _ready() -> void:
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
+	mode = settings.mode
 	theme_now = settings.theme_at if settings.theme_cycle else settings.theme
 	audio.use_theme(theme_now)
 	var ul := CanvasLayer.new()
@@ -139,7 +145,6 @@ func set_theme_now(t: int, gently := false) -> void:
 # -- states ----------------------------------------------------------------------------------
 func go_menu() -> void:
 	state = MENU
-	sel = maxi(0, MENU_MODE.find(mode))
 	view.menu_to = 1.0
 	demo = true
 	audio.stop_music()
@@ -148,6 +153,81 @@ func go_menu() -> void:
 	ses.go()
 	view.reset_fx()
 	ui.clear()
+	go_step(STEP_MODE)
+
+
+# -- the wizard: MODE, its options, MUSIC, THEME, play ----------------------------------------
+## The steps the picked mode has.
+func steps() -> Array:
+	return [STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME] if mode == Rules.MARATHON else [STEP_MODE, STEP_MUSIC, STEP_THEME]
+
+
+func go_step(s: int) -> void:
+	step = s
+	match s:
+		STEP_MODE:
+			sel = maxi(0, MENU_MODE.find(mode))
+			audio.stop_music()
+		STEP_LEVEL:
+			sel = settings.start_level - 1
+		STEP_MUSIC:
+			sel = maxi(0, Settings.song_choices().find(settings.song))
+			_preview_song()
+		STEP_THEME:
+			sel = theme_now
+			if settings.theme_cycle != ThemeCycle.OFF:
+				for i in CYCLE_ITEMS.size():
+					if CYCLE_ITEMS[i][0] == settings.theme_cycle and CYCLE_ITEMS[i][1] == settings.theme_shuffle:
+						sel = Themes.COUNT + i
+
+
+## What the cursor is on is what is picked: take it, and show it.
+func take_choice() -> void:
+	match step:
+		STEP_MODE:
+			if sel < MENU_MODE.size():
+				mode = MENU_MODE[sel]
+				settings.mode = mode
+		STEP_LEVEL:
+			settings.start_level = sel + 1
+		STEP_MUSIC:
+			settings.song = Settings.song_choices()[sel]
+			_preview_song()
+		STEP_THEME:
+			if sel < Themes.COUNT:
+				settings.theme_cycle = ThemeCycle.OFF
+				settings.theme = sel
+				if sel != theme_now:
+					set_theme_now(sel)
+			else:
+				settings.theme_cycle = CYCLE_ITEMS[sel - Themes.COUNT][0]
+				settings.theme_shuffle = CYCLE_ITEMS[sel - Themes.COUNT][1]
+
+
+func _preview_song() -> void:
+	if settings.song == Settings.MUSIC_OFF:
+		audio.stop_music()
+	elif settings.song < Settings.SONGS.size():
+		if audio.song != settings.song or not audio.playing():
+			audio.start_song(settings.song)
+	elif not audio.playing():
+		audio.start_song(randi() % Settings.SONGS.size())
+
+
+func step_on() -> void:
+	var all := steps()
+	var i := all.find(step)
+	if i + 1 < all.size():
+		go_step(all[i + 1])
+	else:
+		start_game(mode)
+
+
+func step_back() -> void:
+	var all := steps()
+	var i := all.find(step)
+	if i > 0:
+		go_step(all[i - 1])
 
 
 func start_game(m: int) -> void:
@@ -157,14 +237,15 @@ func start_game(m: int) -> void:
 	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle)
 	if th != theme_now:
 		set_theme_now(th)
-	if settings.theme_cycle:
-		settings.save()
 	state = READY
 	ready_t = 1300.0
 	go_played = false
 	new_best = false
 	over_t = 0.0
 	view.menu_to = 0.0
+	settings.mode = m
+	settings.save()
+	ses.game.start_level = settings.start_level
 	ses.start(m, int(Time.get_unix_time_from_system() * 1000000.0))
 	view.reset_fx()
 	ui.clear()
@@ -177,7 +258,7 @@ func _start_music() -> void:
 	if settings.song == Settings.MUSIC_OFF:
 		audio.stop_music()
 		return
-	var i := randi() % 4 if settings.song >= Settings.SHUFFLE else settings.song
+	var i := randi() % Settings.SONGS.size() if settings.song >= Settings.SHUFFLE else settings.song
 	audio.start_song(i)
 	audio.pause_music(true)
 	ui.toast("♪ " + Settings.SONGS[i])
@@ -437,6 +518,10 @@ func _key(e: InputEventKey) -> void:
 		activate()
 	elif e.pressed and e.keycode == KEY_ESCAPE:
 		back()
+	elif e.pressed and e.keycode == KEY_P and state == MENU:
+		start_game(mode)
+	elif e.pressed and e.keycode == KEY_S and state == MENU:
+		open_settings(MENU)
 
 
 func pad_button(b: int, down: bool) -> void:
@@ -462,7 +547,16 @@ func pad_button(b: int, down: bool) -> void:
 		JOY_BUTTON_DPAD_DOWN: _nav_key("down", down)
 		JOY_BUTTON_DPAD_LEFT: _nav_key("left", down)
 		JOY_BUTTON_DPAD_RIGHT: _nav_key("right", down)
-		JOY_BUTTON_A, JOY_BUTTON_START:
+		JOY_BUTTON_START:
+			if down:
+				if state == MENU:
+					start_game(mode)
+				else:
+					activate()
+		JOY_BUTTON_Y:
+			if down and state == MENU:
+				open_settings(MENU)
+		JOY_BUTTON_A:
 			if down:
 				activate()
 		JOY_BUTTON_B, JOY_BUTTON_BACK:
@@ -544,7 +638,12 @@ func _nav_repeat(dt: float) -> void:
 
 func items() -> Array:
 	match state:
-		MENU: return MENU_ITEMS
+		MENU:
+			match step:
+				STEP_MODE: return MENU_ITEMS
+				STEP_LEVEL: return range(1, 21)
+				STEP_MUSIC: return Settings.song_choices().map(func(i: int) -> String: return Settings.song_label(i))
+			return Themes.NAMES + CYCLE_ITEMS.map(func(c: Array) -> String: return c[2])
 		SETTINGS: return ROWS
 		PAUSE: return PAUSE_ITEMS
 		OVER: return OVER_ITEMS
@@ -555,6 +654,17 @@ func nav(d: String) -> void:
 	if state == BOOT:
 		return
 	var n := items().size()
+	if state == MENU and step == STEP_LEVEL:             # a row of twenty: sideways one, up and down five
+		sel = clampi(sel + {"left": -1, "right": 1, "up": 5, "down": -5}[d], 0, n - 1)
+		audio.play("move", 0.6)
+		take_choice()
+		return
+	if state == MENU and step == STEP_THEME and (d == "left" or d == "right"):     # two columns
+		var rows := GameUI.THEME_ROWS
+		sel = clampi(sel + (rows if d == "right" else -rows), 0, n - 1)
+		audio.play("move", 0.6)
+		take_choice()
+		return
 	match d:
 		"up":
 			sel = posmod(sel - 1, n)
@@ -565,22 +675,27 @@ func nav(d: String) -> void:
 		"left", "right":
 			if state == SETTINGS:
 				adjust(1 if d == "right" else -1)
+			return
+	if state == MENU:
+		take_choice()
 
 
 func activate() -> void:
 	match state:
 		MENU:
 			audio.play("tick", 0.6)
-			if sel < 5:
-				start_game(MENU_MODE[sel])
-			elif sel == 5:
-				open_settings(MENU)
-			elif sel == 6:
-				state = CONTROLS
-				sel = 0
-			else:
-				settings.save()
-				get_tree().quit()
+			if step == STEP_MODE and sel >= MENU_MODE.size():
+				match MENU_ITEMS[sel]:
+					"SETTINGS": open_settings(MENU)
+					"CONTROLS":
+						state = CONTROLS
+						sel = 0
+					"QUIT":
+						settings.save()
+						get_tree().quit()
+				return
+			take_choice()
+			step_on()
 		SETTINGS:
 			if ROWS[sel] == "BACK":
 				back()
@@ -610,17 +725,26 @@ func open_settings(from: int) -> void:
 
 func back() -> void:
 	match state:
+		MENU:
+			audio.play("tick", 0.4)
+			step_back()
 		SETTINGS:
 			settings.save()
 			state = back_to
-			sel = 5 if back_to == MENU else 2
 			if back_to == MENU:
-				audio.stop_music()
+				var from := step
+				go_step(from)
+				if from == STEP_MODE:
+					sel = MENU_ITEMS.find("SETTINGS")
+				elif from == STEP_THEME:
+					_preview_song()
 			else:
+				sel = 2
 				audio.pause_music(true)
 		CONTROLS:
 			state = MENU
-			sel = 6
+			go_step(STEP_MODE)
+			sel = MENU_ITEMS.find("CONTROLS")
 		PAUSE:
 			resume_game()
 		OVER:
@@ -635,7 +759,7 @@ func value(row: String) -> String:
 		"THEME": return Themes.NAMES[theme_now]
 		"THEME CYCLE": return ThemeCycle.LABELS[settings.theme_cycle]
 		"CYCLE ORDER": return ThemeCycle.ORDERS[int(settings.theme_shuffle)]
-		"SONG": return Settings.SONG_LABELS[settings.song]
+		"SONG": return Settings.song_label(settings.song)
 		"MASTER VOLUME": return pct.call(settings.vol_master)
 		"MUSIC VOLUME": return pct.call(settings.vol_music)
 		"EFFECTS VOLUME": return pct.call(settings.vol_sfx)
@@ -664,15 +788,13 @@ func adjust(d: int) -> void:
 			audio.play("hard", 0.8)
 			return
 		"SONG":
-			s.song = posmod(s.song + d, 7)
+			var ch := Settings.song_choices()
+			s.song = ch[posmod(ch.find(s.song) + d, ch.size())]
 			if back_to == MENU:
-				if s.song < 4:
-					audio.start_song(s.song)
-				else:
-					audio.stop_music()
+				_preview_song()
 			else:
 				_start_music()
-				if s.song < 4:
+				if s.song < Settings.SONGS.size():
 					audio.pause_music(false)
 			return
 		"THEME CYCLE":

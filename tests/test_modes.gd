@@ -525,6 +525,14 @@ func test_settings() -> void:
 	b.path = a.path
 	b.load_file()
 	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 11 and b.smash_all and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
+	for old: Array in [[2, 2], [4, Settings.SHUFFLE], [5, Settings.CYCLE], [6, Settings.MUSIC_OFF]]:
+		var of := FileAccess.open(a.path, FileAccess.WRITE)
+		of.store_string('{"song": %d}' % old[0])
+		of.close()
+		var o := Settings.new()
+		o.path = a.path
+		o.load_file()
+		TestLib.eq(o.song, old[1], "a 1.1 file's song")
 	var f := FileAccess.open(a.path, FileAccess.WRITE)
 	f.store_string('{"das": 99999, "theme": "x", "bests": [1, "y"], "ghost": 3}')
 	f.close()

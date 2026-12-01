@@ -65,6 +65,12 @@ func _initialize() -> void:
 					fill(7, 3)
 					main.view.menu_k = 1.0
 					await frames(60)
+				"mode", "level", "music", "theme":
+					main.mode = Rules.MARATHON
+					main.go_menu()
+					main.view.menu_k = 1.0
+					main.go_step(["mode", "level", "music", "theme"].find(s))
+					await frames(40)
 				"settings":
 					main.go_menu()
 					main.view.menu_k = 1.0
