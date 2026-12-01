@@ -615,6 +615,10 @@ func test_settings() -> void:
 	a.theme_shuffle = true
 	a.theme_at = 19
 	a.smash_all = true
+	a.cycle_from = 3
+	a.favs = [1, 5]
+	a.favourite(4)
+	a.favourite(1)
 	TestLib.ok(a.take(Rules.SPRINT, 0, 61000, true) and not a.take(Rules.SPRINT, 0, 62000, true), "Sprint best: the shorter")
 	TestLib.ok(not a.take(Rules.SPRINT, 0, 100, false), "only a finished Sprint")
 	TestLib.ok(a.take(Rules.ZEN, 900, 0, false) and not a.take(Rules.ZEN, 800, 0, false), "score best")
@@ -622,7 +626,7 @@ func test_settings() -> void:
 	var b := Settings.new()
 	b.path = a.path
 	b.load_file()
-	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 19 and b.smash_all and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
+	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 19 and b.smash_all and b.cycle_from == 3 and b.favs == [4, 5] and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
 	for old: Array in [[2, 2], [4, Settings.SHUFFLE], [5, Settings.CYCLE], [6, Settings.MUSIC_OFF]]:
 		var of := FileAccess.open(a.path, FileAccess.WRITE)
 		of.store_string('{"song": %d}' % old[0])
@@ -632,12 +636,12 @@ func test_settings() -> void:
 		o.load_file()
 		TestLib.eq(o.song, old[1], "a 1.1 file's song")
 	var f := FileAccess.open(a.path, FileAccess.WRITE)
-	f.store_string('{"das": 99999, "theme": "x", "bests": [1, "y"], "ghost": 3}')
+	f.store_string('{"das": 99999, "theme": "x", "bests": [1, "y"], "ghost": 3, "favs": [2, 2, -1, "q", 9999, 7]}')
 	f.close()
 	var c := Settings.new()
 	c.path = a.path
 	c.load_file()
-	TestLib.ok(c.das == 300 and c.theme == 0 and c.ghost and c.bests[0] == 1, "a bad file is held to the ranges")
+	TestLib.ok(c.das == 300 and c.theme == 0 and c.ghost and c.bests[0] == 1 and c.favs == [2, 7] and c.cycle_from == 0, "a bad file is held to the ranges")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(a.path))
 
 func test_cycle() -> void:
@@ -672,5 +676,19 @@ func test_cycle() -> void:
 			if k < Themes.COUNT - 1:
 				first[t] = true
 		TestLib.eq(first.size(), Themes.COUNT - 1, "SHUFFLE: all the others before any again")
+	c = ThemeCycle.new(Themes.COUNT)
+	c.use([3, 8, 12])
+	seq = []
+	t = 5
+	for k in 5:
+		t = c.next(t, false)
+		seq.append(t)
+	TestLib.eq(seq, [8, 12, 3, 8, 12], "a pool in order, from outside it too")
+	for k in 60:
+		var was2 := t
+		t = c.next(t, true)
+		TestLib.ok(t != was2 and t in [3, 8, 12], "a pool, shuffled")
+	c.use([6])
+	TestLib.eq([c.next(2, true), c.next(6, false), c.start(ThemeCycle.EACH_GAME, 4, 2, true, true)], [6, 6, 4], "a pool of one; picked by hand first")
 	var one := ThemeCycle.new(1)
 	TestLib.eq(one.next(0, true), 0, "one theme: that one")

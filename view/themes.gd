@@ -8,6 +8,11 @@ const COUNT := 20
 const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"ABYSS", "PAPER", "CLOCKWORK", "CIRCUIT", "TEMPLE", "BAKERY", "COSMOS",
 	"STORM", "PINBALL", "HIVE", "GARDEN", "DISCO", "CATHEDRAL", "DESERT"]
+# the picker's groups: new ones at the end only (settings keep the number)
+const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS"]
+const GROUP := [3, 5, 2, 2, 0, 7,
+	3, 1, 2, 0, 3, 7, 4,
+	3, 7, 2, 3, 5, 3, 3]
 # I O T S Z J L
 const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
@@ -76,11 +81,22 @@ const FX := [
 const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert"]
 
+## The new themes' (20 on) own table: palette, ui, fx and the rest; from the batch they are in.
+static func info(t: int) -> Dictionary:
+	if t < 20:
+		return {"palette": PALETTES[t], "ui": UI[t], "fx": FX[t], "shader": SHADERS[t]}
+	return {}
+
+
 static func palette(t: int) -> Array[Color]:
 	var out: Array[Color] = []
 	for h: String in PALETTES[t]:
 		out.append(Color(h))
 	return out
+
+
+static func in_group(g: int) -> Array:
+	return range(COUNT).filter(func(t: int) -> bool: return GROUP[t] == g)
 
 
 static func fx(t: int) -> Dictionary:

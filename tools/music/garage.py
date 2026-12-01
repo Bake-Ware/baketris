@@ -443,4 +443,6 @@ def stems(s):
     _notes.clear()
     rng = np.random.default_rng(1861)
     base, kicks = base_stem(s, rng)
-    return arrange.finish({"base": base, "bass2": bass2_stem(s, rng, kicks), "gtr2": gtr2_stem(s, rng), "lead": lead_stem(s, rng)})
+    one = s.once()
+    kicks = [bs + k * s.e8 for _, _, bs in slots(one) for k in s.kicks]
+    return arrange.finish({"base": base, "bass2": bass2_stem(one, rng, kicks), "gtr2": gtr2_stem(one, rng), "lead": lead_stem(one, rng)})

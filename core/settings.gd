@@ -24,6 +24,8 @@ var start_level := 1               # Marathon's
 var theme := 0                     # the picked theme
 var theme_cycle := 0               # ThemeCycle's OFF, EACH_GAME, EVERY_10
 var theme_shuffle := false
+var cycle_from := 0                # 0 all, 1 the favourites, 2... a group
+var favs: Array = []               # the favourite themes
 var theme_at := 0                  # where the cycle has got to
 var song := 0
 var vol_master := 10
@@ -35,9 +37,9 @@ var call_take := 0                 # which BAKETRIS call: A, B, C
 var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
-const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
+const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "cycle_from", "theme_at", "song",
 	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice", "call_take"]
-const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 3], "theme": [0, 19], "theme_cycle": [0, 2], "theme_at": [0, 19], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
+static var RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 3], "theme": [0, Themes.COUNT - 1], "theme_cycle": [0, 2], "cycle_from": [0, Themes.GROUPS.size() + 1], "theme_at": [0, Themes.COUNT - 1], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2]}
 
 static func song_choices() -> Array:
@@ -53,6 +55,19 @@ func arr() -> int:
 
 func sdf() -> int:
 	return SDFS[sdf_i]
+
+## The themes a cycle goes through.
+func pool() -> Array:
+	var p := favs.duplicate() if cycle_from == 1 else Themes.in_group(cycle_from - 2) if cycle_from >= 2 else []
+	return p if p else range(Themes.COUNT)
+
+func favourite(t: int) -> bool:
+	if favs.has(t):
+		favs.erase(t)
+		return false
+	favs.append(t)
+	favs.sort()
+	return true
 
 func load_file() -> void:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -76,13 +91,19 @@ func load_file() -> void:
 		shake = [0, 1, 3][clampi(shake, 0, 2)]
 	if song >= Songs.count() and song < SHUFFLE:
 		song = 0
+	favs = []
+	if d.get("favs") is Array:
+		for v: Variant in d.favs:
+			if (v is float or v is int) and int(v) >= 0 and int(v) < Themes.COUNT and not favs.has(int(v)):
+				favs.append(int(v))
+		favs.sort()
 	if d.get("bests") is Array:
 		for i in mini(5, d.bests.size()):
 			if d.bests[i] is float or d.bests[i] is int:
 				bests[i] = maxi(0, int(d.bests[i]))
 
 func save() -> bool:
-	var d := {"ver": 3, "bests": bests}
+	var d := {"ver": 3, "bests": bests, "favs": favs}
 	for k: String in KEYS:
 		d[k] = get(k)
 	var tmp := path + ".tmp"

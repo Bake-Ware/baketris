@@ -5,7 +5,6 @@ extends Control
 const HEAVY := preload("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
 const SEMI := preload("res://assets/fonts/FiraSansCondensed-SemiBold.ttf")
 const LOGO := preload("res://assets/logo.png")
-const THEME_ROWS := 14               # the theme step's rows a column
 const U := 35.15                    # pixels a block, at the well's plane
 const DESC := {
 	"BAKETRIS": "A 4-line clear blows the stack apart. No line limit.",
@@ -367,7 +366,7 @@ func _menu() -> void:
 		M.STEP_MUSIC: _step_music()
 		M.STEP_THEME: _step_theme()
 	var last: bool = M.steps()[-1] == M.step
-	_hints([["A", "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
+	_hints([["A", "CHANGE" if M.step == M.STEP_THEME and M.on_cycle() else "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + ([["X", "FAVOURITE"]] if M.step == M.STEP_THEME and not M.on_cycle() else []) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
 
 
 func menu_col() -> Color:
@@ -396,7 +395,7 @@ func _crumbs(y: float) -> void:
 			M.STEP_MODE: v = Rules.MODE_NAMES[M.mode]
 			M.STEP_LEVEL: v = "LEVEL %d" % M.settings.start_level
 			M.STEP_MUSIC: v = Settings.song_label(M.settings.song) if M.settings.song != Settings.MUSIC_OFF else "NO MUSIC"
-			M.STEP_THEME: v = Themes.NAMES[M.theme_now] if not M.settings.theme_cycle else "CYCLE"
+			M.STEP_THEME: v = Themes.NAMES[M.rest_on if M.rest_on >= 0 else M.theme_to] + (" +" if M.settings.theme_cycle else "")
 		var w := (640.0 - 8.0 * (all.size() - 1)) / all.size()
 		var on := i == at
 		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else Color(0.02, 0.02, 0.03, 0.62), 8)
@@ -482,24 +481,94 @@ func _step_music() -> void:
 		txt("▼", 664, 722, 18, col("dim"), 1)
 
 
+func star(at: Vector2, r: float, c: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := TAU * k / 10.0 - PI * 0.5
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.45))
+	draw_colored_polygon(pts, c)
+
+
+## The themes: tabs along the top (L1 and R1), two columns read across, a star on a favourite.
 func _step_theme() -> void:
-	panel(Rect2(48, 104, 566, 632))
-	txt("THEME", 84, 154, 36, col("accent"), 0, HEAVY)
-	var list: Array = main.items()
-	for i in list.size():
-		var cyc: bool = i >= Themes.COUNT
-		var cx_ := 76.0 + (i / THEME_ROWS) * 270.0
-		var y := 192.0 + (i % THEME_ROWS) * 38.6
-		var on: bool = i == main.sel
+	var M := main
+	var pr := Rect2(48, 104, 640, 632)
+	panel(pr)
+	var dark := Color(0.06, 0.04, 0.04)
+	var tabs: Array = M.tabs()
+	# the tab that is on, its neighbours to the sides
+	var tx := pr.get_center().x
+	slab(Rect2(tx - 130, 118, 260, 42), col("accent", 0.95), 8)
+	if M.tab == 0:
+		star(Vector2(tx - 84, 139), 12, dark)
+	var nm: String = "FAVOURITES" if M.tab == 0 else tabs[M.tab]
+	txt(nm, tx + (12 if M.tab == 0 else 0), 149, 27, dark, 1, HEAVY)
+	for s in [-1, 1]:
+		var k: int = posmod(M.tab + s, tabs.size())
+		txt("FAVOURITES" if k == 0 else tabs[k], tx + s * 204, 147, 18, col("text", 0.75), 1)
+		slab(Rect2(tx + s * 290 - 20, 124, 40, 30), col("text", 0.22), 5)
+		txt("L1" if s < 0 else "R1", tx + s * 290, 146, 19, col("text"), 1, HEAVY)
+	for k in tabs.size():                                    # where it is among them
+		var dx := tx + (k - (tabs.size() - 1) * 0.5) * 20.0
+		draw_circle(Vector2(dx, 173), 4.5 if k == M.tab else 2.5, col("accent") if k == M.tab else col("text", 0.5))
+	if M.on_cycle():
+		_tab_cycle()
+		return
+	var list: Array = M.tab_list(M.tab)
+	if list.is_empty():
+		txt("No favourites yet.", tx, 360, 30, col("text"), 1, HEAVY)
+		txt("X marks the theme under the cursor as one.", tx, 400, 22, col("text", 0.8), 1)
+		return
+	var step_ := 38.0
+	var rows := (list.size() + 1) / 2
+	var show_ := mini(rows, 14)
+	var top: int = clampi(M.sel / 2 - show_ / 2, 0, rows - show_)
+	for r in show_:
+		for c in 2:
+			var i: int = (top + r) * 2 + c
+			if i >= list.size():
+				break
+			var t: int = list[i]
+			var x := 74.0 + c * 308.0
+			var y := 216.0 + r * step_
+			var on: bool = i == M.sel
+			if on:
+				slab(Rect2(x - 4, y - 26, 292, 34), col("accent", 0.95), 8)
+			var pal := Themes.info(t).palette as Array
+			for k in 7:                                       # its seven colours
+				draw_rect(Rect2(x + 6 + k * 5, y - 19, 5, 20), Color(pal[k]))
+			var tc := dark if on else col("text", 1.0 if t == M.theme_now else 0.9)
+			var sz := 25
+			while HEAVY.get_string_size(Themes.NAMES[t], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 206:
+				sz -= 1
+			txt(Themes.NAMES[t], x + 50, y, sz, tc, 0, HEAVY)
+			if M.settings.favs.has(t):
+				star(Vector2(x + 272, y - 9), 10, dark if on else col("hot"))
+	if top > 0:
+		txt("▲", 674, 214, 16, col("text", 0.7), 1)
+	if top + show_ < rows:
+		txt("▼", 674, 726, 16, col("text", 0.7), 1)
+	if M.settings.theme_cycle:
+		txt("CYCLE: " + ThemeCycle.LABELS[M.settings.theme_cycle] + ", " + M.cycle_from_name(), size.x - 40, 40, 20, menu_col(), 2, SEMI, 7, menu_out())
+
+
+func _tab_cycle() -> void:
+	var M := main
+	var s: Settings = M.settings
+	var off: bool = s.theme_cycle == ThemeCycle.OFF
+	var vals := [ThemeCycle.LABELS[s.theme_cycle], M.cycle_from_name(), ThemeCycle.ORDERS[int(s.theme_shuffle)]]
+	for i in 3:
+		var y := 276.0 + i * 84.0
+		var on: bool = i == M.sel
 		if on:
-			slab(Rect2(cx_ - 6, y - 26, 248, 34), col("accent", 0.95), 8)
-		var c := Color(0.06, 0.04, 0.04) if on else col("text", 0.72 if cyc else 1.0)
-		var sz := 25 if not cyc else 20
-		while HEAVY.get_string_size(list[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 224:
-			sz -= 1
-		txt(list[i], cx_ + 6, y, sz, c, 0, HEAVY)
-	if main.settings.theme_cycle:
-		txt(Themes.NAMES[main.theme_now], size.x - 40, 776, 24, menu_col(), 2, HEAVY, 7, menu_out())
+			slab(Rect2(74, y - 46, 588, 66), col("accent", 0.28), 8)
+		txt(M.CYCLE_ROWS[i], 96, y, 30, col("text") if on else col("text", 0.8), 0, HEAVY)
+		var v: String = vals[i]
+		txt(("◂  %s  ▸" % v) if on else v, 640, y, 26, col("accent") if on else col("text", 0.5 if off and i else 0.85), 2, SEMI)
+	var n: int = s.pool().size()
+	txt("One theme, the one that is picked." if off else "%d themes, another %s." % [n, "each game" if s.theme_cycle == ThemeCycle.EACH_GAME else "every ten lines"], 368, 560, 22, col("text", 0.85), 1)
+	if not off:
+		txt("The theme picked in the lists is where it starts.", 368, 592, 20, col("text", 0.7), 1)
 
 
 func _settings() -> void:
@@ -516,7 +585,7 @@ func _settings() -> void:
 		var v: String = main.value(row)
 		if v != "":
 			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
-		y += 31
+		y += 29.6
 	txt("B  BACK", size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
 
 

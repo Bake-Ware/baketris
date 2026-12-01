@@ -229,7 +229,7 @@ def harmony(c, p):
                 ch2 = s.harmony(b2, f2)[0]
                 t = [q for q in range(71, 88) if q % 12 in ch2]
                 seq = t + t[-2:0:-1]
-                out.append(((base + pos8) * 2, g, seq[(i + 2 * ps) % len(seq)] + 12 * p.get("oct", 0), 0.75, b2, f2))
+                out.append(((base + pos8) * 2, g, seq[i % len(seq)] + 12 * p.get("oct", 0), 0.75, b2, f2))
             t8 += ln
     return out
 
@@ -373,8 +373,11 @@ def stems(song, style):
     if style.get("bus_drive"):
         x = out["base"] / (np.sqrt(np.mean(out["base"] ** 2)) + 1e-9) * 0.16
         out["base"] = np.stack([S.drive(x[:, k], style["bus_drive"], 0.0) for k in range(2)], 1)
+    c1 = Ctx(song.once(), style)                              # the added parts: one time through, looping within the base
+    if style["drums"]:
+        drums(c1, style["drums"])                             # (for its kicks: they duck under them)
     for k in ("bass2", "gtr2", "lead"):
-        out[k] = mix(c, style[k] if isinstance(style[k], list) else [style[k]])
+        out[k] = mix(c1, style[k] if isinstance(style[k], list) else [style[k]])
     return finish(out)
 
 
@@ -392,7 +395,9 @@ def finish(out):
             x = x * 10 ** ((LEVEL[k] - S.lufs(x)) / 20)
             x = S.limiter(x, CEIL[k])
         out[k] = x
-    pk = max(np.max(np.abs(sum(out[k] for k in ks))) for ks in (("base",), ("base", "bass2"), ("base", "bass2", "gtr2"), ("base", "bass2", "gtr2", "lead"), ("base", "lead"), ("base", "gtr2")))
+    n = len(out["base"])
+    full = {k: np.tile(v, (n // len(v), 1)) for k, v in out.items()}
+    pk = max(np.max(np.abs(sum(full[k] for k in ks))) for ks in (("base",), ("base", "bass2"), ("base", "bass2", "gtr2"), ("base", "bass2", "gtr2", "lead"), ("base", "lead"), ("base", "gtr2")))
     if pk > 0.88:
         out = {k: v * 0.88 / pk for k, v in out.items()}
     return out

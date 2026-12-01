@@ -4,12 +4,13 @@ extends Node
 enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
-const ROWS := ["THEME", "THEME CYCLE", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
+const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME }       # the start-game wizard (state MENU)
 const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME"]
-const CYCLE_ITEMS := [[ThemeCycle.EACH_GAME, false, "NEXT ONE EACH GAME"], [ThemeCycle.EVERY_10, false, "NEXT ONE EVERY 10 LINES"],
-	[ThemeCycle.EACH_GAME, true, "SHUFFLE EACH GAME"], [ThemeCycle.EVERY_10, true, "SHUFFLE EVERY 10 LINES"]]
+const TAB_ALL := 1
+const CYCLE_ROWS := ["CHANGE", "FROM", "ORDER"]
+const REST := 0.14                     # s the cursor rests on a theme before it is loaded
 const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
 const OVER_ITEMS := ["AGAIN", "MENU"]
 const TEST_CALLS := ["baketris", "overdrive", "charged", "surging", "almost", "smash", "cascade2", "cascade5", "danger", "levelup", "start", "newbest", "allclear"]
@@ -30,6 +31,11 @@ var audio: AudioDirector
 var bot := Bot.new()
 var state := BOOT
 var boot_i := 0
+var tab := TAB_ALL                    # the theme step's: favourites, all, the groups, the cycle
+var tab_t := 9.0                      # since it changed
+var picked := false                   # a theme was picked by hand since the last game began
+var rest_t := 0.0
+var rest_on := -1                     # the theme the cursor is resting on
 var theme_to := 0                     # the theme asked for (theme_now until it is loaded)
 var upcoming := -1                    # a cycle's next one
 var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
@@ -170,12 +176,19 @@ func ask_theme(t: int) -> void:
 func _look_ahead() -> void:
 	upcoming = -1
 	if settings.theme_cycle != ThemeCycle.OFF:
+		cycle.use(settings.pool())
 		upcoming = cycle.next(theme_now, settings.theme_shuffle)
 		view.want(upcoming)
 		audio.want_theme(upcoming)
 
 
-func _themes_tick() -> void:
+func _themes_tick(dt: float) -> void:
+	tab_t += dt
+	if rest_on >= 0:
+		rest_t -= dt
+		if rest_t <= 0.0:
+			ask_theme(rest_on)
+			rest_on = -1
 	if theme_to != theme_now and view.ready_to_show(theme_to):
 		set_theme_now(theme_to)
 	if next_theme >= 0 and state == PLAY and not ses.busy():
@@ -219,11 +232,51 @@ func go_step(s: int) -> void:
 			sel = maxi(0, Settings.song_choices().find(settings.song))
 			_preview_song()
 		STEP_THEME:
-			sel = theme_now
-			if settings.theme_cycle != ThemeCycle.OFF:
-				for i in CYCLE_ITEMS.size():
-					if CYCLE_ITEMS[i][0] == settings.theme_cycle and CYCLE_ITEMS[i][1] == settings.theme_shuffle:
-						sel = Themes.COUNT + i
+			var l := tab_list(tab)
+			if not l.has(theme_to):
+				tab = TAB_ALL
+			_to_theme()
+
+
+## The theme step's tabs: the favourites, all, each group, and the cycle.
+func tabs() -> Array:
+	return ["★", "ALL"] + Themes.GROUPS + ["CYCLE"]
+
+
+func tab_list(k: int) -> Array:
+	if k == 0:
+		return settings.favs
+	if k == TAB_ALL:
+		return range(Themes.COUNT)
+	return Themes.in_group(k - 2) if k < Themes.GROUPS.size() + 2 else []
+
+
+func on_cycle() -> bool:
+	return tab == tabs().size() - 1
+
+
+func change_tab(d: int) -> void:
+	tab = posmod(tab + d, tabs().size())
+	tab_t = 0.0
+	audio.play("tick", 0.5)
+	_to_theme()
+
+
+## The cursor on the theme that is on (or the list's first).
+func _to_theme() -> void:
+	var l := tab_list(tab)
+	sel = maxi(0, l.find(settings.theme if rest_on >= 0 else theme_to)) if l else 0
+
+
+func mark_favourite() -> void:
+	var l := tab_list(tab)
+	if state != MENU or step != STEP_THEME or l.is_empty():
+		return
+	var on := settings.favourite(l[sel])
+	audio.play("level" if on else "tick", 0.4)
+	if tab == 0:
+		sel = clampi(sel, 0, maxi(0, settings.favs.size() - 1))
+	settings.save()
 
 
 ## What the cursor is on is what is picked: take it, and show it.
@@ -239,13 +292,12 @@ func take_choice() -> void:
 			settings.song = Settings.song_choices()[sel]
 			_preview_song()
 		STEP_THEME:
-			if sel < Themes.COUNT:
-				settings.theme_cycle = ThemeCycle.OFF
-				settings.theme = sel
-				ask_theme(sel)
-			else:
-				settings.theme_cycle = CYCLE_ITEMS[sel - Themes.COUNT][0]
-				settings.theme_shuffle = CYCLE_ITEMS[sel - Themes.COUNT][1]
+			var l := tab_list(tab)
+			if l:
+				settings.theme = l[sel]
+				picked = true
+				rest_on = l[sel]
+				rest_t = REST
 
 
 func _preview_song() -> void:
@@ -278,8 +330,11 @@ func start_game(m: int) -> void:
 	mode = m
 	demo = false
 	next_theme = -1
-	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle)
-	if th != theme_now:
+	cycle.use(settings.pool())
+	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle, picked)
+	picked = false
+	rest_on = -1
+	if th != theme_now or theme_to != theme_now:
 		ask_theme(th)
 	state = READY
 	ready_t = 1300.0
@@ -392,7 +447,7 @@ func _process(delta: float) -> void:
 				bot.tick(ses, ms, 420.0)
 				ses.tick(ms)
 	if state != BOOT:
-		_themes_tick()
+		_themes_tick(dt)
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
@@ -650,6 +705,10 @@ func _key(e: InputEventKey) -> void:
 		activate()
 	elif e.pressed and e.keycode == KEY_ESCAPE:
 		back()
+	elif e.pressed and (e.keycode == KEY_Q or e.keycode == KEY_E) and state == MENU and step == STEP_THEME:
+		change_tab(1 if e.keycode == KEY_E else -1)
+	elif e.pressed and e.keycode == KEY_F:
+		mark_favourite()
 	elif e.pressed and e.keycode == KEY_P and state == MENU:
 		start_game(mode)
 	elif e.pressed and e.keycode == KEY_S and state == MENU:
@@ -685,6 +744,12 @@ func pad_button(b: int, down: bool) -> void:
 					start_game(mode)
 				else:
 					activate()
+		JOY_BUTTON_X:
+			if down:
+				mark_favourite()
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if down and state == MENU and step == STEP_THEME:
+				change_tab(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
 		JOY_BUTTON_Y:
 			if down and state == MENU:
 				open_settings(MENU)
@@ -775,7 +840,7 @@ func items() -> Array:
 				STEP_MODE: return MENU_ITEMS
 				STEP_LEVEL: return range(1, 21)
 				STEP_MUSIC: return Settings.song_choices().map(func(i: int) -> String: return Settings.song_label(i))
-			return Themes.NAMES + CYCLE_ITEMS.map(func(c: Array) -> String: return c[2])
+			return CYCLE_ROWS if on_cycle() else tab_list(tab).map(func(t: int) -> String: return Themes.NAMES[t])
 		SETTINGS: return ROWS
 		PAUSE: return PAUSE_ITEMS
 		OVER: return OVER_ITEMS
@@ -786,14 +851,32 @@ func nav(d: String) -> void:
 	if state == BOOT:
 		return
 	var n := items().size()
+	if n == 0:
+		return
 	if state == MENU and step == STEP_LEVEL:             # a row of twenty: sideways one, up and down five
 		sel = clampi(sel + {"left": -1, "right": 1, "up": 5, "down": -5}[d], 0, n - 1)
 		audio.play("move", 0.6)
 		take_choice()
 		return
-	if state == MENU and step == STEP_THEME and (d == "left" or d == "right"):     # two columns
-		var rows := GameUI.THEME_ROWS
-		sel = clampi(sel + (rows if d == "right" else -rows), 0, n - 1)
+	if state == MENU and step == STEP_THEME and (d == "left" or d == "right"):     # two columns, read across
+		if on_cycle():
+			_adjust_cycle(CYCLE_ROWS[sel], 1 if d == "right" else -1)
+			audio.play("tick", 0.4)
+			return
+		sel = clampi(sel + (1 if d == "right" else -1), 0, n - 1)
+		audio.play("move", 0.6)
+		take_choice()
+		return
+	if state == MENU and step == STEP_THEME and not on_cycle():
+		if n > 2 or d == "up" or sel + 2 < n:
+			var to := sel + (2 if d == "down" else -2)
+			if to >= n:
+				to = n - 1 if sel / 2 < (n - 1) / 2 else sel % 2        # the last, short row; then round to the top
+			elif to < 0:
+				to = (n - 1) / 2 * 2 + sel % 2
+				if to >= n:
+					to -= 2
+			sel = clampi(to, 0, n - 1)
 		audio.play("move", 0.6)
 		take_choice()
 		return
@@ -824,6 +907,12 @@ func activate() -> void:
 						sel = 0
 					"QUIT": quit_game()
 				return
+			if step == STEP_THEME:
+				if on_cycle():
+					_adjust_cycle(CYCLE_ROWS[sel], 1)
+					return
+				if tab_list(tab).is_empty():
+					return
 			take_choice()
 			step_on()
 		SETTINGS:
@@ -886,8 +975,9 @@ func value(row: String) -> String:
 	var on := func(b: bool) -> String: return "ON" if b else "OFF"
 	var pct := func(v: int) -> String: return "%d%%" % (v * 10)
 	match row:
-		"THEME": return Themes.NAMES[theme_to]
+		"THEME": return Themes.NAMES[rest_on if rest_on >= 0 else theme_to]
 		"THEME CYCLE": return ThemeCycle.LABELS[settings.theme_cycle]
+		"CYCLE FROM": return cycle_from_name()
 		"CYCLE ORDER": return ThemeCycle.ORDERS[int(settings.theme_shuffle)]
 		"SONG": return Settings.song_label(settings.song)
 		"MASTER VOLUME": return pct.call(settings.vol_master)
@@ -909,12 +999,33 @@ func value(row: String) -> String:
 	return ""
 
 
+func cycle_from_name() -> String:
+	var k := settings.cycle_from
+	if k == 1 and settings.favs.is_empty():
+		return "FAVOURITES (NONE YET)"
+	return ["ALL", "FAVOURITES"][k] if k < 2 else Themes.GROUPS[k - 2]
+
+
+func _adjust_cycle(row: String, d: int) -> void:
+	var s := settings
+	match row:
+		"CHANGE":
+			s.theme_cycle = posmod(s.theme_cycle + d, 3)
+			if s.theme_cycle == ThemeCycle.OFF:
+				s.theme = theme_to
+		"FROM": s.cycle_from = posmod(s.cycle_from + d, Themes.GROUPS.size() + 2)
+		"ORDER": s.theme_shuffle = not s.theme_shuffle
+	_look_ahead()
+
+
 func adjust(d: int) -> void:
 	var s := settings
 	match ROWS[sel]:
 		"THEME":
-			s.theme = posmod(theme_to + d, Themes.COUNT)
-			ask_theme(s.theme)
+			s.theme = posmod((rest_on if rest_on >= 0 else theme_to) + d, Themes.COUNT)
+			picked = true
+			rest_on = s.theme
+			rest_t = REST
 			view.add_trauma(0.3)
 			audio.play("hard", 0.8)
 			return
@@ -928,11 +1039,9 @@ func adjust(d: int) -> void:
 				if s.song < Songs.count():
 					audio.pause_music(false)
 			return
-		"THEME CYCLE":
-			s.theme_cycle = posmod(s.theme_cycle + d, 3)
-			if s.theme_cycle == ThemeCycle.OFF:
-				s.theme = theme_now
-		"CYCLE ORDER": s.theme_shuffle = not s.theme_shuffle
+		"THEME CYCLE": _adjust_cycle("CHANGE", d)
+		"CYCLE FROM": _adjust_cycle("FROM", d)
+		"CYCLE ORDER": _adjust_cycle("ORDER", d)
 		"MASTER VOLUME": s.vol_master = clampi(s.vol_master + d, 0, 10)
 		"MUSIC VOLUME": s.vol_music = clampi(s.vol_music + d, 0, 10)
 		"EFFECTS VOLUME": s.vol_sfx = clampi(s.vol_sfx + d, 0, 10)

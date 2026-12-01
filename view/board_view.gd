@@ -216,8 +216,16 @@ func want(t: int) -> void:
 		wanted.pop_front()
 	if built.has(t):
 		built[t].used = Engine.get_process_frames()
-	elif not tasks.has(t):
-		tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
+	else:
+		_begin()
+
+
+## Two at a time are put together, the last asked for first.
+func _begin() -> void:
+	for k in range(wanted.size() - 1, -1, -1):
+		var t := wanted[k]
+		if tasks.size() < 2 and not built.has(t) and not tasks.has(t):
+			tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
 
 
 func ready_to_show(t: int) -> bool:
@@ -318,6 +326,7 @@ func _pump(dt: float) -> void:
 			_discard(d[1])
 		else:
 			_admit(d[0], d[1])
+	_begin()
 	for t: int in built:
 		var b: Dictionary = built[t]
 		match b.state:

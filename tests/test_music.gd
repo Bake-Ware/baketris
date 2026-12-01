@@ -19,6 +19,7 @@ func _initialize() -> void:
 	main.set_process(false)
 	await styles()
 	await in_step()
+	await stems_in_step()
 	quit(TestLib.done("music"))
 
 func styles() -> void:
@@ -29,7 +30,7 @@ func styles() -> void:
 	a.want_layers = 3
 	a.on_bar()
 	await wait(0.3)
-	var before := a.decks[a.deck].get_playback_position()
+	var before := a.place()
 	a.use_theme(1, true)
 	await wait(0.1)
 	TestLib.ok(a.style == 0 and a.next_style == 1, "a gentle change waits for the bar line")
@@ -38,33 +39,32 @@ func styles() -> void:
 	while a.style == 0 and t < 4.0:
 		await process_frame
 		t += 1.0 / 60
-	at_bar = fmod(a.decks[a.deck].get_playback_position(), a.bar_len())
+	at_bar = fmod(a.place(), a.bar_len())
 	at_bar = minf(at_bar, a.bar_len() - at_bar)
 	TestLib.ok(a.style == 1 and at_bar < 0.05, "and comes in on it (%.0f ms off)" % (at_bar * 1000))
-	TestLib.ok(a.decks[0].playing and a.decks[1].playing, "both play while they cross")
-	TestLib.ok(a.decks[a.deck].get_playback_position() > before, "at the same place in the song")
+	TestLib.ok(a.decks[0][0].playing and a.decks[1][0].playing, "both play while they cross")
+	TestLib.ok(a.place() > before, "at the same place in the song")
 	await wait(0.5)
-	TestLib.ok(a.decks[a.deck].playing and not a.decks[1 - a.deck].playing and a.decks[a.deck].volume_linear > 0.99, "then only the new one")
-	var sy: AudioStreamSynchronized = a.syncs[a.deck]
-	TestLib.ok(sy.get_sync_stream_volume(3) > -1.0 and a.layer_on[3], "its energy layers on as they were")
-	var now_at := a.decks[a.deck].get_playback_position()
+	TestLib.ok(a.decks[a.deck][0].playing and not a.decks[1 - a.deck][0].playing and a.decks[a.deck][0].volume_linear > 0.99, "then only the new one")
+	TestLib.ok(a.decks[a.deck][3].volume_linear > 0.9 and a.layer_on[3], "its energy layers on as they were")
+	var now_at := a.place()
 	a.use_theme(2)
 	t = 0.0
 	while a.style == 1 and t < 2.0:
 		await process_frame
 		t += 1.0 / 60
 	TestLib.ok(a.style == 2 and t < 0.5, "from the menus: at once (%.2f s)" % t)
-	TestLib.ok(a.decks[a.deck].get_playback_position() >= now_at - 0.05, "on from the same place")
+	TestLib.ok(a.place() >= now_at - 0.05, "on from the same place")
 	await wait(0.4)
 	a.pause_music(true)
 	await wait(0.1)
-	var p := a.decks[a.deck].get_playback_position()
+	var p := a.place()
 	a.use_theme(3)
 	await wait(0.6)
-	TestLib.ok(a.style == 3 and a.decks[a.deck].stream_paused, "paused: crossed, still paused")
+	TestLib.ok(a.style == 3 and a.decks[a.deck][0].stream_paused, "paused: crossed, still paused")
 	a.pause_music(false)
 	await wait(0.4)
-	TestLib.ok(a.decks[a.deck].playing and a.decks[a.deck].get_playback_position() > p - 0.05 and a.decks[a.deck].get_playback_position() < p + 0.8, "and goes on from there")
+	TestLib.ok(a.decks[a.deck][0].playing and a.place() > p - 0.05 and a.place() < p + 0.8, "and goes on from there")
 	a.stop_music()
 	a.use_theme(5, true)
 	await wait(0.2)
@@ -83,16 +83,14 @@ func in_step() -> void:
 		var c := AudioEffectCapture.new()
 		c.buffer_length = 2.0
 		AudioServer.add_bus_effect(b, c)
-		a.decks[k].bus = "T%d" % k
+		for p: AudioStreamPlayer in a.decks[k]:
+			p.bus = "T%d" % k
 		caps.append(c)
 	var offs := []
 	for round_ in 6:
 		a.use_theme(0)
 		a.start_song(round_ % Songs.count())
-		var twin := AudioStreamSynchronized.new()           # a style that is the same files
-		twin.stream_count = 4
-		for k in 4:
-			twin.set_sync_stream(k, a.stream_of(a.song, 0).get_sync_stream(k))
+		var twin: Array = a.stream_of(a.song, 0).duplicate()      # a style that is the same files
 		a.loaded[[a.song, 1]] = twin
 		await wait(0.9 + round_ * 0.173)
 		a.cross_to(1, true)
@@ -135,3 +133,57 @@ func in_step() -> void:
 	print("frames apart, six crossings: ", offs, " (48 to a millisecond)")
 	for o: int in offs:
 		TestLib.ok(absi(o) <= 24, "within half a millisecond: %d frames" % o)
+
+## The four stems of one deck: the base caught against itself on every player.
+func stems_in_step() -> void:
+	var caps := []
+	for k in 4:
+		AudioServer.add_bus()
+		var b := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(b, "S%d" % k)
+		var c := AudioEffectCapture.new()
+		c.buffer_length = 2.0
+		AudioServer.add_bus_effect(b, c)
+		caps.append(c)
+	for d in 2:
+		for k in 4:
+			a.decks[d][k].bus = "S%d" % k
+	var offs := []
+	for round_ in 3:
+		var same: AudioStream = a.stream_of(round_, 0)[0]
+		a.use_theme(0)
+		a.loaded[[round_, 0]] = [same, same, same, same]
+		a.layer_on = [true, true, true, true]
+		a.start_song(round_)
+		for k in 4:
+			a.layer_gain[k] = 1.0
+		a.set_process(false)
+		a._deck_levels(a.deck)
+		await wait(0.7)
+		AudioServer.lock()
+		for c: AudioEffectCapture in caps:
+			c.clear_buffer()
+		AudioServer.unlock()
+		await wait(0.15)
+		AudioServer.lock()
+		var bufs := []
+		var n := 1 << 20
+		for c: AudioEffectCapture in caps:
+			n = mini(n, c.get_frames_available())
+		for c: AudioEffectCapture in caps:
+			bufs.append(c.get_buffer(n))
+		AudioServer.unlock()
+		for k in [1, 2, 3]:
+			var err := 0.0
+			var pw := 1e-9
+			for i in range(0, mini(n, 4000), 3):
+				err += (bufs[0][i] - bufs[k][i]).length_squared()
+				pw += bufs[0][i].length_squared()
+			offs.append(snappedf(err / pw, 0.0001))
+		a.set_process(true)
+		a.stop_music()
+		a.loaded.erase([round_, 0])
+		a.order.erase([round_, 0])
+	print("the four players of a deck against each other (error, 0 is sample for sample): ", offs)
+	for o: float in offs:
+		TestLib.ok(o < 0.001, "the stems of a song run sample for sample")

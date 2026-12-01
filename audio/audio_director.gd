@@ -44,11 +44,13 @@ var saying := ""                         # the line being said
 var said_at := {}                        # line -> when (s)
 var last_take := {}
 var voice_t := 0.0
-var decks: Array[AudioStreamPlayer] = []  # two: the style that plays, and the one it is crossing to
-var syncs: Array = [null, null]
+var decks: Array = []                    # two: the style that plays, and the one it is crossing to; four players each
+var on_deck: Array = [null, null]        # the four streams on each
+var deck_vol := [1.0, 1.0]
+var paused := false
 var deck := 0
 var xf := 1.0                            # how far the playing deck has come in (1: all of it)
-var loaded := {}                         # [song, style] -> AudioStreamSynchronized
+var loaded := {}                         # [song, style] -> its four streams
 var order: Array = []                    # ... oldest first
 var keep: Array = []
 var asked: Array = []                    # the [song, style] being loaded off the main thread
@@ -101,10 +103,13 @@ func _ready() -> void:
 		add_child(v)
 		mouths.append(v)
 	for k in 2:
-		var m := AudioStreamPlayer.new()
-		m.bus = "Music"
-		add_child(m)
-		decks.append(m)
+		var four: Array[AudioStreamPlayer] = []
+		for j in STEMS.size():
+			var m := AudioStreamPlayer.new()
+			m.bus = "Music"
+			add_child(m)
+			four.append(m)
+		decks.append(four)
 	for v: String in LINES:
 		var takes := []
 		if v == "baketris":
@@ -257,25 +262,26 @@ func hush() -> void:
 
 
 # -- the music -------------------------------------------------------------------------------
-func stream_of(s: int, st: int) -> AudioStreamSynchronized:
+## The four stems of a song in a style. The base is the whole loop; the others may be a whole
+## part of it (the song gone through once) and loop inside it.
+func stream_of(s: int, st: int) -> Array:
 	var key := [s, st]
 	if loaded.has(key):
 		order.erase(key)
 		order.append(key)
 		return loaded[key]
-	var sy := AudioStreamSynchronized.new()
-	sy.stream_count = STEMS.size()
+	var four := []
 	for k in STEMS.size():
 		var o := _load(Songs.path(s, st, k)) as AudioStreamOggVorbis
 		if o == null:
-			return null
+			return []
 		o.loop = true
-		sy.set_sync_stream(k, o)
-	loaded[key] = sy
+		four.append(o)
+	loaded[key] = four
 	order.append(key)
 	while order.size() > KEEP:
 		loaded.erase(order.pop_front())
-	return sy
+	return four
 
 
 ## Asks for a song in a style to be read off the main thread.
@@ -319,19 +325,41 @@ func start_song(i: int) -> void:
 	style = theme
 	next_style = -1
 	xf = 1.0
+	paused = false
 	_put(deck, stream_of(i, style), 0.0)
 
 
-## Plays a stream on a deck from a place in it, its layers as they are now.
-func _put(d: int, sy: AudioStreamSynchronized, pos: float) -> void:
-	syncs[d] = sy
-	if sy == null:
+## Plays four stems on a deck from a place in the song, the layers as they are now, all four
+## starting in the same mix: they run in step from there.
+func _put(d: int, four: Array, pos: float) -> void:
+	on_deck[d] = four if four else null
+	if not four:
 		return
-	for k in 4:
-		sy.set_sync_stream_volume(k, linear_to_db(maxf(0.0001, layer_gain[k])))
-	decks[d].stream = sy
-	decks[d].volume_linear = 1.0 if d == deck and xf >= 1.0 else 0.0
-	decks[d].play(pos)
+	deck_vol[d] = 1.0 if xf >= 1.0 else 0.0
+	AudioServer.lock()
+	for k in STEMS.size():
+		var p: AudioStreamPlayer = decks[d][k]
+		p.stream = four[k]
+		p.volume_linear = deck_vol[d] * layer_gain[k]
+		p.play(fposmod(pos, four[k].get_length()))
+		p.stream_paused = paused
+	AudioServer.unlock()
+
+
+func _stop_deck(d: int) -> void:
+	for p: AudioStreamPlayer in decks[d]:
+		p.stop()
+		p.stream_paused = false
+	on_deck[d] = null
+
+
+func _deck_levels(d: int) -> void:
+	for k in STEMS.size():
+		decks[d][k].volume_linear = deck_vol[d] * layer_gain[k]
+
+
+func place() -> float:
+	return decks[deck][0].get_playback_position()
 
 
 ## To another style of the song that plays, at the same place in it.
@@ -349,36 +377,34 @@ func _cross() -> void:
 	next_style = -1
 	if st == style:
 		return
-	var sy := stream_of(song, st)
-	if sy == null:
+	var four := stream_of(song, st)
+	if not four:
 		return
-	var paused := decks[deck].stream_paused
 	var other := 1 - deck
-	decks[other].stop()
-	# no mixing between reading the place and starting the other from it: they run in step
+	_stop_deck(other)
+	# no mixing between reading the place and starting the others from it
 	AudioServer.lock()
 	# (the place it tells is ahead of what it has played by its resampler's buffer)
-	var pos := fposmod(decks[deck].get_playback_position() - RESAMPLE, sy.get_sync_stream(0).get_length())
+	var pos := fposmod(place() - RESAMPLE, four[0].get_length())
 	deck = other
 	xf = 0.0
-	_put(other, sy, pos)
+	_put(other, four, pos)
 	AudioServer.unlock()
-	decks[other].stream_paused = paused
 	style = st
 
 
 func playing() -> bool:
-	return decks[deck].playing or decks[deck].stream_paused
+	return on_deck[deck] != null and (decks[deck][0].playing or paused)
 
 
 func stop_music() -> void:
-	for d in decks:
-		d.stop()
-		d.stream_paused = false
-		d.volume_linear = 1.0
+	for d in 2:
+		_stop_deck(d)
+		deck_vol[d] = 1.0
 	next_style = -1
 	xf = 1.0
 	beat = 0.0
+	paused = false
 
 
 func stop_all() -> void:
@@ -390,9 +416,9 @@ func stop_all() -> void:
 
 func _exit_tree() -> void:
 	stop_all()
-	for d in decks:
-		d.stream = null
-	syncs = [null, null]
+	for d: Array in decks:
+		for p: AudioStreamPlayer in d:
+			p.stream = null
 	loaded.clear()
 	for k in STEMS.size():                     # a load still running: let it finish
 		if not asked.is_empty():
@@ -400,12 +426,25 @@ func _exit_tree() -> void:
 
 
 func pause_music(on: bool) -> void:
-	for d in decks:
-		d.stream_paused = on and (d.playing or d.stream_paused)
+	paused = on and on_deck[deck] != null
+	AudioServer.lock()
+	for d in 2:
+		if on_deck[d] != null:
+			for p: AudioStreamPlayer in decks[d]:
+				p.stream_paused = on
+	AudioServer.unlock()
+
+
+## Seconds to the next bar line of the song (0 when none plays).
+func to_bar() -> float:
+	if song < 0 or on_deck[deck] == null or paused or not decks[deck][0].playing:
+		return 0.0
+	var bl := bar_len()
+	return bl - fposmod(place() + AudioServer.get_time_since_last_mix(), bl)
 
 
 func bar_len() -> float:
-	return stream_of(song, style).get_sync_stream(0).get_length() / Songs.bars(song)
+	return (stream_of(song, style)[0] as AudioStream).get_length() / Songs.bars(song)
 
 
 ## At a bar line: which layers play until the next. A layer comes in as soon as the energy
@@ -424,9 +463,8 @@ func on_bar() -> void:
 func _process(dt: float) -> void:
 	voice_t += dt
 	boom_t = maxf(0.0, boom_t - dt)
-	var m := decks[deck]
-	if syncs[deck] != null and m.playing and not m.stream_paused:
-		var pos := m.get_playback_position() + AudioServer.get_time_since_last_mix()
+	if on_deck[deck] != null and not paused and decks[deck][0].playing:
+		var pos := place() + AudioServer.get_time_since_last_mix()
 		if pos < last_pos - 1.0:
 			loops += 1
 			if cycle and loops >= 2:
@@ -448,19 +486,20 @@ func _process(dt: float) -> void:
 			var to := 1.0 if layer_on[k] else 0.0
 			if layer_gain[k] != to:
 				layer_gain[k] = move_toward(layer_gain[k], to, dt / FADE)
-				for sy: AudioStreamSynchronized in syncs:
-					if sy:
-						sy.set_sync_stream_volume(k, linear_to_db(maxf(0.0001, layer_gain[k])))
+				_deck_levels(deck)
+				if xf < 1.0:
+					_deck_levels(1 - deck)
 		if xf < 1.0:
 			xf = minf(1.0, xf + dt / XFADE)
-			m.volume_linear = sin(xf * PI * 0.5)
-			decks[1 - deck].volume_linear = cos(xf * PI * 0.5)
+			deck_vol[deck] = sin(xf * PI * 0.5)
+			deck_vol[1 - deck] = cos(xf * PI * 0.5)
+			_deck_levels(deck)
+			_deck_levels(1 - deck)
 			if xf >= 1.0:
-				decks[1 - deck].stop()
-				syncs[1 - deck] = null
+				_stop_deck(1 - deck)
 	else:
 		beat = 0.0
-		if next_style >= 0 and m.stream_paused and ready_(song, next_style):
+		if next_style >= 0 and paused and ready_(song, next_style):
 			_cross()
 	var target := 1.0
 	if speaking():

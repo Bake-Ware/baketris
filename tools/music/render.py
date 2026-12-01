@@ -19,23 +19,40 @@ from .songs import BY_NAME, SONGS, SR
 OUT = Path(__file__).resolve().parents[2] / "assets" / "music"
 REP = Path(__file__).resolve().parents[2] / "scratch" / "music_rep"
 STEMS = ["base", "bass2", "gtr2", "lead"]
-Q = {"base": 2.2, "bass2": 0.0, "gtr2": 0.0, "lead": 0.5}             # Vorbis quality
+# Vorbis quality, and sample rate: the added parts have nothing up there to keep (their energy over
+# 10 kHz is under -35 dB or masked), so they are at a lower rate at a better quality. All the rates
+# divide a loop's length exactly.
+Q = {"base": 2.0, "bass2": 2, "gtr2": 0, "lead": 0}
+RATES = {"base": 48000, "bass2": 24000, "gtr2": 32000, "lead": 32000}
 
 
-def write(x, path, q, mono):
+def write(x, path, q, mono, rate=SR):
     if mono:
         x = x.mean(1, keepdims=True)
-    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", "-ar", str(rate), "-fflags", "+bitexact", "-flags:a", "+bitexact",
                         "-c:a", "libvorbis", "-q:a", str(q), str(path)], input=x.astype("<f4").tobytes())
     assert p.returncode == 0, path
 
 
-def read(path):
-    """Decoded, stereo; a mono file is the same on both sides, as the game plays it."""
-    ch = int(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout)
+def read(path, n=0):
+    """Decoded, stereo, at 48 kHz (and gone round to n frames); a mono file is the same on both
+    sides, as the game plays it. Answers also the file's own frames and rate."""
+    i = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=channels,sample_rate", "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout.strip().split(",")
+    rate, ch = int(i[0]), int(i[1])
     d = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-"], capture_output=True).stdout
     x = np.frombuffer(d, np.float32).reshape(-1, ch).astype(float)
-    return np.repeat(x, 2, 1) if ch == 1 else x
+    own = len(x)
+    if rate != SR:                                         # round the loop: a resampling with no edges
+        m = own * SR // rate
+        X = np.fft.rfft(x, axis=0)
+        Y = np.zeros((m // 2 + 1, ch), complex)
+        Y[:len(X)] = X
+        x = np.fft.irfft(Y, m, axis=0) * (m / own)
+    if ch == 1:
+        x = np.repeat(x, 2, 1)
+    if n > len(x):
+        x = np.tile(x, (n // len(x), 1))
+    return x, own, rate
 
 
 def band(x, lo, hi):
@@ -85,10 +102,11 @@ def measure(style, name):
     d = OUT / style
     rep = {"style": style, "song": name, "samples": song.n, "stems": {}, "mixes": {},
            "notes": garage.check_notes(song) if style == "garage" else arrange.check(song, styles.STYLES[style])}
-    dec = {k: read(d / f"{name}_{k}.ogg") for k in STEMS}
+    got = {k: read(d / f"{name}_{k}.ogg", song.n) for k in STEMS}
+    dec = {k: v[0] for k, v in got.items()}
     kw = {k: S.kweight(dec[k]) for k in STEMS}
     for k in STEMS:
-        rep["stems"][k] = {"lufs": round(S.lufs_k(kw[k]), 1), "peak_db": round(float(20 * np.log10(np.abs(dec[k]).max())), 1), "decoded": len(dec[k]), "kb": (d / f"{name}_{k}.ogg").stat().st_size // 1024}
+        rep["stems"][k] = {"lufs": round(S.lufs_k(kw[k]), 1), "peak_db": round(float(20 * np.log10(np.abs(dec[k]).max())), 1), "exact": got[k][1] * SR == got[k][2] * (song.n if k == "base" else song.n // song.passes), "kb": (d / f"{name}_{k}.ogg").stat().st_size // 1024}
     for k in ("gtr2", "lead"):
         rep["stems"][k]["under_120hz_db"] = round(band(dec[k], 20, 120), 1)
     for r in range(4):
@@ -115,8 +133,8 @@ def one(job):
         d = OUT / style
         d.mkdir(parents=True, exist_ok=True)
         for k in STEMS:
-            assert len(st[k]) == song.n and np.isfinite(st[k]).all(), (style, name, k)
-            write(st[k], d / f"{name}_{k}.ogg", Q[k], k == "bass2")
+            assert len(st[k]) == (song.n if k == "base" else song.n // song.passes) and np.isfinite(st[k]).all(), (style, name, k)
+            write(st[k], d / f"{name}_{k}.ogg", Q[k], k == "bass2", RATES[k])
     return measure(style, name)
 
 

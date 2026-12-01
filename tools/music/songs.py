@@ -50,6 +50,14 @@ class Song:
         tot = sum(l for _, l in mel)
         assert abs(tot - self.nbars * bar8) < 1e-9, (name, tot, self.nbars * bar8)
 
+    def once(self):
+        """The same song gone through once: what the added parts play (and then again)."""
+        import copy
+        o = copy.copy(self)
+        o.passes = 1
+        o.n = self.n // self.passes
+        return o
+
     def harmony(self, bar, frac):
         h = self.bars[bar % self.nbars]
         return h[min(len(h) - 1, int(frac * len(h) + 1e-9))]

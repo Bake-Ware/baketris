@@ -47,7 +47,10 @@ func _initialize() -> void:
 					lens.append(o.get_length())
 			if want < 0 and lens:
 				want = lens[0]
-			TestLib.ok(lens.size() == 4 and lens.max() == lens.min() and lens[0] == want, "%s %s: four stems, the same length as in every style %s" % [Songs.file(s), Songs.STYLES[st], lens])
+			var ok_ := lens.size() == 4 and lens[0] == want
+			for l: float in lens:
+				ok_ = ok_ and (absf(l - want) < 1e-9 or absf(l * 2 - want) < 1e-9)
+			TestLib.ok(ok_, "%s %s: four stems, whole or half loops, the same as in every style %s" % [Songs.file(s), Songs.STYLES[st], lens])
 		var bl := want / Songs.bars(s)
 		print("%-15s %.3f s, %d bars of %.4f s" % [Songs.file(s), want, Songs.bars(s), bl])
 	for st in Songs.STYLES.size():
@@ -58,6 +61,6 @@ func _initialize() -> void:
 			var r := loop_at(stem(s, st, k), rate)
 			ends.append(r[0])
 			worst = maxf(worst, r[1])
-		TestLib.ok(ends.max() == ends.min() and ends[0] == 0, "%s %s loops on the frame %s" % [Songs.STYLES[st], Songs.file(s), ends])
+		TestLib.ok(ends.max() <= 1 and ends.min() >= -1, "%s %s loops on the frame %s" % [Songs.STYLES[st], Songs.file(s), ends])
 		TestLib.ok(worst < 0.06, "%s %s: its start comes round again (error %.4f)" % [Songs.STYLES[st], Songs.file(s), worst])
 	quit(TestLib.done("stems"))

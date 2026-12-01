@@ -120,9 +120,14 @@ func wizard() -> void:
 	await send(A)
 	TestLib.eq(main.step, main.STEP_THEME, "then the theme")
 	TestLib.ok(main.audio.playing() and main.audio.song == 2, "the music plays on")
-	for k in 3:
-		await send(DOWN)
-	TestLib.eq([s.theme, main.theme_to], [3, 3], "the theme under the cursor is asked for")
+	main.tab = main.TAB_ALL
+	main.sel = 0
+	await send(DOWN)
+	await send(JOY_BUTTON_DPAD_RIGHT)
+	TestLib.eq([s.theme, main.rest_on], [3, 3], "two columns: the theme under the cursor is the one")
+	for k in 12:
+		await frames(1)
+	TestLib.eq(main.theme_to, 3, "and is asked for once the cursor rests")
 	TestLib.ok(await themed(3), "and shown")
 	await send(B)
 	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
@@ -148,12 +153,63 @@ func wizard() -> void:
 	await send(A)
 	await send(A)
 	await send(A)
-	main.sel = Themes.COUNT + 3
-	main.take_choice()
-	TestLib.eq([s.theme_cycle, s.theme_shuffle], [ThemeCycle.EVERY_10, true], "the cycles are in the theme step")
+	TestLib.eq(main.tab_list(main.tab)[main.sel], 3, "the cursor is where it was")
+	# the tabs
+	var R1 := JOY_BUTTON_RIGHT_SHOULDER
+	var L1 := JOY_BUTTON_LEFT_SHOULDER
+	s.favs = []
+	await send(JOY_BUTTON_X)
+	TestLib.eq(s.favs, [3], "X: a favourite")
+	await send(L1)
+	TestLib.eq([main.tab, main.items(), main.sel], [0, [Themes.NAMES[3]], 0], "L1: the favourites")
+	await send(JOY_BUTTON_X)
+	TestLib.eq([s.favs, main.items()], [[], []], "X again: not one any more")
+	await send(DOWN)
+	await send(A)
+	TestLib.eq([main.state, main.step, main.sel], [main.MENU, main.STEP_THEME, 0], "an empty list does nothing")
+	await send(R1)
+	var all_ := []
+	for g in Themes.GROUPS.size():
+		await send(R1)
+		TestLib.ok(main.tab == g + 2, "R1 goes through the groups")
+		for t: int in main.tab_list(main.tab):
+			all_.append(t)
+			TestLib.eq(Themes.GROUP[t], g, "a group's own")
+	all_.sort()
+	TestLib.eq(all_, range(Themes.COUNT), "every theme is in one group")
+	for k in 12:
+		await frames(1)
+	TestLib.eq([s.theme, main.theme_to], [3, 3], "going through the tabs picks nothing")
+	await send(R1)
+	TestLib.ok(main.on_cycle(), "then the cycle")
+	await send(JOY_BUTTON_DPAD_RIGHT)
+	await send(A)
+	TestLib.eq([s.theme_cycle, main.step], [ThemeCycle.EVERY_10, main.STEP_THEME], "right and A change its rows")
+	await send(DOWN)
+	s.favs = [2, 7]
+	await send(JOY_BUTTON_DPAD_RIGHT)
+	TestLib.eq([s.cycle_from, main.cycle.pool, s.pool()], [1, [2, 7], [2, 7]], "from the favourites")
+	await send(JOY_BUTTON_DPAD_RIGHT)
+	TestLib.eq([s.cycle_from, s.pool()], [2, Themes.in_group(0)], "from a group")
+	TestLib.ok(main.upcoming in s.pool(), "what comes next is one of them")
+	for k in 2:
+		await send(JOY_BUTTON_DPAD_LEFT)
+	await send(DOWN)
+	await send(JOY_BUTTON_DPAD_RIGHT)
+	TestLib.ok(s.theme_shuffle and s.cycle_from == 0, "and the order")
 	await send(B)
 	await send(A)
-	TestLib.eq(main.sel, Themes.COUNT + 3, "and remembered")
+	TestLib.ok(not main.on_cycle() and main.tab_list(main.tab)[main.sel] == main.theme_to, "coming to the step again: the theme, so A plays")
+	for k in 3:                                       # the lists, walked all over
+		main.tab = k * 3
+		main._to_theme()
+		for q in 40:
+			main.nav(["up", "down", "left", "right"][randi() % 4])
+			TestLib.ok(main.tab_list(main.tab).is_empty() or main.sel >= 0 and main.sel < main.tab_list(main.tab).size(), "the cursor stays in the list")
+	s.favs = []
+	s.theme = 3
+	main.picked = false
+	main.rest_on = -1
 	await send(JOY_BUTTON_START)
 	TestLib.eq(main.state, main.READY, "START begins at once")
 	main.go_menu()
@@ -374,14 +430,13 @@ func overdrive() -> void:
 func music() -> void:
 	var a: AudioDirector = main.audio
 	for i in Songs.count():
-		var sy := a.stream_of(i, i % Songs.STYLES.size())
-		TestLib.ok(sy != null, "song %d loads" % i)
-		if sy == null:
+		var four: Array = a.stream_of(i, i % Songs.STYLES.size())
+		TestLib.eq(four.size(), 4, "song %d loads" % i)
+		if four.size() < 4:
 			continue
-		var lens := []
-		for k in 4:
-			lens.append(sy.get_sync_stream(k).get_length())
-		TestLib.ok(lens.max() - lens.min() < 1e-9, "stems of %s the same length %s" % [Songs.file(i), lens])
+		for k in [1, 2, 3]:
+			var part: float = four[0].get_length() / four[k].get_length()
+			TestLib.ok(absf(part - roundf(part)) < 1e-9 and (part == 1.0 or part == 2.0), "%s: stem %d is all of the loop or half of it (%f)" % [Songs.file(i), k, part])
 	TestLib.eq(Songs.STYLES.size(), Themes.COUNT, "a style a theme")
 	TestLib.ok(a.loaded.size() <= AudioDirector.KEEP, "only a few songs stay loaded")
 	# the layers: in on the line the step is reached, out only at a line and after KEEP_BARS
@@ -418,7 +473,9 @@ func music() -> void:
 			TestLib.ok(k != null, "voice " + v)
 	for n: String in a.SHARED:
 		TestLib.ok(a.sfx[n] != null, "sfx " + n)
-	TestLib.eq([a.decks[0].pitch_scale, a.decks[1].pitch_scale], [1.0, 1.0], "the music's rate never moves")
+	for d: Array in a.decks:
+		for p: AudioStreamPlayer in d:
+			TestLib.eq(p.pitch_scale, 1.0, "the music's rate never moves")
 
 func themes() -> void:
 	for t in Themes.COUNT:
@@ -498,6 +555,28 @@ func cycling() -> void:
 	await play(Rules.ZEN)
 	await themed(2)
 	TestLib.eq(main.theme_now, 2, "OFF: back to the picked one")
+	# one picked by hand comes first, whatever the cycle
+	s.theme_cycle = ThemeCycle.EACH_GAME
+	main.go_menu()
+	main.go_step(main.STEP_THEME)
+	main.tab = main.TAB_ALL
+	main.sel = 8
+	main.take_choice()
+	await play(Rules.ZEN)
+	await themed(8)
+	TestLib.eq(main.theme_now, 8, "a theme picked by hand is where EACH GAME starts")
+	s.favs = [4, 11]
+	s.cycle_from = 1
+	for want in [11, 4, 11]:
+		await play(Rules.ZEN)
+		await themed(want)
+		TestLib.eq(main.theme_now, want, "EACH GAME, from the favourites")
+	s.cycle_from = 0
+	s.favs = []
+	s.theme_cycle = ThemeCycle.OFF
+	s.theme = 2
+	await play(Rules.ZEN)
+	await themed(2)
 	main.go_menu()
 	await frames(2)
 	for k in 120:
@@ -508,7 +587,8 @@ func cycling() -> void:
 		main.ask_theme(t)
 		await frames(1)
 		seen.append(main.theme_now)
-	TestLib.ok(await themed(2) and not seen.has(9), "a cursor moving on: only the last is shown")
+	var got := await themed(2)
+	TestLib.ok(got and not seen.has(14) and not seen.has(7), "a cursor moving on: only the last is shown %s %s" % [seen, got])
 	for k in 200:
 		await frames(1)
 	TestLib.ok(main.view.built.size() <= BoardView.RESIDENT and main.view.trash.is_empty(), "and the others are let go")
