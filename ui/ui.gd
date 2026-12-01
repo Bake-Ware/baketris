@@ -424,7 +424,7 @@ func _crumbs(y: float) -> void:
 			M.STEP_THEME: v = Themes.NAMES[M.rest_on if M.rest_on >= 0 else M.theme_to] + (" +" if M.settings.theme_cycle else "")
 		var w := (640.0 - 8.0 * (all.size() - 1)) / all.size()
 		var on := i == at
-		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else Color(0.02, 0.02, 0.03, 0.62), 8)
+		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else col("out", 0.75) if inked() else Color(0.02, 0.02, 0.03, 0.62), 8)
 		var dark := on_accent()
 		txt(M.STEP_NAMES[all[i]], x + w * 0.5 - 7, y + 18, 15, dark if on else col("text", 0.6), 1)
 		var sz := 21

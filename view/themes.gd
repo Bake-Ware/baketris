@@ -1,6 +1,6 @@
 class_name Themes
 extends RefCounted
-## Twenty themes (seven in themes_more.gd, seven in themes_new.gd), each its own block shape and material, lights, sky, surroundings, motes,
+## Sixty-five themes (the first twenty here, in themes_more.gd and themes_new.gd, the rest in themes_b1.gd on), each its own block shape and material, lights, sky, surroundings, motes,
 ## particles, well and UI. build() makes one under a Node3D; the shaders follow the
 ## global uniforms heat (the energy), beat and armed.
 
@@ -449,6 +449,7 @@ static func _sky(env: Environment, shader: String, params := {}, ambient := 0.5)
 static func _mesh(root: Node3D, mesh: Mesh, mat: Material, at := Vector3.ZERO, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	mesh.get_rid()                             # made now, on the worker, not when it is first in the scene
 	mi.material_override = mat
 	mi.position = at
 	mi.rotation = rot

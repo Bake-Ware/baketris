@@ -7,7 +7,7 @@ It is the Baketris from the Rook Deck app, on its own and in 3D.
 
 | Mode | |
 |---|---|
-| **BAKETRIS** | A 4-line clear blows every block left off the stack. They tumble and land as the new stack; rows they fill clear, and may blast again (two blasts in a row at most). Levels as in Marathon, no line limit. |
+| **BAKETRIS** | A 4-line clear blows every block left off the stack. They tumble and land as the new stack; rows clear in the air as they fill, and four at once blast again (five blasts in a row at most). Levels as in Marathon, no line limit. |
 | **ZEN** | The BAKETRIS blast too, endless at the level-1 speed. No levels, goal or timer. Topping out clears the well with a soft blast and play goes on. |
 | **MARATHON** | 150 lines, faster every ten. |
 | **SPRINT** | 40 lines against the clock. |
@@ -41,22 +41,31 @@ Menus: A picks, B goes back, left and right change. Settings and bests are in `~
 
 ## Themes
 
-GARAGE (painted crates, brick and a swinging lamp), NEON (tubes, rings, a grid floor), FORGE (cracked crust over a
-lava field), GLACIER (ice, snow, aurora), VOXEL TUBE (27-cube blocks behind a CRT), TOYBOX (wooden blocks, daylight),
-ABYSS (glowing shells, kelp, jellyfish), PAPER (folded blocks, cut-out mountains), CLOCKWORK (enamelled brass among
-turning gears), CIRCUIT (chips on a board), TEMPLE (carved stone in a jungle), BAKERY (iced buns, an oven), COSMOS (cut
-gems, a ringed planet), STORM (glazed blocks in copper, rain and lightning), PINBALL (lit plastic and chrome), HIVE
-(honey in wax), GARDEN (lacquer and gold at dusk), DISCO (mirror tiles), CATHEDRAL (stained glass in stone), DESERT
-(glazed tiles, dunes). Each has its own sounds and its own style of music.
+Sixty-five, each with its own blocks, surroundings, full-screen pass, sounds and style of music, in nine groups:
 
-**THEME CYCLE**: OFF (the picked theme), EACH GAME (the next one every new game), EVERY 10 LINES (changes in play: the
-surroundings fade over, the well and the piece never). **CYCLE ORDER**: IN ORDER, or SHUFFLE (all of them before any
-comes again). Every theme is built while the game starts and kept, so a change costs nothing; the music crosses to the
-new theme's style at the next bar line, at the same place in the song.
+| Group | |
+|---|---|
+| MACHINES | VOXEL TUBE, CIRCUIT, 8-BIT, 16-BIT, 32-BIT, 64-BIT, DOT LCD, TERMINAL, NIXIE, DESKTOP |
+| PAGES & PAINT | PAPER, COMIC, CLAY, TOON, INVENTOR, OILS, E-INK, SCRIBBLES |
+| MATERIALS | FORGE, GLACIER, CLOCKWORK, HIVE, FUZZY, MARBLES, JEWELS |
+| PLACES | GARAGE, ABYSS, TEMPLE, STORM, GARDEN, CATHEDRAL, DESERT, ALIEN WORLD, METROPOLIS |
+| SCIENCE | COSMOS, FRACTAL, PLANCK, AMOEBA, QUANTUM |
+| SCREENS | NEON, DISCO, RETROWAVE, SQUIGGLE, VIDEO HOUR, CYBERPUNK, GLITCH, CHAT, MEMES, HOLOGRAM |
+| CREATURES & NIGHT | KAIJU, BLACK SUN, ZOMBIES, PREHISTORY, WITCHCRAFT |
+| PLAY & PARTY | TOYBOX, BAKERY, PINBALL, STUDS, CARDS, POPCORN |
+| SEASONS | CHRISTMAS, HALLOWEEN, NEW YEAR, LUNAR NEW YEAR, SUMMER |
+
+All original: eras, materials and genres, not anybody's brands, characters or pictures. In the THEME step L1 and R1 change
+the group (favourites, all, the groups, the cycle), X marks a favourite.
+
+**THEME CYCLE**: OFF (the picked theme), EACH GAME, EVERY 10 LINES; FROM all of them, the favourites or a group; IN ORDER
+or SHUFFLE. A theme is loaded when it is wanted (a cycle's next one ahead of time), four stay in memory. One turns into the
+next in 1.3 s, the blocks in place, the middle of it on the music's bar line, where the music crosses to the new style.
+A new install compiles each theme's shaders the first time; the menu does that by itself while nothing is pressed.
 
 ## Install on the Deck
 
-    tar xf baketris-deck-1.2.0.tar.gz && baketris/install.sh
+    tar xf baketris-deck-1.3.0.tar.gz && baketris/install.sh
 
 It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
 so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
@@ -80,14 +89,15 @@ Tests (headless, no display):
     godot --headless --path . -s tests/test_stems.gd                     # the stems: lengths, loops
     godot --headless --path . -s tests/test_music.gd                     # styles crossing, in real time
 
-`tests/shots.gd`, `tests/perf.gd`, `tests/perf_switch.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
+`tests/shots.gd`, `tests/perf.gd`, `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
 display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
 
 ## How it is put together
 
 - `core/`: `rules.gd` (rules.py, itself Game.java, in GDScript), `energy.gd`, `smash.gd`, `theme_cycle.gd`, `songs.gd`, `blast.gd` (Jolt bodies on the
   physics server), `session.gd` (a game in play, no drawing), `settings.gd`, `bot.gd` (plays behind the menu and in the soak test)
-- `view/`: `board_view.gd`, `themes.gd`, `themes_more.gd`, `themes_new.gd`, `block_mesh.gd`, the shaders. `ui/`: the HUD and menus. `audio/`: sound.
+- `view/`: `board_view.gd`, `themes.gd` (the table), `themes_more.gd`, `themes_new.gd`, `themes_b1.gd` to `themes_b9.gd` (five each), `kit.gd`, `block_mesh.gd`,
+  the shaders (`block_*`, `back_*`, `pass_*`; `morph.gdshader`). `ui/`: the HUD and menus. `audio/`: sound.
 - Renderer: Godot's Mobile (Vulkan), 2x MSAA, one shadowed sun, glow.
 
 ## How the audio was made
@@ -95,13 +105,13 @@ display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
 Everything is synthesised here; nothing is taken from any game.
 
 - **Music** (`tools/make_music.py`, `tools/music/`; numpy, ffmpeg): twelve melodies, each arranged and synthesised in
-  twenty styles, one a theme: its own instruments, kit, playing and room (`styles.py`; GARAGE, the grunge, is `garage.py`).
-  Each of those is four stems of exactly the same length at 48 kHz, the same length in every style of a song: `base`
-  always plays; CHARGED adds `bass2`, SURGING `gtr2`, OVERDRIVE `lead`, on bar lines with a 120 ms fade, sample-locked in
-  an AudioStreamSynchronized. A change of theme crosses two of those over, started in step. No tempo, pitch or filter
+  sixty-five styles, one a theme: its own instruments, kit, playing and room (`styles.py`, `styles_more.py`; GARAGE, the
+  grunge, is `garage.py`). Each of those is four stems, the base the same length in every style of a song, the others that
+  long or exactly half of it: `base` always plays; CHARGED adds `bass2`, SURGING `gtr2`, OVERDRIVE `lead`, on bar lines with a 120 ms fade, sample-locked
+  (four players started in one mix). A change of theme crosses two of those over, started in step. No tempo, pitch or filter
   changes ever. Every stem and layer combination is measured and every added note checked against its bar:
   `assets/music/report.json`; how far apart the styles are: `python3 tools/music/compare.py`.
-- **Effects** (`tools/make_sfx.py`; numpy): ten a theme, and the shared ones.
+- **Effects** (`tools/make_sfx.py`; numpy): ten a theme (`sfx_more.py` from the 21st on), and the shared ones.
 - **Announcer** (`tools/make_announcer.py`; Piper, ffmpeg): Piper's en_US "joe" medium voice, pitched down and
   processed, mastered to about -11 LUFS. Loudness before and after: `assets/voice/README`.
 

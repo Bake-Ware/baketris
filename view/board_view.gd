@@ -54,6 +54,7 @@ var armed_s := 0.0
 var beat := 0.0                     # set by main from the music
 var menu_k := 1.0                   # 1: the menu's camera, 0: the game's
 var menu_to := 1.0
+var backs_moved := false
 var show_ghost := true
 var show_piece := true
 var shake_m := 1.0
@@ -361,10 +362,14 @@ func _assemble(t: int) -> Dictionary:
 	b.fx = fx
 	b.chunk_p = Themes.shader_mat("particle", {"grav": fx.grav, "drag": 0.5, "floor_y": -1.4, "spin": 10.0, "stretch": false})
 	b.chunk_mesh = Themes.chunk_mesh(t)
+	b.chunk_mesh.get_rid()
 	b.chunk_m = Themes.shader_mat("chunk", {"emis": fx.emis, "metal": fx.metal, "rough": 0.45})
 	b.spark_p = Themes.shader_mat("particle", {"grav": fx.sgrav, "drag": 2.0, "floor_y": -3.0, "stretch": true})
 	b.spark_m = Themes.shader_mat("spark", {"power": fx.spower})
 	_build_well(t, b)
+	b.backs = b.root.get_children().filter(func(n: Node) -> bool: return n.has_meta("back"))
+	for n: Node3D in b.backs:
+		n.set_meta("at", n.transform)
 	b.mats = [b.stack, b.piece, b.mini] + b.well_mats
 	b.waiting = []                       # [parent, child]: to be put in, a few a frame
 	for p: Node3D in [b.root, b.well]:
@@ -1108,6 +1113,14 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
 	cam.rotate_object_local(Vector3.UP, sway_a.y)
 	theme_root.position = lurch
+	if menu_k > 0.0 or backs_moved:                    # a picture behind everything turns to the menu's camera
+		backs_moved = menu_k > 0.0
+		var mk := smoothstep(0.0, 1.0, menu_k)
+		for n: Node3D in built[theme].backs if built.has(theme) else []:
+			var at: Transform3D = n.get_meta("at")
+			var far := (24.4 - at.origin.z) * lerpf(1.0, 1.45, mk)
+			var to := Transform3D(cam.global_basis.orthonormalized().scaled(Vector3.ONE * 1.45 * 1.06), cam.global_position - cam.global_basis.z.normalized() * far)
+			n.transform = at.interpolate_with(to, mk)
 
 
 func _noise(k: float) -> float:

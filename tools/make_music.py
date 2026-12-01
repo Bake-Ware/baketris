@@ -1,6 +1,6 @@
 """Baketris's music. Twelve public-domain melodies (tools/music/songs.py), each arranged and
-synthesised in twenty styles, one a theme (styles.py; GARAGE's is garage.py), and each of
-those in four loop-aligned stems of exactly the same length (48 kHz):
+synthesised in sixty-five styles, one a theme (styles.py, styles_more.py; GARAGE's is garage.py),
+and each of those in four loop-aligned stems, the added three going once through the song:
 
   base   always plays           bass2  CHARGED adds it
   gtr2   SURGING adds it        lead   OVERDRIVE adds it
