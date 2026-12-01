@@ -21,7 +21,7 @@ func _initialize() -> void:
 		await process_frame
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
-	var only := OS.get_cmdline_user_args()[2].split(",") if OS.get_cmdline_user_args().size() > 2 else []
+	var only: Array = Array(OS.get_cmdline_user_args()[2].split(",")) if OS.get_cmdline_user_args().size() > 2 else []
 	for t in Themes.COUNT:
 		if only and not str(t) in only:
 			continue
