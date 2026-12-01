@@ -28,7 +28,7 @@ void fragment() {
 	c += vec3(0.10, 0.85, 0.40) * on * 0.30 * (1.0 - w) * (0.8 + 0.25 * heat + 0.3 * beat * heat * 0.4);
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 6.0 : 13.0) / R, 0.0).rgb - 0.42, 0.0); }
-	c += s * vec3(0.05, 0.10, 0.065);
+	c += s * vec3(0.05, 0.10, 0.065) * mix(1.0, 0.3, w);
 	float l = lum(c);
 	c = mix(c, c * mix(vec3(0.75, 1.10, 0.85), vec3(0.95, 1.06, 0.98), l), 0.55 * (1.0 - w));
 	c *= 0.95 + 0.05 * step(0.5, fract(px.y * 0.25));

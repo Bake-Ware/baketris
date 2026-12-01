@@ -28,6 +28,6 @@ void fragment() {
 	c = mix(c, c * vec3(1.08, 0.98, 0.78), 0.6 * (1.0 - w));
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 6.0 : 13.0) / R, 0.0).rgb - 0.6, 0.0); }
-	c += s * vec3(0.07, 0.05, 0.018);
+	c += s * vec3(0.07, 0.05, 0.018) * mix(1.0, 0.3, w);
 	COLOR = vec4(c, 1.0);
 }

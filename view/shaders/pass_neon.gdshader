@@ -13,7 +13,7 @@ void fragment() {
 	vec3 h = textureLod(hist, uv + (uv - 0.5) * 0.010, 0.0).rgb;
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 9.0 : 20.0) / R, 0.0).rgb - 0.35, 0.0); }
-	c += s * 0.085 * (1.0 + 0.25 * heat) * mix(1.0, 0.6, w);
+	c += s * 0.085 * (1.0 + 0.25 * heat) * mix(1.0, 0.25, w);
 	c = max(c, h * vec3(0.62, 0.45, 0.70) * (1.0 - w) * (0.7 + 0.1 * heat));
 	vec2 d = (uv - 0.5) * vec2(1.6, 1.0);
 	vec2 ab = d * 0.0022 * (1.0 + beat * heat * 0.5) * (1.0 - 0.7 * w);

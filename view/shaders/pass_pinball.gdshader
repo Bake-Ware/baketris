@@ -12,7 +12,7 @@ void fragment() {
 	c = textureLod(TEXTURE, uv, 0.0).rgb;
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 7.0 : 15.0) / R, 0.0).rgb - 0.55, 0.0); }
-	c += s * 0.075 * mix(1.0, 0.6, w);
+	c += s * 0.075 * mix(1.0, 0.25, w);
 	vec2 e = min(px, R - px);
 	float d = min(e.x, e.y);
 	float along = e.y < e.x ? px.x : px.y + 1280.0;
