@@ -4,7 +4,7 @@ extends Node
 enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
-const ROWS := ["THEME", "THEME CYCLE", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "TEST VOICE",
+const ROWS := ["THEME", "THEME CYCLE", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME }       # the start-game wizard (state MENU)
 const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME"]
@@ -12,12 +12,14 @@ const CYCLE_ITEMS := [[ThemeCycle.EACH_GAME, false, "NEXT ONE EACH GAME"], [Them
 	[ThemeCycle.EACH_GAME, true, "SHUFFLE EACH GAME"], [ThemeCycle.EVERY_10, true, "SHUFFLE EVERY 10 LINES"]]
 const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
 const OVER_ITEMS := ["AGAIN", "MENU"]
-const TEST_CALLS := [["overdrive"], ["baketris"], ["triple", "combo"], ["tspin", "backtoback"], ["double", "megacombo"], ["allclear"], ["blast"], ["single"]]
+const TEST_CALLS := ["baketris", "overdrive", "charged", "surging", "almost", "smash", "cascade2", "cascade5", "danger", "levelup", "start", "newbest", "allclear"]
 const PAD := {JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right", JOY_BUTTON_DPAD_DOWN: "soft", JOY_BUTTON_DPAD_UP: "hard_up",
 	JOY_BUTTON_A: "cw", JOY_BUTTON_B: "ccw", JOY_BUTTON_Y: "180", JOY_BUTTON_X: "hold", JOY_BUTTON_LEFT_SHOULDER: "hold",
 	JOY_BUTTON_RIGHT_SHOULDER: "hold", JOY_BUTTON_START: "pause", JOY_BUTTON_BACK: "pause"}
 const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "soft", KEY_UP: "hard", KEY_SPACE: "hard", KEY_X: "cw",
 	KEY_ENTER: "cw", KEY_Z: "ccw", KEY_CTRL: "ccw", KEY_A: "180", KEY_C: "hold", KEY_SHIFT: "hold", KEY_ESCAPE: "pause", KEY_P: "pause"}
+const ALMOST := 0.86                   # the meter's last stretch
+const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.55, 1.0]
 
 var settings := Settings.new()
@@ -51,6 +53,12 @@ var nav_t := 0.0
 var pad_dev := 0
 var moved_snd := false
 var demo := false
+var fresh_game := false
+var said_hundred := false
+var said_ten := false
+var almost := false
+var danger := false
+var ultra_left := 0.0
 var quitting := false
 
 
@@ -277,6 +285,14 @@ func start_game(m: int) -> void:
 	settings.mode = m
 	settings.save()
 	ses.game.start_level = settings.start_level
+	fresh_game = true
+	said_hundred = settings.start_level > 10 and m == Rules.MARATHON
+	said_ten = false
+	almost = false
+	danger = false
+	ultra_left = Rules.ULTRA_MS
+	audio.hush()
+	audio.said_at.clear()
 	ses.start(m, int(Time.get_unix_time_from_system() * 1000000.0))
 	view.reset_fx()
 	ui.clear()
@@ -357,9 +373,13 @@ func _process(delta: float) -> void:
 				state = PLAY
 				ses.go()
 				audio.pause_music(false)
+				if fresh_game:
+					fresh_game = false
+					audio.say("start")
 		PLAY:
 			ses.tick(ms)
 			audio.want_layers = ses.heat
+			_watch(dt)
 		OVER:
 			over_t += dt
 		MENU, SETTINGS, CONTROLS:
@@ -439,16 +459,55 @@ func _on_locked(i: Dictionary) -> void:
 
 
 func _call(i: Dictionary) -> void:
-	var m: Variant = null
+	var lines: Array = []
 	if i.pc:
-		m = "allclear"
-	elif i.spin:
-		m = "tspin"
-	elif i.cleared > 0:
-		m = ["", "single", "double", "triple", "baketris"][mini(i.cleared, 4)]
-	if m == null or (audio.voice_q.has("overdrive")):
-		return
-	audio.say([m, "backtoback" if i.b2b else null, "megacombo" if i.combo >= 5 else "combo" if i.combo >= 2 else null])
+		lines.append("allclear")
+	if i.spin:
+		lines.append("tspin")
+	if i.cleared > 0 and not i.get("cascade", false):
+		lines.append(["", "single", "double", "triple", "baketris"][mini(i.cleared, 4)])
+	if i.b2b:
+		lines.append("backtoback")
+	if i.combo >= 2:
+		lines.append("megacombo" if i.combo >= 5 else "combo")
+	if i.level_up:
+		lines.append("levelup")
+	if mode == Rules.MARATHON and ses.game.lines >= 100 and said_hundred == false:
+		said_hundred = true
+		lines.append("hundred")
+	if mode == Rules.SPRINT and ses.game.lines >= Rules.SPRINT_LINES - 10 and not said_ten:
+		said_ten = true
+		lines.append("tenlines")
+	audio.say_best(lines)
+
+
+## The lines that are about how things stand, every frame in play.
+func _watch(_dt: float) -> void:
+	var g := ses.game
+	if mode == Rules.ULTRA:
+		var was := ultra_left
+		ultra_left = Rules.ULTRA_MS - g.time_ms
+		for d: Array in [[30000.0, "thirty"], [10000.0, "ten"]]:
+			if was > d[0] and ultra_left <= d[0]:
+				audio.say(d[1])
+	if settings.energy and not ses.energy.full:
+		var e := ses.energy.e
+		if e >= ALMOST and not almost:
+			almost = true
+			audio.say("almost")
+		elif e < ALMOST - 0.12:
+			almost = false
+	if not ses.busy():
+		var top := 0
+		for i in range(g.grid.size() - 1, -1, -1):
+			if g.grid[i]:
+				top = i / Rules.W + 1
+				break
+		if top >= DANGER and not danger:
+			danger = true
+			audio.say("danger")
+		elif top <= DANGER - 4:
+			danger = false
 
 
 func _on_step(step: int, up: bool) -> void:
@@ -458,19 +517,22 @@ func _on_step(step: int, up: bool) -> void:
 		_snd("level", 0.45)
 		if step < 3:
 			ui.toast(Energy.NAMES[step])
+			audio.say("charged" if step == 1 else "surging")
 
 
 func _on_overdrive(is_armed: bool) -> void:
 	if demo:
 		return
 	ui.banner("OVERDRIVE", "SMASH ARMED: HARD DROP" if is_armed else "")
-	audio.call_overdrive()
+	audio.say("overdrive")
 	_snd("armed", 0.9)
 	buzz(3)
 
 
 func _on_smash(i: Dictionary) -> void:
 	_snd("smash", 0.9)
+	if not demo:
+		audio.say("smash")
 	audio.boom(1.2)
 	buzz(5)
 	if not demo:
@@ -484,7 +546,7 @@ func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
 	_snd("blast", 0.9, 1.0 if chain <= 1 else 1.12)
 	buzz(3)
 	if chain >= 2 and not demo:
-		audio.say(["blast"])
+		audio.say("cascade%d" % mini(chain, 5))
 		ui.pop([["CHAIN BLAST", Themes.ui(theme_now, "hot")]], 1.5, false)
 
 
@@ -496,6 +558,7 @@ func _on_landed(m: Array) -> void:
 
 func _on_zen() -> void:
 	if not demo:
+		audio.say("zen")
 		ui.pop([["BREATHE", Themes.ui(theme_now, "accent")]], 1.8, false)
 
 
@@ -510,6 +573,7 @@ func _on_end(win: bool) -> void:
 	settings.save()
 	new_best = settings.take(mode, ses.game.score, ses.game.time_ms, win)
 	audio.play("win" if win else "over", 1.0)
+	audio.say("newbest" if new_best else "finished" if win else "over")
 	buzz(2 if win else 4)
 
 
@@ -807,6 +871,7 @@ func value(row: String) -> String:
 		"EFFECTS VOLUME": return pct.call(settings.vol_sfx)
 		"ANNOUNCER": return on.call(settings.announcer)
 		"ANNOUNCER VOLUME": return pct.call(settings.vol_voice)
+		"BAKETRIS CALL": return ["A", "B", "C"][settings.call_take]
 		"TEST VOICE": return "PRESS A"
 		"ENERGY": return on.call(settings.energy)
 		"OVERDRIVE SMASH": return "ALL MODES" if settings.smash_all else "BAKETRIS + ZEN"
@@ -850,10 +915,14 @@ func adjust(d: int) -> void:
 		"ANNOUNCER":
 			s.announcer = not s.announcer
 			if s.announcer:
-				audio.say(["baketris"])
+				audio.say("baketris")
 		"ANNOUNCER VOLUME":
 			s.vol_voice = clampi(s.vol_voice + d, 1, 10)
-			audio.say(["single"], true)
+			audio.say("single", true)
+		"BAKETRIS CALL":
+			s.call_take = posmod(s.call_take + d, 3)
+			audio.say("baketris", true)
+			return
 		"TEST VOICE":
 			test_call = (test_call + 1) % TEST_CALLS.size()
 			audio.say(TEST_CALLS[test_call], true)

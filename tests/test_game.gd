@@ -283,8 +283,8 @@ func fill_meter() -> void:
 func overdrive() -> void:
 	await play(Rules.BAKETRIS)
 	var a: AudioDirector = main.audio
+	a.hush()
 	a.log_.clear()
-	a.over_cd = 0.0
 	fill_meter()
 	await frames(2)
 	TestLib.ok(a.log_.has("say:overdrive") and a.log_.has("armed"), "entering OVERDRIVE: the call")
@@ -295,20 +295,80 @@ func overdrive() -> void:
 	await frames(2)
 	TestLib.eq(a.log_.count("say:overdrive"), 1, "not again within the cooldown")
 	TestLib.ok(main.ses.smash.armed, "but the smash is armed all the same")
-	await frames(60 * 12)
+	await frames(60 * 13)
 	main.ses.energy.spend()
 	await frames(2)
 	fill_meter()
 	await frames(2)
 	TestLib.eq(a.log_.count("say:overdrive"), 2, "again after it")
-	a.over_cd = 0.0
+	a.hush()
 	main.settings.announcer = false
-	TestLib.ok(not a.call_overdrive(), "ANNOUNCER off: no call")
+	TestLib.ok(not a.say("baketris"), "ANNOUNCER off: no call")
 	main.settings.announcer = true
 	await play(Rules.MARATHON)
 	fill_meter()
 	await frames(2)
 	TestLib.ok(not main.ses.smash.armed and main.ui.ban_sub == "", "Marathon: announced, not armed")
+	# one line at a time, now or never
+	a.hush()
+	a.said_at.clear()
+	a.log_.clear()
+	for l in ["single", "double", "triple", "combo"]:
+		TestLib.ok(a.say(l), l + " cuts in on the one before")
+		await frames(2)
+		TestLib.ok(a.saying == l and a.speaking(), "and is the one being said")
+	TestLib.ok(a.say("baketris"), "a big one cuts in")
+	for l in ["single", "charged", "combo", "surging", "levelup", "tspin", "danger"]:
+		TestLib.ok(not a.say(l), l + " does not cut a big one")
+	TestLib.eq(a.saying, "baketris", "it is still that")
+	TestLib.ok(a.say("smash") and a.say("cascade3") and not a.say("cascade2") and a.say("overdrive"), "a bigger one does, a lesser one not")
+	for k in 60 * 5:
+		await frames(1)
+	TestLib.ok(not a.speaking() and a.log_.count("say:single") == 1 and not a.log_.has("say:danger"), "what was dropped is never said late")
+	var fading := 0
+	a.say("double")
+	await frames(6)
+	a.say("triple")
+	await frames(1)
+	for m in a.mouths:
+		fading += int(m.playing)
+	TestLib.ok(fading == 2, "the cut line fades under the new one")
+	await frames(4)
+	TestLib.ok(a.mouths[1 - a.mouth].playing == false, "for an instant")
+	a.hush()
+	a.said_at.clear()
+	# the meter's lines do not chatter
+	a.log_.clear()
+	for k in 40:
+		main.ses.energy.full = false
+		main.ses.energy.e = 0.26 if k % 2 else 0.24
+		await frames(3)
+	TestLib.eq(a.log_.count("say:charged"), 1, "hovering on CHARGED is called once")
+	main.ses.energy.e = 0.9
+	await frames(3)
+	TestLib.ok(a.log_.has("say:surging") or a.log_.has("say:almost"), "the last stretch")
+	var took := {}
+	for k in 12:
+		a.said_at.clear()
+		a.hush()
+		a.say("start")
+		TestLib.ok(a.last_take["start"] != took.get("last", -1), "never the same take twice running")
+		took["last"] = a.last_take["start"]
+	for k in 3:
+		main.settings.call_take = k
+		a.say("baketris", true)
+		TestLib.eq(a.mouths[a.mouth].stream, a.voices["baketris"][k], "BAKETRIS CALL picks its take")
+	main.settings.call_take = 0
+	a.hush()
+	a.said_at.clear()
+	a.log_.clear()
+	for i in 17 * 10:
+		main.ses.game.grid[i] = 1 if i % 10 else 0
+	await frames(3)
+	TestLib.ok(a.log_.has("say:danger"), "near the top: danger")
+	await frames(200)
+	a.hush()
+	TestLib.eq(a.log_.count("say:danger"), 1, "once")
 	main.go_menu()
 
 func music() -> void:
@@ -351,10 +411,11 @@ func music() -> void:
 	TestLib.eq(a.layer_on, [true, true, true, true], "for two bars")
 	a.on_bar()
 	TestLib.eq(a.layer_on, [true, false, false, false], "and out on a line, not cut")
-	TestLib.ok(AudioServer.get_bus_index("Voice") > 0 and a.voice.bus == "Voice", "the announcer has its own bus")
+	TestLib.ok(AudioServer.get_bus_index("Voice") > 0 and a.mouths[0].bus == "Voice", "the announcer has its own bus")
 	TestLib.ok(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) >= 3.0, "hotter by default")
-	for v: String in a.VOICES:
-		TestLib.ok(a.voices[v] != null, "voice " + v)
+	for v: String in a.LINES:
+		for k: AudioStream in a.voices[v]:
+			TestLib.ok(k != null, "voice " + v)
 	for n: String in a.SHARED:
 		TestLib.ok(a.sfx[n] != null, "sfx " + n)
 	TestLib.eq([a.decks[0].pitch_scale, a.decks[1].pitch_scale], [1.0, 1.0], "the music's rate never moves")

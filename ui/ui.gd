@@ -445,7 +445,7 @@ func _step_theme() -> void:
 func _settings() -> void:
 	panel(Rect2(48, 30, 640, 744))
 	txt("SETTINGS", 80, 84, 46, col("accent"), 0, HEAVY)
-	var y := 122.0
+	var y := 118.0
 	for i in main.ROWS.size():
 		var on: bool = i == main.sel
 		var row: String = main.ROWS[i]
@@ -456,7 +456,7 @@ func _settings() -> void:
 		var v: String = main.value(row)
 		if v != "":
 			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
-		y += 33
+		y += 31
 	txt("B  BACK", size.x - 40, 776, 20, Color(1, 1, 1, 0.75), 2, SEMI, 6)
 
 

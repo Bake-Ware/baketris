@@ -8,7 +8,18 @@ extends Node
 const RATE := 48000.0
 const SFX := ["move", "rot", "hold", "lock", "hard", "c1", "c2", "c3", "c4", "kaboom"]
 const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen"]
-const VOICES := ["single", "double", "triple", "baketris", "tspin", "combo", "megacombo", "backtoback", "allclear", "blast", "overdrive"]
+## The announcer's lines: how important (a BIG one is not cut short by a lesser), how many takes
+## there are, and how long (s) before the same line may be said again.
+const BIG := 70
+const LINES := {
+	"over": [100, 2, 0.0], "finished": [100, 2, 0.0], "newbest": [100, 2, 0.0], "zen": [98, 1, 0.0], "start": [30, 3, 0.0],
+	"overdrive": [95, 2, 12.0], "cascade5": [94, 1, 0.0], "cascade4": [93, 1, 0.0], "cascade3": [92, 1, 0.0], "cascade2": [91, 1, 0.0],
+	"smash": [90, 3, 0.0], "baketris": [88, 1, 0.0], "allclear": [86, 2, 0.0], "hundred": [80, 1, 0.0], "thirty": [78, 1, 0.0], "ten": [78, 1, 0.0],
+	"tenlines": [76, 1, 0.0], "danger": [72, 3, 15.0], "backtoback": [64, 1, 0.0], "tspin": [62, 2, 0.0], "megacombo": [60, 1, 4.0],
+	"triple": [54, 2, 0.0], "levelup": [50, 2, 0.0], "almost": [48, 3, 14.0], "surging": [44, 3, 14.0], "combo": [40, 2, 3.0],
+	"double": [36, 2, 0.0], "charged": [32, 3, 14.0], "single": [20, 2, 0.0]}
+const CUT := 0.03                        # s: the fade of a line that is cut
+const TAIL := 0.35                       # s: this near its end a line no longer holds the floor
 const STEMS := Songs.STEMS
 const XFADE := 0.30                      # s: one style into another, from the bar line
 const RESAMPLE := 128.0 / RATE           # an Ogg stream's read-ahead in the engine
@@ -27,8 +38,12 @@ var sfx_order: Array = []
 var voices := {}
 var players: Array[AudioStreamPlayer] = []
 var next_p := 0
-var voice := AudioStreamPlayer.new()
-var voice_q: Array[String] = []
+var mouths: Array[AudioStreamPlayer] = []  # two: the line being said, and the one it cut fading
+var mouth := 0
+var saying := ""                         # the line being said
+var said_at := {}                        # line -> when (s)
+var last_take := {}
+var voice_t := 0.0
 var decks: Array[AudioStreamPlayer] = []  # two: the style that plays, and the one it is crossing to
 var syncs: Array = [null, null]
 var deck := 0
@@ -58,7 +73,6 @@ var cycle := false
 var loops := 0
 var last_pos := 0.0
 var beat := 0.0
-var over_cd := 0.0                       # the OVERDRIVE call's cooldown
 var log_: Array = []                     # what was asked for (the tests read it)
 var muted := false
 
@@ -81,15 +95,27 @@ func _ready() -> void:
 		p.bus = "Sfx"
 		add_child(p)
 		players.append(p)
-	voice.bus = "Voice"
-	add_child(voice)
+	for k in 2:
+		var v := AudioStreamPlayer.new()
+		v.bus = "Voice"
+		add_child(v)
+		mouths.append(v)
 	for k in 2:
 		var m := AudioStreamPlayer.new()
 		m.bus = "Music"
 		add_child(m)
 		decks.append(m)
-	for v: String in VOICES:
-		voices[v] = _load("res://assets/voice/%s.ogg" % v)
+	for v: String in LINES:
+		var takes := []
+		if v == "baketris":
+			for k in ["a", "b", "c"]:
+				takes.append(_load("res://assets/voice/baketris_%s.ogg" % k))
+		elif LINES[v][1] == 1:
+			takes.append(_load("res://assets/voice/%s.ogg" % v))
+		else:
+			for k in int(LINES[v][1]):
+				takes.append(_load("res://assets/voice/%s_%d.ogg" % [v, k + 1]))
+		voices[v] = takes
 	for n: String in SHARED:
 		sfx[n] = _load("res://assets/sfx/%s.wav" % n)
 	apply()
@@ -168,26 +194,66 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 
 
 # -- the announcer ---------------------------------------------------------------------------
-## Says these one after the other. A new call replaces what is queued, not what is being said.
-func say(names: Array, force := false) -> void:
-	if muted or not (settings.announcer or force):
-		return
-	voice_q.clear()
-	for n: Variant in names:
-		if n != null and voices.get(n) != null and voice_q.size() < 3:
-			voice_q.append(n)
-			log_.append("say:" + str(n))
+func speaking() -> bool:
+	return mouths[mouth].playing
 
 
-## The OVERDRIVE call: at once, over whatever is being said; never twice in 12 s.
-func call_overdrive() -> bool:
-	if over_cd > 0 or muted or not settings.announcer:
+## How much of the line being said is left (s).
+func left() -> float:
+	var m := mouths[mouth]
+	return m.stream.get_length() - m.get_playback_position() if m.playing else 0.0
+
+
+## Says a line now, or not at all: it cuts in on the one being said, unless that is a big one
+## and this is less; nothing waits. True if it is said.
+func say(line: String, force := false) -> bool:
+	if muted or not (settings.announcer or force) or not LINES.has(line):
 		return false
-	over_cd = 12.0
-	voice_q.clear()
-	voice.stop()
-	say(["overdrive"])
+	var p: int = LINES[line][0]
+	if not force:
+		if voice_t - said_at.get(line, -1000.0) < LINES[line][2]:
+			return false
+		if speaking() and saying != "" and LINES[saying][0] >= BIG and p < LINES[saying][0] and left() > TAIL:
+			return false
+	var takes: Array = voices[line]
+	var k := 0
+	if line == "baketris":
+		k = settings.call_take
+	elif takes.size() > 1:
+		k = randi() % takes.size()
+		if k == last_take.get(line, -1):
+			k = (k + 1) % takes.size()
+	last_take[line] = k
+	if takes[k] == null:
+		return false
+	if speaking():
+		var old := mouths[mouth]
+		create_tween().tween_property(old, "volume_linear", 0.0, CUT).finished.connect(old.stop)
+		mouth = 1 - mouth
+	var m := mouths[mouth]
+	m.stop()
+	m.volume_linear = 1.0
+	m.stream = takes[k]
+	m.play()
+	saying = line
+	said_at[line] = voice_t
+	log_.append("say:" + line)
 	return true
+
+
+## The most important of these.
+func say_best(lines: Array) -> bool:
+	var best := ""
+	for l: Variant in lines:
+		if l != null and (best == "" or LINES[l][0] > LINES[best][0]):
+			best = l
+	return best != "" and say(best)
+
+
+func hush() -> void:
+	for m in mouths:
+		m.stop()
+	saying = ""
 
 
 # -- the music -------------------------------------------------------------------------------
@@ -317,8 +383,7 @@ func stop_music() -> void:
 
 func stop_all() -> void:
 	stop_music()
-	voice_q.clear()
-	voice.stop()
+	hush()
 	for p in players:
 		p.stop()
 
@@ -357,11 +422,8 @@ func on_bar() -> void:
 
 
 func _process(dt: float) -> void:
-	over_cd = maxf(0.0, over_cd - dt)
+	voice_t += dt
 	boom_t = maxf(0.0, boom_t - dt)
-	if not voice.playing and not voice_q.is_empty():
-		voice.stream = voices[voice_q.pop_front()]
-		voice.play()
 	var m := decks[deck]
 	if syncs[deck] != null and m.playing and not m.stream_paused:
 		var pos := m.get_playback_position() + AudioServer.get_time_since_last_mix()
@@ -401,7 +463,7 @@ func _process(dt: float) -> void:
 		if next_style >= 0 and m.stream_paused and ready_(song, next_style):
 			_cross()
 	var target := 1.0
-	if voice.playing:
+	if speaking():
 		target = DUCK_VOICE
 	elif boom_t > 0:
 		target = DUCK_BOOM
@@ -411,7 +473,7 @@ func _process(dt: float) -> void:
 
 func _music_level() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), db(settings.vol_music / 10.0) + linear_to_db(duck))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), db(settings.vol_sfx / 10.0) + (linear_to_db(DUCK_SFX) if voice.playing else 0.0))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), db(settings.vol_sfx / 10.0) + (linear_to_db(DUCK_SFX) if speaking() else 0.0))
 
 
 func boom(s := 1.2) -> void:

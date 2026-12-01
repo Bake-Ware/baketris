@@ -33,20 +33,42 @@ BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 TARGET = -9.0            # LUFS, integrated
 CEILING = -1.2           # dBTP after the Vorbis encode, at most
 
-# name -> what it says (plain words; the game picks the clip)
+# name -> what it says: one take, or several (name_1, name_2...: the game picks, never the same
+# twice running). Plain words, our own.
 CLIPS = {
-    "single": "Single!",
-    "double": "Double!",
-    "triple": "Triple!",
-    "baketris": "Bake! Tris!",
-    "tspin": "T-spin!",
-    "combo": "Combo!",
-    "megacombo": "Mega combo!",
-    "backtoback": "Back to back!",
-    "allclear": "All clear!",
-    "blast": "Chain blast!",
-    "overdrive": "Overdrive!",
+    "single": ["Single line!", "One line!"],
+    "double": ["Double!", "Double!"],
+    "triple": ["Triple!", "Triple!"],
+    "tspin": ["T-spin!", "Nice spin!"],
+    "combo": ["Combo!", "Combo!"],
+    "megacombo": ["Mega combo!"],
+    "backtoback": ["Back to back!"],
+    "allclear": ["All clear!", "Spotless!"],
+    "overdrive": ["Overdrive!", "Overdrive!"],
+    "charged": ["Charged!", "Charging up!", "Warming up!"],
+    "surging": ["Surging now!", "Power surge!", "Building up!"],
+    "almost": ["Almost there!", "One more push!", "Nearly full!"],
+    "smash": ["Crushed!", "Straight through!", "Obliterated!"],
+    "cascade2": ["Double blast!"],
+    "cascade3": ["Triple blast!"],
+    "cascade4": ["Monster blast!"],
+    "cascade5": ["Full meltdown!"],
+    "levelup": ["Level up!", "Speeding up!"],
+    "newbest": ["New best!", "A new record!"],
+    "danger": ["Danger!", "Watch the top!", "Look out above!"],
+    "start": ["Here we go!", "Let's bake!", "Fire it up!"],
+    "over": ["Game over.", "That's all."],
+    "finished": ["Finished!", "You did it!"],
+    "zen": ["Breathe."],
+    "thirty": ["Thirty seconds!"],
+    "ten": ["Ten seconds!"],
+    "tenlines": ["Ten lines to go!"],
+    "hundred": ["One hundred lines!"],
 }
+# The BAKETRIS call is one word, BAKE-tris, from phonemes: tools/voice holds the three takes chosen
+# (no break in it, pitch falling, heard as B... by a speech recogniser). a: "[[bˈeɪktɹɪs!]]";
+# b: a voiced start, "[[mbˈeɪktɹɪs!]]"; c: cut out of "[[ɡɹˈeɪt bˈeɪktɹɪs!]]", where the B is firmest.
+TAKES = {"baketris_a": "baketris_a.wav", "baketris_b": "baketris_b.wav", "baketris_c": "baketris_c.wav"}
 
 FILTER = ("rubberband=pitch=0.707:tempo=0.94:formant=preserved,"
           "highpass=f=55,bass=g=7:f=120:w=0.8,equalizer=f=2500:t=q:w=1.2:g=3,"
@@ -120,21 +142,30 @@ def main() -> int:
     RAW.mkdir(parents=True, exist_ok=True)
     report = {}
     bad = 0
-    for name, text in CLIPS.items():
-        raw = RAW / f"{name}.wav"
-        with wave.open(str(raw), "wb") as w:
-            voice.synthesize_wav(text, w, syn_config=cfg)
+    todo = [(n, HERE / "voice" / f, None) for n, f in TAKES.items()]
+    for name, texts in CLIPS.items():
+        for k, text in enumerate(texts):
+            todo.append((name if len(texts) == 1 else f"{name}_{k + 1}", None, text))
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+    for name, raw, text in todo:
+        if only and name not in only:
+            continue
+        if raw is None:
+            raw = RAW / f"{name}.wav"
+            with wave.open(str(raw), "wb") as w:
+                voice.synthesize_wav(text, w, syn_config=cfg)
         dst = OUT / f"{name}.ogg"
         m = master(raw, dst)
         report[name] = {"after": m}
         if before and (before / f"{name}.ogg").exists():
             report[name]["before"] = measure(before / f"{name}.ogg")
         b = report[name].get("before", {})
-        print(f"{name:11s} {text!r:18s} before {b.get('lufs')} LUFS peak {b.get('true_peak_db')}   after {m['lufs']} LUFS peak {m['true_peak_db']}   {m['seconds']} s")
+        print(f"{name:11s} {str(text)!r:20s} before {b.get('lufs')} LUFS peak {b.get('true_peak_db')}   after {m['lufs']} LUFS peak {m['true_peak_db']}   {m['seconds']} s")
         if m["seconds"] < 0.3 or m.get("mean_db", -99) < -40 or m["true_peak_db"] > -0.3:
             print(f"  !! {name} looks wrong (too short, silent or clipped)", file=sys.stderr)
             bad = 1
-    (OUT / "README").write_text(
+    if not only:
+     (OUT / "README").write_text(
         "Baketris's announcer clips, made by tools/make_announcer.py with Piper's en_US joe medium voice\n"
         "(rhasspy/piper-voices, MIT; dataset CC0), pitched down and processed with ffmpeg. Original audio.\n"
         "Measurements when made (before: the Rook Deck app's clips):\n" + json.dumps(report, indent=1) + "\n")

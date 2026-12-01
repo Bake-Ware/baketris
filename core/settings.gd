@@ -31,13 +31,14 @@ var vol_music := 7
 var vol_sfx := 8
 var announcer := true
 var vol_voice := 10
+var call_take := 0                 # which BAKETRIS call: A, B, C
 var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
 const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
-	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice"]
+	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice", "call_take"]
 const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 19], "theme_cycle": [0, 2], "theme_at": [0, 19], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
-	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10]}
+	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2]}
 
 static func song_choices() -> Array:
 	var a := range(Songs.count())
