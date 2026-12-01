@@ -28,6 +28,8 @@ var audio: AudioDirector
 var bot := Bot.new()
 var state := BOOT
 var boot_i := 0
+var boot_seeded := 0
+var boot_wait := 0
 var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
 var cycle := ThemeCycle.new(Themes.COUNT)
 var next_theme := -1                  # a switch waiting for the blast to be over
@@ -116,19 +118,31 @@ func _ready() -> void:
 
 
 ## Every theme built and drawn once, behind the loading screen, so none is built in play.
+## First all of them are put where the camera does not look: the engine starts compiling
+## what they are drawn with, on every core at once, and the drawing then waits for little.
 func _boot() -> void:
+	if boot_wait < 3:                                   # the loading screen first
+		boot_wait += 1
+		return
+	if boot_i == 0 and not view.seeded:
+		view.seed_pipelines()
+		boot_seeded = Time.get_ticks_msec()
+		return
+	if boot_i == 2:
+		view.end_seeding()
 	var t := boot_i / 3
-	if boot_i % 3 == 0 and t < Themes.COUNT:
+	if boot_i >= 3 and boot_i % 3 == 0 and t - 1 < Themes.COUNT:
+		t -= 1
 		view.set_theme((theme_now + 1 + t) % Themes.COUNT, true)
 		view.warm_fade()
 		if t == 0:
 			ses.game.next_piece()
 	boot_i += 1
-	if boot_i > Themes.COUNT * 3 + 2:
+	if boot_i > Themes.COUNT * 3 + 5:
 		ses.game.grid.fill(0)
 		ui.fade = 1.0
 		if OS.get_cmdline_user_args().has("--time"):
-			print("ready after %d ms" % Time.get_ticks_msec())
+			print("ready after %d ms (built and seeded at %d)" % [Time.get_ticks_msec(), boot_seeded])
 		go_menu()
 
 

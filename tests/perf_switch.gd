@@ -45,6 +45,8 @@ func _initialize() -> void:
 				var d := (Time.get_ticks_usec() - a) / 1000.0
 				all.append(d)
 				worst = maxf(worst, d)
+				if d > 22.0:
+					print("  %.1f ms: %d ms after the change to %s (style %d, crossing %.2f, loading %s)" % [d, Time.get_ticks_msec() - t1, Themes.NAMES[main.theme_now], main.audio.style, main.audio.xf, main.audio.asked])
 				n += 1
 				if args.size() > 2 and lap == 0 and t in [5, 6, 11] and n in [9, 20]:
 					await RenderingServer.frame_post_draw

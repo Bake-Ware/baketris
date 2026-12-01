@@ -21,6 +21,8 @@ var we := WorldEnvironment.new()
 var snap: SubViewport               # the last frame, kept for the fade between themes
 var fade_t := 0.0
 var fade_n := 0
+var seeded := false
+var seeds: Array = []
 var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
@@ -169,6 +171,48 @@ func _particles(n: int, life: float) -> GPUParticles3D:
 
 ## Builds a theme, hidden: its surroundings, well and materials. All of them are built while
 ## the game starts and kept, so going to another is only showing it.
+## Every theme built and shown far outside the view: nothing is drawn, but the renderer sets
+## to compiling all their materials in the background.
+func seed_pipelines() -> void:
+	seeded = true
+	for t in Themes.COUNT:
+		prepare(t)
+		var b: Dictionary = built[t]
+		for k in 3:
+			var mi := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = b.mesh
+			mm.instance_count = 1
+			mi.multimesh = mm
+			mi.material_override = [b.stack, b.piece, b.mini][k]
+			mi.position = Vector3(0, -5000, 0)
+			mi.visible = true
+			add_child(mi)
+			seeds.append(mi)
+		if t != theme:
+			for n: Node3D in [b.root, b.well]:
+				n.position = Vector3(0, -5000, 0)
+				n.visible = true
+				for l in n.find_children("*", "Light3D", true, false):
+					l.visible = false
+				seeds.append([n])
+
+
+func end_seeding() -> void:
+	for s: Variant in seeds:
+		if s is Array:
+			var n: Node3D = s[0]
+			n.position = Vector3.ZERO
+			n.visible = built.has(theme) and (n == built[theme].root or n == built[theme].well)
+			for l in n.find_children("*", "Light3D", true, false):
+				l.visible = true
+		else:
+			(s as Node).queue_free()
+	seeds.clear()
+
+
 func prepare(t: int) -> void:
 	if built.has(t):
 		return
