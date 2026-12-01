@@ -344,6 +344,9 @@ def shared():
     o["smash"] = clip(mix(dive, *crack, (noise(0.03, 500, 12000, 1.0, 4), 0.12), (boom(1.9, 105, 17, 1.3, 2.6), 0.12), (noise(1.3, 50, 1800, 1.0, 3.8), 0.12), (tone(0.5, 64, 26, "saw", 0.5, 4), 0.12), (crackle(1.2, 120, 0.8), 0.16)), 2.3)
     o["blast"] = clip(mix(noise(0.05, 400, 9000, 0.6, 4), boom(0.8, 120, 26, 1.1, 4), noise(0.7, 80, 2000, 0.8, 4), (noise(0.5, 500, 3000, 0.3, 2), 0.06)), 1.9)
     o["land"] = clip(mix(*[(mix(boom(0.14, 140 + 50 * rng.random(), 50, 0.5, 6), noise(0.04, 200, 2500, 0.35, 7)), 0.010 * i + 0.01 * rng.random()) for i in range(8)]), 1.5)
+    q = tone(2.0, 62, 24, "sin", 1.2, 2.2) + tone(2.0, 124, 48, "sin", 0.5, 3.0)          # the weight under a blast: its harmonics for small speakers
+    o["quake"] = clip(mix(np.tanh(q * 2.2), noise(1.8, 35, 320, 0.9, 2.6), (tone(0.5, 180, 70, "saw", 0.35, 4), 0.0), (noise(0.06, 400, 6000, 0.6, 4), 0.0)), 2.0)
+    o["thud"] = clip(mix(tone(0.22, 190, 70, "sin", 1.1, 5), noise(0.05, 300, 3000, 0.8, 6), (bell(0.5, 2100, 0.22, ((1, 1), (1.7, .6), (2.9, .5), (4.3, .3))), 0.004), *[(noise(0.02, 3500, 12000, 0.45, 5), 0.02 + 0.03 * i + 0.02 * rng.random()) for i in range(6)]), 1.7)
     o["zen"] = mix(*[(bell(1.6, f, 0.16, ((1, 1), (2.0, 0.35), (3.01, 0.12))), 0.07 * i) for i, f in enumerate((392, 494, 587, 784, 988))], boom(1.2, 80, 40, 0.5, 3))
     return o
 

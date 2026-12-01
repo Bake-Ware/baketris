@@ -134,6 +134,16 @@ func _initialize() -> void:
 					while main.ses.blast.used == 0:
 						await frames(1)
 					await frames(14)
+				"casc", "casc2", "casc3":               # the third blast of a cascade, at three moments
+					await game(Rules.BAKETRIS)
+					fill(14, 7, 9)
+					main.ses.game.cur = -1
+					main.ses.chain = 2
+					main.ses.pending = {"kind": Blast.BAKETRIS, "centre": Vector2(0, 1.5), "fixed": PackedInt32Array()}
+					main.ses.hitstop = 0.0
+					while main.ses.blast.used == 0:
+						await frames(1)
+					await frames({"casc": 9, "casc2": 22, "casc3": 52}[s])
 				"kaboom":
 					await game(Rules.MARATHON)
 					fill(10, 8, 9)

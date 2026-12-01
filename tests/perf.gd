@@ -21,7 +21,10 @@ func _initialize() -> void:
 		await process_frame
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var only := OS.get_cmdline_user_args()[2].split(",") if OS.get_cmdline_user_args().size() > 2 else []
 	for t in Themes.COUNT:
+		if only and not str(t) in only:
+			continue
 		main.settings.theme = t
 		main.set_theme_now(t)
 		for warm in 2:                                     # the first run warms the pipelines
@@ -48,16 +51,13 @@ func _initialize() -> void:
 						g.grid[r * 10 + c] = 0
 				for r in range(0, 20):
 					g.grid[r * 10 + 9] = 0
-				g.cur = Rules.I
-				g.rot = 1
-				g.px = 7
-				g.py = 20
+				g.cur = -1
 				main.ses.energy.e = 1.0
 				main.ses.energy.full = true
-				main.ses.smash.armed = false
-				main.ses.smash.inside = true
-				main.ses.clock += 500
-				main.ses.press("hard")
+				main.ses.chain = Session.CHAIN_MAX - 1           # the last blast of a full cascade
+				main.ses.pending = {"kind": Blast.BAKETRIS, "centre": Vector2(0, 1.5), "fixed": PackedInt32Array()}
+				main.ses.hitstop = 0.0
+				main.ses.stash = []
 				var t0 := Time.get_ticks_msec()
 				while Time.get_ticks_msec() - t0 < 1900:
 					var a := Time.get_ticks_usec()

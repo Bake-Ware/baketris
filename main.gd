@@ -20,7 +20,7 @@ const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "s
 	KEY_ENTER: "cw", KEY_Z: "ccw", KEY_CTRL: "ccw", KEY_A: "180", KEY_C: "hold", KEY_SHIFT: "hold", KEY_ESCAPE: "pause", KEY_P: "pause"}
 const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
-const SHAKE := [0.0, 0.55, 1.0]
+const SHAKE := [0.0, 0.4, 0.7, 1.0]
 
 var settings := Settings.new()
 var ses: Session
@@ -120,6 +120,11 @@ func _ready() -> void:
 	ses.smashed.connect(_on_smash)
 	ses.blast_started.connect(_on_blast)
 	ses.blast_landed.connect(_on_landed)
+	ses.landing_row.connect(_on_landing_row)
+	ses.blast.glass_hit.connect(func(_at: Vector3) -> void:
+		_snd("thud", 1.0, 0.92 + randf() * 0.16)
+		buzz(3))
+	view.cracks_cb = ui.crack
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 60:                                       # something on its materials while they warm
@@ -421,6 +426,10 @@ func _on_locked(i: Dictionary) -> void:
 		lines.append(["T-SPIN" if i.spin == 2 else "T-SPIN MINI", view.pal_ui[Rules.T]])
 		if c > 0:
 			lines.append([names[mini(c, 4)], view.pal_ui[Rules.T]])
+	elif i.landing and c > 0:
+		lines.append(["%d LINE%s" % [c, "S!" if c > 1 else ""], acc])
+		if i.chain > 1:
+			lines.append(["x%d" % i.chain, hot])
 	elif c > 4:
 		lines.append(["%d LINES!" % c, acc])
 	elif c > 1:
@@ -438,8 +447,11 @@ func _on_locked(i: Dictionary) -> void:
 		ui.pop(lines, 2.2 if c >= 4 else 1.5, c >= 4)
 	if not demo:
 		_call(i)
-	if c >= 4:
-		_snd("kaboom", 0.85, 0.92 + randf() * 0.1)
+	if i.landing:
+		pass                            # its rows have sounded one by one
+	elif c >= 4:
+		_snd("quake", 0.8)
+		_snd("kaboom", 0.95, 0.92 + randf() * 0.1)
 		_snd("c4", 0.6)
 		audio.boom(1.3)
 		buzz(4)
@@ -464,7 +476,7 @@ func _call(i: Dictionary) -> void:
 		lines.append("allclear")
 	if i.spin:
 		lines.append("tspin")
-	if i.cleared > 0 and not i.get("cascade", false):
+	if i.cleared > 0 and not i.cascade:
 		lines.append(["", "single", "double", "triple", "baketris"][mini(i.cleared, 4)])
 	if i.b2b:
 		lines.append("backtoback")
@@ -543,15 +555,27 @@ func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
 	if kind == Blast.SOFT:
 		_snd("zen", 0.9)
 		return
-	_snd("blast", 0.9, 1.0 if chain <= 1 else 1.12)
-	buzz(3)
-	if chain >= 2 and not demo:
-		audio.say("cascade%d" % mini(chain, 5))
-		ui.pop([["CHAIN BLAST", Themes.ui(theme_now, "hot")]], 1.5, false)
+	_snd("blast", 1.0, 1.0 - 0.05 * mini(chain - 1, 4))
+	_snd("quake", minf(1.0, 0.7 + 0.1 * chain), 1.0 - 0.06 * mini(chain - 1, 4))
+	audio.boom(1.0 + 0.3 * chain)
+	if not demo:
+		if settings.haptics:
+			Input.start_joy_vibration(pad_dev, 1.0, 1.0, 0.45 + 0.15 * chain)
+		if chain >= 2:
+			_snd("kaboom", 1.0, 1.0 - 0.06 * (chain - 1))
+			audio.say("cascade%d" % mini(chain, 5))
+			ui.pop([["CASCADE x%d" % chain, Themes.ui(theme_now, "hot")]], 1.5, true, 1.0 + 0.16 * (chain - 2))
 
 
-func _on_landed(m: Array) -> void:
-	if m:
+func _on_landing_row(i: Dictionary) -> void:
+	_snd("c%d" % mini(i.n, 4), 0.55 + 0.1 * mini(i.n, 4), 1.0 + 0.06 * mini(i.n, 10))
+	buzz(1)
+	if not demo:
+		ui.rows_in_air(i.n, i.chain)
+
+
+func _on_landed(count: int, _rows: int) -> void:
+	if count:
 		_snd("land", 0.8)
 		buzz(1)
 
@@ -880,7 +904,7 @@ func value(row: String) -> String:
 		"ARR": return "INSTANT" if settings.arr() == 0 else "%d ms" % settings.arr()
 		"SOFT DROP": return "INSTANT" if settings.sdf_i == 4 else "%dx" % settings.sdf()
 		"D-PAD / STICK UP": return "HARD DROP" if settings.up_drop else "OFF"
-		"SCREEN SHAKE": return ["OFF", "LOW", "MAX"][settings.shake]
+		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
 		"RUMBLE": return on.call(settings.haptics)
 	return ""
 
@@ -940,7 +964,7 @@ func adjust(d: int) -> void:
 		"SOFT DROP": s.sdf_i = clampi(s.sdf_i + d, 0, Settings.SDFS.size() - 1)
 		"D-PAD / STICK UP": s.up_drop = not s.up_drop
 		"SCREEN SHAKE":
-			s.shake = clampi(s.shake + d, 0, 2)
+			s.shake = clampi(s.shake + d, 0, 3)
 			view.shake_m = SHAKE[s.shake]
 			view.add_trauma(0.6)
 		"RUMBLE":

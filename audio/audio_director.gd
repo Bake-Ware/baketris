@@ -7,7 +7,7 @@ extends Node
 
 const RATE := 48000.0
 const SFX := ["move", "rot", "hold", "lock", "hard", "c1", "c2", "c3", "c4", "kaboom"]
-const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen"]
+const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen", "quake", "thud"]
 ## The announcer's lines: how important (a BIG one is not cut short by a lesser), how many takes
 ## there are, and how long (s) before the same line may be said again.
 const BIG := 70

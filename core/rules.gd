@@ -492,21 +492,23 @@ func _award(cleared: int, rows: Array[int], base: int, difficult: bool, spin: in
 		_finish(true)
 
 
-## After a blast has settled: complete rows clear and score as a lock with no spin
-## would (past 4 rows, 400 a row more). Answers the rows.
-func settle_clear() -> Array[int]:
-	var rows: Array[int] = []
-	for r in H:
-		if row_full(r):
-			rows.append(r)
-	var n := rows.size()
+## A blast's landing has filled a row: it goes now (a line, and 100 x level x mult).
+func landing_row(r: int, mult: int) -> void:
+	_remove_rows([r] as Array[int])
+	lines += 1
+	score += 100 * level * mult
+
+
+## The landing is over: what its n rows are worth together, as a lock with no spin (past 4
+## rows, 400 a row more), times mult, less what they had as they went.
+func landing_done(n: int, mult: int) -> void:
 	if n == 0:
 		combo = -1
-		return rows
-	_remove_rows(rows)
+		return
+	lines -= n
+	score -= 100 * n * level * mult
 	var base: int = [0, 100, 300, 500, 800][mini(n, 4)] + 400 * maxi(0, n - 4)
-	_award(n, rows, base, n >= 4, 0, is_empty(), true)
-	return rows
+	_award(n, [] as Array[int], base * mult, n >= 4, 0, is_empty(), true)
 
 
 func row_full(r: int) -> bool:

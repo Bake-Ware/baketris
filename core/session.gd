@@ -13,13 +13,15 @@ signal energy_step(step: int, up: bool)
 signal overdrive_entered(armed: bool)
 signal smashed(info: Dictionary)         # type, rot, x, from, to, hit [[i, colour]], points
 signal blast_started(kind: int, chain: int, centre: Vector2)
-signal blast_landed(moves: Array)        # [Transform3D, index, colour]
+signal landing_row(info: Dictionary)      # row, colors, n (of this landing), chain
+signal blast_landed(count: int, rows: int)
 signal zen_topped
 signal resumed_play                      # the piece is back after a blast
 
-const CHAIN_MAX := 2                     # blasts in a row at most (a landing can fill rows again)
+const CHAIN_MAX := 5                     # blasts in a row at most: a landing that clears four or more sets off the next
+const FORCE_UP := 0.16                   # how much harder each is than the one before
+const CASCADE_STOP := 150.0              # the freeze before the next one
 const SMASH_STOP := 190.0                # the hit's freeze: the piece dives through in this
-const SETTLE := 170.0                    # ms the landed blocks take to slide square into their cells
 const DROP_GAP := 120.0
 
 var game := Rules.new()
@@ -45,7 +47,8 @@ var last_drop := -1000.0
 var clock := 0.0
 var last_level := 1
 var smash_fixed := PackedInt32Array()
-var settle_t := 0.0
+var flown := 0                           # blocks in the air
+var landing_n := 0                       # rows this landing has cleared
 var spent := false                       # a smash's blast is on: the meter it spent stays empty
 var smashes := 0
 var blasts := 0
@@ -71,7 +74,7 @@ func start(mode: int, seed_value: int) -> void:
 	stash = []
 	heat = 0
 	hitstop = 0.0
-	settle_t = 0.0
+	landing_n = 0
 	last_level = 1
 	smashes = 0
 	blasts = 0
@@ -98,7 +101,7 @@ func clear_inputs() -> void:
 
 ## A blast is on, or about to be: the piece is held off.
 func busy() -> bool:
-	return blast.used > 0 or settle_t > 0 or not pending.is_empty()
+	return blast.used > 0 or not pending.is_empty()
 
 
 func smash_allowed() -> bool:
@@ -117,12 +120,7 @@ func tick(dt: float) -> void:
 	if busy():
 		if game.mode == Rules.ULTRA or game.mode == Rules.SPRINT:
 			game.time_ms += dt                    # a smash is no time out
-		if settle_t > 0:
-			settle_t -= dt
-			if settle_t <= 0:
-				settle_t = 0.0
-				_settled()
-		elif hitstop > 0:
+		if hitstop > 0:
 			hitstop -= dt
 		elif not pending.is_empty():
 			_start_blast()
@@ -156,7 +154,7 @@ func _tick_energy(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if not running or blast.used == 0:
 		return
-	blast.tick(dt)
+	blast.tick(dt, _row_full)
 	if blast.done:
 		_blast_over()
 
@@ -291,35 +289,34 @@ func _start_blast() -> void:
 		blasts += 1
 		if settings.energy and not spent:
 			energy.blast()
-	var max_t := Blast.T_SOFT if kind == Blast.SOFT else Blast.T_MAX if chain <= 1 else Blast.T_CHAIN
-	game.grid = blast.start(game.grid, centre, hash([seed_, game.pieces, chain]), kind, max_t, smash_fixed)
+	var max_t := Blast.T_SOFT if kind == Blast.SOFT else Blast.T_MAX if chain <= 1 else Blast.T_CASCADE
+	landing_n = 0
+	flown = game.blocks() - smash_fixed.size()
+	blast.start(game, centre, hash([seed_, game.pieces, chain]), kind, max_t, smash_fixed, 1.0 + FORCE_UP * maxi(0, chain - 1), 0 if chain < 2 else chain)
 	blast_started.emit(kind, chain, centre)
 	if blast.used == 0:
 		_blast_over()
 
 
+## A row the landing has filled: it goes while the rest are still coming down.
+func _row_full(r: int) -> void:
+	var cols := game.grid.slice(r * Rules.W, r * Rules.W + Rules.W)
+	game.landing_row(r, maxi(1, chain))
+	landing_n += 1
+	landing_row.emit({"row": r, "colors": cols, "n": landing_n, "chain": chain})
+
+
 func _blast_over() -> void:
 	if blast.kind == Blast.SOFT:
 		blast.clear()
-		blast_landed.emit([])
+		blast_landed.emit(0, 0)
 		game.zen_restack()
 		resumed_play.emit()
 		return
-	var moves := []
-	var flown := []
-	for k in blast.used:
-		flown.append(blast.xf(k))
-	for m: Array in blast.land(game.grid):
-		moves.append([flown[m[0]], m[1], blast.colors[m[0]]])
 	blast.clear()
 	smash_fixed = PackedInt32Array()
-	settle_t = SETTLE
-	blast_landed.emit(moves)
-
-
-## The pile has settled into its cells: rows it filled clear (and may blast again).
-func _settled() -> void:
-	game.settle_clear()                          # may set pending again: a chain
+	blast_landed.emit(flown, landing_n)
+	game.landing_done(landing_n, maxi(1, chain))      # may set pending again: a cascade
 	if game.over or not pending.is_empty():
 		return
 	chain = 0
@@ -366,18 +363,21 @@ func on_lock(cleared: int, rows: Array[int], spin: int, b2b: bool, combo: int, p
 		if (cleared or spin) and not spent:
 			energy.clear(cleared, spin, b2b, combo, pc)
 	if cleared >= 4:
-		hitstop = 210.0
+		hitstop = CASCADE_STOP if landing else 230.0
 		if (game.mode == Rules.BAKETRIS or game.mode == Rules.ZEN) and chain < CHAIN_MAX:
 			var cy := 0.0
 			for r in rows:
 				cy += (r + 0.5) / rows.size()
+			if rows.is_empty():
+				cy = 1.5                           # a cascade: from the floor up
 			pending = {"kind": Blast.BAKETRIS, "centre": Vector2(0, cy), "fixed": PackedInt32Array()}
-	elif cleared > 0:
+	elif cleared > 0 and not landing:
 		hitstop = 120.0 if spin == 2 else 35.0 + 20 * cleared
 	var up := game.level != last_level
 	last_level = game.level
 	locked.emit({"cleared": cleared, "rows": rows, "colors": game.clear_colors if cleared else [], "spin": spin,
-		"b2b": b2b, "combo": combo, "pc": pc, "hard": hard, "level_up": up, "landing": landing})
+		"b2b": b2b, "combo": combo, "pc": pc, "hard": hard, "level_up": up, "landing": landing,
+		"cascade": landing and cleared >= 4, "chain": chain})
 
 func on_end(win: bool) -> void:
 	running = false

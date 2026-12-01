@@ -30,6 +30,10 @@ var ban_sub := ""
 var ban_t := 9.0
 var score_v := 0.0
 var cx := 640.0
+var cracks := []                    # [where, polylines, t]
+var air_n := 0
+var air_chain := 1
+var air_t := 9.0
 
 
 func clear() -> void:
@@ -38,8 +42,43 @@ func clear() -> void:
 	score_v = 0.0
 
 
-func pop(lines: Array, dur: float, big: bool) -> void:
-	pops = [[lines, 0.0, dur, big]]
+func pop(lines: Array, dur: float, big: bool, scale_ := 1.0) -> void:
+	pops = [[lines, 0.0, dur, big, scale_]]
+
+
+## The landing's rows as they go: a count that jumps.
+func rows_in_air(n: int, chain: int) -> void:
+	air_n = n
+	air_chain = chain
+	air_t = 0.0
+
+
+## A crack in the glass, fading.
+func crack(at: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var lines := []
+	var n := 9 + rng.randi() % 4
+	for k in n:
+		var a := TAU * (k + rng.randf() * 0.7) / n
+		var len_ := 70.0 + rng.randf() * 190.0
+		var pts := PackedVector2Array([Vector2.ZERO])
+		var p := Vector2.ZERO
+		for j in 5:
+			a += (rng.randf() - 0.5) * 0.5
+			p += Vector2(cos(a), sin(a)) * len_ / 5.0
+			pts.append(p)
+			if j == 2 and rng.randf() < 0.6:
+				var b := a + (0.6 if rng.randf() < 0.5 else -0.6)
+				lines.append(PackedVector2Array([p, p + Vector2(cos(b), sin(b)) * len_ * 0.3]))
+		lines.append(pts)
+	for r in [26.0, 58.0]:                                   # and round the hit
+		var ring := PackedVector2Array()
+		for k in n + 1:
+			var a := TAU * k / n
+			ring.append(Vector2(cos(a), sin(a)) * r * (0.8 + rng.randf() * 0.4))
+		lines.append(ring)
+	cracks.append([at * size, lines, 0.0])
 
 
 func toast(s: String) -> void:
@@ -58,6 +97,10 @@ func tick(dt: float) -> void:
 	fade = maxf(0.0, fade - dt * 1.6)
 	toast_t = maxf(0.0, toast_t - dt)
 	ban_t += dt
+	air_t += dt
+	for c: Array in cracks:
+		c[2] += dt
+	cracks = cracks.filter(func(c: Array) -> bool: return c[2] < 1.6)
 	for p: Array in pops:
 		p[1] += dt
 	pops = pops.filter(func(p: Array) -> bool: return p[1] < p[2])
@@ -130,6 +173,13 @@ func _draw() -> void:
 			_list_screen("PAUSED", M.PAUSE_ITEMS, 330)
 		elif st == M.OVER:
 			_over()
+	for c: Array in cracks:
+		var a := pow(1.0 - c[2] / 1.6, 1.3)
+		draw_set_transform(c[0], 0.0, Vector2.ONE * minf(1.0, 0.55 + c[2] * 9.0))
+		for l: PackedVector2Array in c[1]:
+			draw_polyline(l, Color(0, 0, 0, a * 0.5), 5.0, true)
+			draw_polyline(l, Color(1, 1, 1, a * 0.85), 2.0, true)
+		draw_set_transform(Vector2.ZERO)
 	if fade > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
 
@@ -200,6 +250,10 @@ func _hud() -> void:
 
 
 func _pops() -> void:
+	if air_t < 0.6:
+		var a := clampf((0.6 - air_t) * 4.0, 0, 1)
+		var c := col("accent", a)
+		_extrude("%d" % air_n, cx, 420, int((90 + 16 * mini(air_n, 8)) * (1.0 + 0.8 * exp(-air_t * 16.0))), c, 5)
 	for p: Array in pops:
 		var k: float = p[1] / p[2]
 		var a := clampf((1.0 - k) * 3.5, 0, 1)
@@ -207,8 +261,8 @@ func _pops() -> void:
 		var y := 250.0 - 34.0 * k
 		var i := 0
 		for l: Array in p[0]:
-			var sz: int = int((74 if p[3] and i == 0 else 50 if i == 0 else 38) * s)
-			while HEAVY.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 470 * s and sz > 20:
+			var sz: int = int((74 if p[3] and i == 0 else 50 if i == 0 else 38) * s * p[4])
+			while HEAVY.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 470 * s * p[4] and sz > 20:
 				sz -= 2
 			var c: Color = l[1]
 			c.a = a

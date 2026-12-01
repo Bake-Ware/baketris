@@ -72,8 +72,12 @@ var flash_col := Color.WHITE
 var aberr := 0.0
 var row_off := PackedFloat32Array()
 var row_t := 0.0
-var moves := []                     # the blast's landing: [xf, index, colour]
-var move_t := 0.0
+var vis: Array = []                 # where the blast's blocks are drawn
+var sway_v := Vector3.ZERO          # the heavy sway: pitch, yaw, roll, on a slow spring
+var sway_a := Vector3.ZERO
+var lurch := Vector3.ZERO           # what stands round the well, thrown back
+var lurch_v := Vector3.ZERO
+var cracks_cb := Callable()         # (screen place) a block hit the glass
 var dive := {}
 var last_grid := PackedByteArray()
 var dirty := true
@@ -133,6 +137,8 @@ func setup(s: Session, theme_: int) -> void:
 	ses.smashed.connect(_on_smash)
 	ses.blast_started.connect(_on_blast)
 	ses.blast_landed.connect(_on_landed)
+	ses.landing_row.connect(_on_landing_row)
+	ses.blast.glass_hit.connect(_on_glass)
 	ses.zen_topped.connect(_on_zen_top)
 	ses.energy_step.connect(_on_step)
 	ses.overdrive_entered.connect(_on_overdrive)
@@ -168,7 +174,7 @@ func _mm(n: int) -> MultiMeshInstance3D:
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.custom_aabb = AABB(Vector3(-25, -5, -10), Vector3(50, 50, 30))
+	mi.custom_aabb = AABB(Vector3(-25, -8, -12), Vector3(50, 60, 40))
 	add_child(mi)
 	return mi
 
@@ -647,15 +653,10 @@ func _stack(dt: float) -> void:
 	if row_t > 0:
 		row_t = maxf(0.0, row_t - dt)
 		dirty = true
-	if move_t > 0:
-		move_t = maxf(0.0, move_t - dt)
-		dirty = true
-		if move_t == 0:
-			moves = []
 	if not (dirty or flying or not dive.is_empty() or g != last_grid):
 		return
 	last_grid = g.duplicate()
-	dirty = flying or row_t > 0 or move_t > 0 or not dive.is_empty()
+	dirty = flying or row_t > 0 or not dive.is_empty()
 	var mm := stack_mm.multimesh
 	var n := 0
 	var hide := {}
@@ -666,21 +667,11 @@ func _stack(dt: float) -> void:
 			if h.size() < 3 and n < MAX_BLOCKS:
 				_put(mm, n, Transform3D(Basis(), Blast.cell_pos(h[0])), pal[h[1] - 1], fmod(h[0] * 0.377, 1.0))
 				n += 1
-	var k := 1.0 - move_t / 0.17 if move_t > 0 else 1.0
-	k = k * k
-	for m: Array in moves:
-		hide[m[1]] = true
-		if n < MAX_BLOCKS:
-			var x: Transform3D = m[0]
-			var to := Blast.cell_pos(m[1])
-			var q := x.basis.orthonormalized().get_rotation_quaternion().slerp(_square(x.basis), k)
-			_put(mm, n, Transform3D(Basis(q), x.origin.lerp(to, k)), pal[m[2] - 1], fmod(m[1] * 0.377, 1.0))
-			n += 1
 	# rows above a clear hang for a moment, then fall
 	var fall := 0.0
 	if row_t > 0:
 		fall = 1.0 - pow(clampf((0.26 - row_t - 0.09) / 0.15, 0.0, 1.0), 2.0)
-	for i in g.size():
+	for i in (0 if flying else g.size()):
 		var v := g[i]
 		if v == 0 or hide.has(i):
 			continue
@@ -692,17 +683,26 @@ func _stack(dt: float) -> void:
 		_put(mm, n, Transform3D(Basis(), p), pal[v - 1], fmod(i * 0.377, 1.0))
 		n += 1
 	if flying:
-		var soft := ses.blast.kind == Blast.SOFT
-		var sc := 1.0
-		if soft:
-			sc = sqrt(clampf(1.0 - ses.blast.t / ses.blast.t_max, 0.0, 1.0))
-		for b in ses.blast.used:
+		var bl := ses.blast
+		var soft := bl.kind == Blast.SOFT
+		var sc := sqrt(clampf(1.0 - bl.t / bl.t_max, 0.0, 1.0)) if soft else 1.0
+		if vis.size() < bl.used:
+			vis.resize(bl.used)
+		var ease_ := 1.0 - exp(-dt * 24.0)
+		for b in bl.used:
 			if n >= MAX_BLOCKS:
 				break
-			var x := ses.blast.xf(b)
+			if bl.state[b] == Blast.GONE:
+				continue
+			var x := bl.xf(b)
 			if soft:
 				x.basis = x.basis.scaled(Vector3.ONE * maxf(sc, 0.01))
-			_put(mm, n, x, pal[ses.blast.colors[b] - 1], fmod(b * 0.377, 1.0))
+			elif bl.state[b] == Blast.LANDED and vis[b] is Transform3D:
+				# from where it touched down into its cell; and down as rows under it go
+				var was: Transform3D = vis[b]
+				x = Transform3D(Basis(was.basis.orthonormalized().get_rotation_quaternion().slerp(_square(was.basis), ease_)), was.origin.lerp(x.origin, ease_))
+			vis[b] = x
+			_put(mm, n, x, pal[bl.colors[b] - 1], fmod(b * 0.377, 1.0))
 			n += 1
 	mm.visible_instance_count = n
 
@@ -842,6 +842,10 @@ func _camera(dt: float) -> void:
 		var h := dt / steps
 		kick_v += (-kick * 420.0 - kick_v * 24.0) * h
 		kick += kick_v * h
+		sway_v += (-sway_a * 95.0 - sway_v * 7.5) * h          # slow and heavy: about one and a half swings a second
+		sway_a += sway_v * h
+		lurch_v += (-lurch * 60.0 - lurch_v * 7.0) * h
+		lurch += lurch_v * h
 	var m := trauma * trauma * shake_m
 	var sh := Vector3(_noise(1.0), _noise(2.0), _noise(3.0) * 0.6) * m * 0.75
 	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35)
@@ -852,7 +856,10 @@ func _camera(dt: float) -> void:
 	cam.position = pos + sh + kick
 	cam.fov = FOV * (1.0 - punch)
 	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)
-	cam.rotate_object_local(Vector3.BACK, _noise(4.0) * m * 0.035)
+	cam.rotate_object_local(Vector3.BACK, _noise(4.0) * m * 0.035 + sway_a.z)
+	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
+	cam.rotate_object_local(Vector3.UP, sway_a.y)
+	theme_root.position = lurch
 
 
 func _noise(k: float) -> float:
@@ -967,6 +974,10 @@ func _on_locked(i: Dictionary) -> void:
 			add_trauma(0.08)
 			kick_v += Vector3(0, -2.0, 0) * shake_m
 		return
+	if i.landing:                       # its rows have gone one by one already
+		if i.pc:
+			_all_clear()
+		return
 	# what is above hangs, then drops
 	var old := 0
 	var w := 0
@@ -1011,34 +1022,47 @@ func _on_locked(i: Dictionary) -> void:
 			flash = maxf(flash, 0.25)
 			flash_col = pal_ui[Rules.T]
 	if i.pc:
-		add_trauma(0.6)
-		_ring(Vector3(0, 2, 0), 18.0, 1.0, Color(fx_now.spark))
-		flash = maxf(flash, 0.5)
-		flash_col = Color.WHITE
-		for k in 80:
-			_emit(sparks, Vector3(rng.randf_range(-5, 5), 0.2, 0), Vector3((rng.randf() - 0.5) * 6, 10 + rng.randf() * 25, rng.randf() * 6), 0.16, 0.8 + rng.randf() * 0.5, pal_ui[k % 7])
+		_all_clear()
 
 
-## Four lines: the big one.
-func kaboom(at: Vector3) -> void:
+func _all_clear() -> void:
+	add_trauma(0.6)
+	_ring(Vector3(0, 2, 0), 18.0, 1.0, Color(fx_now.spark))
+	flash = maxf(flash, 0.5)
+	flash_col = Color.WHITE
+	for k in 80:
+		_emit(sparks, Vector3(rng.randf_range(-5, 5), 0.2, 0), Vector3((rng.randf() - 0.5) * 6, 10 + rng.randf() * 25, rng.randf() * 6), 0.16, 0.8 + rng.randf() * 0.5, pal_ui[k % 7])
+
+
+## Four lines, and each blast of a cascade (power 1, 1.2, 1.4...): the big one.
+func kaboom(at: Vector3, power := 1.0) -> void:
 	trauma = maxf(trauma, shake_m if shake_m > 0 else 0.0)
-	kick_v += Vector3(0, -22, 26) * shake_m
-	punch = 0.10 * maxf(0.35, shake_m)
-	flash = 0.5
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	kick_v += Vector3(side * 8.0, -34, 40) * shake_m * power
+	sway_v += Vector3(0.34, side * 0.22, side * 0.46) * shake_m * power
+	lurch_v += Vector3(side * 5.0, -6.0, -30.0) * shake_m * power
+	punch = minf(0.22, 0.13 * maxf(0.35, shake_m) * power)
+	flash = minf(0.75, 0.52 * power)
 	flash_col = Color(fx_now.spark).lerp(Color.WHITE, 0.6)
-	aberr = 1.0
-	wave(at, 1.0)
+	aberr = minf(1.6, 1.1 * power)
+	wave(at, 1.1 * power)
 	var c := Color(fx_now.spark)
-	_ring(at, 22.0, 0.7, Color.WHITE)
-	_ring(at, 16.0, 0.9, c)
-	_ring(at + Vector3(0, 0, 0.6), 11.0, 1.1, Themes.ui(theme, "hot"))
+	_ring(at, 24.0 * power, 0.7, Color.WHITE)
+	_ring(at, 17.0 * power, 0.9, c)
+	_ring(at + Vector3(0, 0, 0.6), 12.0 * power, 1.1, Themes.ui(theme, "hot"))
+	_ring(Vector3(0, -0.6, 0), 26.0 * power, 1.0, c, true)
 	light_pop.position = at + Vector3(0, 1, 5)
 	light_pop.light_color = c
-	light_pop.light_energy = 14.0
-	for k in 90:
+	light_pop.light_energy = 16.0 * power
+	for k in int(110 * power):
 		var a := rng.randf() * TAU
-		var s := 18 + rng.randf() * 34
-		_emit(sparks, at, Vector3(cos(a) * s, sin(a) * s, (rng.randf() - 0.2) * 22), 0.16 + rng.randf() * 0.12, 0.6 + rng.randf() * 0.5, c.lerp(Color.WHITE, rng.randf() * 0.5))
+		var s := (20 + rng.randf() * 40) * power
+		_emit(sparks, at, Vector3(cos(a) * s, sin(a) * s, (rng.randf() - 0.2) * 26), 0.16 + rng.randf() * 0.14, 0.6 + rng.randf() * 0.5, c.lerp(Color.WHITE, rng.randf() * 0.5))
+	# what is knocked off the surroundings: up from the floor on both sides, some past the eye
+	for k in int(60 * power):
+		var sd := -1.0 if k % 2 else 1.0
+		_emit(chunks, Vector3(sd * (6.0 + rng.randf() * 7.0), -1.0 + rng.randf() * 2.0, -3.0 + rng.randf() * 4.0), Vector3(sd * rng.randf() * 7.0, 12 + rng.randf() * 24, 2 + rng.randf() * 18) * power,
+			fx_now.size * (0.5 + rng.randf() * 1.2), 0.8 + rng.randf() * 0.5, pal_ui[k % 7].darkened(0.35))
 
 
 func _on_smash(i: Dictionary) -> void:
@@ -1060,7 +1084,9 @@ func _smash_impact() -> void:
 	var cx: float = dive.x + 0.5 - 5.0 + (0.5 if dive.type == Rules.O else 1.5 if dive.type == Rules.I else 1.0)
 	var at := Vector3(clampf(cx, -4.5, 4.5), 0.5, 0)
 	trauma = 1.0 if shake_m > 0 else 0.0
-	kick_v += Vector3(0, -38, 18) * shake_m
+	kick_v += Vector3(0, -46, 24) * shake_m
+	sway_v += Vector3(0.40, 0, 0.30 if rng.randf() < 0.5 else -0.30) * shake_m
+	lurch_v += Vector3(0, -8, -22) * shake_m
 	punch = 0.13 * maxf(0.35, shake_m)
 	flash = 0.5
 	flash_col = Color("ffb060")
@@ -1080,7 +1106,7 @@ func _smash_impact() -> void:
 		_emit(chunks, at, Vector3((rng.randf() - 0.5) * 26, 5 + rng.randf() * 22, rng.randf() * 16), fx_now.size * (0.5 + rng.randf()), 1.0, pal_ui[dive.type])
 
 
-func _on_blast(kind: int, _chain: int, centre: Vector2) -> void:
+func _on_blast(kind: int, chain: int, centre: Vector2) -> void:
 	dirty = true
 	var at := Vector3(centre.x, centre.y, 0)
 	if kind == Blast.SOFT:
@@ -1089,17 +1115,49 @@ func _on_blast(kind: int, _chain: int, centre: Vector2) -> void:
 		for k in 70:
 			_emit(sparks, Vector3(rng.randf_range(-5, 5), rng.randf_range(0, 20), 0), Vector3((rng.randf() - 0.5) * 5, 2 + rng.randf() * 6, rng.randf() * 4), 0.16, 1.0, Themes.ui(theme, "accent"))
 		return
-	add_trauma(0.5)
-	kick_v += Vector3(0, 10, 14) * shake_m
-	wave(at, 0.8)
-	_ring(at, 15.0, 0.6, Color(fx_now.spark))
+	vis = []
+	if chain >= 2:
+		kaboom(at, 1.0 + 0.2 * (chain - 1))
+		for k in 60:
+			_emit(sparks, Vector3(rng.randf_range(-5, 5), 0.3, 0.4), Vector3((rng.randf() - 0.5) * 10, 22 + rng.randf() * 34, rng.randf() * 14), 0.2, 0.9, Themes.ui(theme, "hot").lerp(Color.WHITE, rng.randf() * 0.4))
+		return
+	add_trauma(0.7)
+	kick_v += Vector3(0, 16, 24) * shake_m
+	sway_v += Vector3(-0.24, 0.0, 0.16 if rng.randf() < 0.5 else -0.16) * shake_m
+	lurch_v += Vector3(0, 3.0, -14.0) * shake_m
+	wave(at, 1.0)
+	_ring(at, 17.0, 0.6, Color(fx_now.spark))
 
 
-func _on_landed(m: Array) -> void:
-	moves = m
-	move_t = 0.17 if m else 0.0
+## A row the landing has filled goes, with the rest still in the air.
+func _on_landing_row(i: Dictionary) -> void:
+	var r: int = i.row
+	for c in Rules.W:
+		_shatter(Vector3(c - 4.5, r + 0.5, 0), pal_ui[i.colors[c] - 1], 2, 1, 12.0, Vector3((c - 4.5) * 1.4, 3.5, 5.0))
+	_bar(r, Color.WHITE.lerp(Color(fx_now.spark), 0.5), 0.28)
+	add_trauma(0.16)
+	kick_v += Vector3(0, -5.0, -3.0) * shake_m
+	light_pop.position = Vector3(0, r + 0.5, 4)
+	light_pop.light_color = Color(fx_now.spark)
+	light_pop.light_energy = maxf(light_pop.light_energy, 3.0 + i.n)
+
+
+## A block hit the glass.
+func _on_glass(at: Vector3) -> void:
+	add_trauma(0.45)
+	kick_v += Vector3(0, 0, 16) * shake_m
+	sway_v += Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 0.5 * shake_m
+	flash = maxf(flash, 0.12)
+	flash_col = Color.WHITE
+	for k in 10:
+		_emit(chunks, at, Vector3((rng.randf() - 0.5) * 8, (rng.randf() - 0.5) * 8, -2 - rng.randf() * 8), 0.10, 0.5, Color.WHITE)
+	if cracks_cb.is_valid():
+		cracks_cb.call(_screen(at))
+
+
+func _on_landed(count: int, _rows: int) -> void:
 	dirty = true
-	if m:
+	if count:
 		add_trauma(0.22)
 		kick_v += Vector3(0, -9, 0) * shake_m
 
@@ -1141,8 +1199,11 @@ func _on_end(win: bool) -> void:
 
 func reset_fx() -> void:
 	dive = {}
-	moves = []
-	move_t = 0.0
+	vis = []
+	sway_a = Vector3.ZERO
+	sway_v = Vector3.ZERO
+	lurch = Vector3.ZERO
+	lurch_v = Vector3.ZERO
 	row_t = 0.0
 	trauma = 0.0
 	plast = -2

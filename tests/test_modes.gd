@@ -51,6 +51,7 @@ func _initialize() -> void:
 	test_path()
 	await process_frame
 	await test_blast()
+	await test_cascade()
 	await test_smash_session()
 	await test_baketris_mode()
 	await test_zen()
@@ -248,41 +249,161 @@ func test_blast() -> void:
 	var b := Blast.new()
 	root.add_child(b)
 	await physics_frame
+	var g := Rules.new()
 	for kind in [Blast.BAKETRIS, Blast.SMASH]:
-		for c: Array in [[6, 0.8], [10, 0.8], [14, 0.8], [18, 0.95], [39, 1.0]]:
+		for c: Array in [[6, 0.8, 1], [10, 0.8, 1], [14, 0.8, 2], [18, 0.95, 5], [39, 1.0, 1]]:
 			for sd in 3:
-				var g := board(sd, c[0], c[1])
-				var want := colours(g)
-				g = b.start(g, Vector2(0, 2), sd + 1, kind, Blast.T_MAX)
-				TestLib.eq(colours(g), [], "everything is in the air")
+				g.reset(Rules.BAKETRIS, 1)
+				g.grid = board(sd, c[0], c[1])
+				var want := colours(g.grid)
+				var t_max := Blast.T_MAX if c[2] == 1 else Blast.T_CASCADE
+				b.start(g, Vector2(0, 2), sd + 1, kind, t_max, PackedInt32Array(), 1.0 + 0.16 * (c[2] - 1), 0 if c[2] < 2 else c[2])
+				TestLib.eq(g.blocks(), 0, "everything is in the air")
 				var t := 0.0
-				var moved_z := 0.0
+				var z := 0.0
 				var worst := 0.0
-				while not b.done and t < 5:
+				var gone := []
+				var in_air := 0
+				var glass := [0]
+				var hit_cb := func(_p: Vector3) -> void: glass[0] += 1
+				b.glass_hit.connect(hit_cb)
+				var cb := func(r: int) -> void:
+					gone.append_array(Array(g.grid.slice(r * 10, r * 10 + 10)))
+					TestLib.ok(g.row_full(r), "only full rows go")
+					g.landing_row(r, 1)
+				while not b.done and t < 6:
 					await physics_frame
-					b.tick(1.0 / 120)
+					var before := gone.size()
+					b.tick(1.0 / 120, cb)
 					t += 1.0 / 120
+					if gone.size() > before and b.flying > 0:
+						in_air += 1
+					TestLib.ok(gone.size() - before <= 10, "one row at a time")
+					# every step: on the grid, in the air, at the glass, or cleared
+					var now := g.blocks() + b.flying + b.out.size() + gone.size()
+					if now != want.size():
+						TestLib.ok(false, "conserved at every step (%d of %d)" % [now, want.size()])
+						break
 					for k in b.used:
-						var p := b.xf(k).origin
-						moved_z = maxf(moved_z, absf(p.z))
-						worst = maxf(worst, maxf(absf(p.x) - 5.0, -p.y))
-				var lands := b.land(g)
-				TestLib.eq(colours(g), want, "count and colours conserved (%s rows, seed %d)" % [c[0], sd])
-				TestLib.eq(lands.size(), want.size(), "every body landed")
+						if b.state[k] == Blast.FLY:
+							var p := b.xf(k).origin
+							z = maxf(z, absf(p.z))
+							worst = maxf(worst, maxf(absf(p.x) - 5.0, -p.y))
+				var all := gone.duplicate()
+				all.append_array(colours(g.grid))
+				all.sort()
+				TestLib.eq(all, want, "count and colours conserved, cleared and landed (%s rows, seed %d)" % [c[0], sd])
+				TestLib.eq(holes(g.grid), 0, "a pile, nothing floats")
+				TestLib.ok(g.lines == gone.size() / 10, "each row counted")
 				if c[0] < 39:
-					TestLib.eq(holes(g), 0, "a pile, nothing floats")
-					TestLib.ok(moved_z > 0.8, "it tumbled in depth (%.2f)" % moved_z)
+					TestLib.ok(z > 0.8, "it tumbled in depth (%.2f)" % z)
 					TestLib.ok(worst < 0.1, "inside the well all the way (%.2f)" % worst)
-				var full := 0
-				for r in Rules.H:
-					var ok := true
-					for cc in Rules.W:
-						ok = ok and g[r * Rules.W + cc] != 0
-					full += int(ok)
-				print("blast kind %d rows %d: %d blocks, %.2f s, z %.2f, full rows after %d" % [kind, c[0], want.size(), t, moved_z, full])
-				TestLib.ok(t <= Blast.T_MAX + 0.02 and t >= 0.5, "about a second (%.2f)" % t)
+				TestLib.ok(t <= t_max + Blast.ROWS_LAST + 0.4 + (1.2 if c[0] == 39 else 0.0) and t >= 0.5, "bounded (%.2f)" % t)
+				TestLib.eq(glass[0], 0 if c[2] < 2 else c[2], "those meant for the glass hit it")
+				print("blast kind %d rows %d force %d: %d blocks, %.2f s, z %.2f, %d rows went, %d of them with blocks in the air" % [kind, c[0], c[2], want.size(), t, z, gone.size() / 10, in_air])
+				b.glass_hit.disconnect(hit_cb)
 				b.clear()
 	b.queue_free()
+
+## Landings that clear: what each is worth, and cascades of each length, stopped by the cap.
+func test_cascade() -> void:
+	var g := Rules.new()
+	g.reset(Rules.BAKETRIS, 1)
+	for n in [1, 2, 3, 4, 7]:
+		for mult in [1, 3]:
+			g.reset(Rules.BAKETRIS, 1)
+			for i in n * 10:
+				g.grid[i] = 2
+			g.grid[n * 10 + 3] = 5
+			for k in n:
+				g.landing_row(0, mult)
+			g.landing_done(n, mult)
+			var base: int = [0, 100, 300, 500, 800][mini(n, 4)] + 400 * maxi(0, n - 4)
+			TestLib.eq([g.lines, g.score, g.combo, g.blocks()], [n, base * mult, 0, 1], "%d rows at x%d score as a clear of them does" % [n, mult])
+	var lens := {}
+	for sd in 14:
+		var s := session(Rules.BAKETRIS if sd % 2 else Rules.ZEN)
+		s.start(s.game.mode, 200 + sd)
+		s.go()
+		var rows := 8 + sd * 2 if sd < 7 else 22 - sd
+		s.game.grid = board(40 + sd, mini(rows, 19), 0.62 + 0.03 * (sd % 7))
+		for r in 4:
+			for c in 10:
+				s.game.grid[r * 10 + c] = 0 if c == 9 else 1
+		for r in range(4, 20):
+			s.game.grid[r * 10 + 9] = 0
+		s.game.cur = Rules.I
+		s.game.rot = 1
+		s.game.px = 7
+		s.game.py = 21
+		var ev := []
+		var bl := {"n": s.game.blocks() + 4 - 40}
+		s.blast_started.connect(func(_k: int, ch: int, _c: Vector2) -> void:
+			ev.append(["blast", ch])
+			TestLib.ok(s.game.cur < 0, "the piece is held"))
+		s.landing_row.connect(func(i: Dictionary) -> void:
+			bl.n -= 10
+			ev.append(["row", i.n, i.chain]))
+		s.blast_landed.connect(func(_c: int, r: int) -> void:
+			TestLib.eq(s.game.blocks(), bl.n, "conserved through the step")
+			ev.append(["landed", r]))
+		s.press("hard")
+		var t: float = await run_until(s, func() -> bool: return not s.busy(), 20.0)
+		var chain := 0
+		for k in ev.size():
+			if ev[k][0] == "blast":
+				chain += 1
+				TestLib.eq(ev[k][1], chain, "each one more")
+			if ev[k][0] == "landed" and k + 1 < ev.size():
+				TestLib.ok(ev[k][1] >= 4, "only a landing that cleared four or more goes on")
+		TestLib.ok(chain <= Session.CHAIN_MAX, "capped")
+		if chain < Session.CHAIN_MAX:
+			TestLib.ok(ev[-1][0] == "landed" and ev[-1][1] < 4, "and one that did not ends it")
+		TestLib.ok(t > 0 and t < 0.4 + 2.6 * chain, "a cascade of %d is over in %.2f s" % [chain, t])
+		TestLib.ok(s.chain == 0 and (s.game.over or s.game.cur >= 0 or s.game.topped), "and the piece is back")
+		lens[chain] = lens.get(chain, 0) + 1
+		s.queue_free()
+	print("cascade lengths: ", lens)
+	# cascades of every length (each landing made to have cleared four, until it is long enough)
+	for want in range(1, Session.CHAIN_MAX + 2):
+		var q := session(Rules.ZEN)
+		q.game.grid = board(5, 9, 0.5)
+		for r in 4:
+			for c in 10:
+				q.game.grid[r * 10 + c] = 0 if c == 9 else 3
+		for r in range(4, 9):
+			q.game.grid[r * 10 + 9] = 0
+		q.game.cur = Rules.I
+		q.game.rot = 1
+		q.game.px = 7
+		q.game.py = 18
+		var chains := []
+		var forces := []
+		q.blast_started.connect(func(_k: int, ch: int, _c: Vector2) -> void:
+			chains.append(ch)
+			forces.append(q.blast.out.size()))
+		q.blast_landed.connect(func(_c: int, _r: int) -> void:
+			q.game.grid = board(chains.size(), 8, 0.55)
+			for r in 8:
+				q.game.grid[r * 10] = 0
+			q.landing_n = 4 if chains.size() < want else 0)
+		var before := q.game.score
+		q.press("hard")
+		var t: float = await run_until(q, func() -> bool: return not q.busy(), 25.0)
+		var n := mini(want, Session.CHAIN_MAX)
+		TestLib.eq(chains, range(1, n + 1), "a cascade of %d" % n)
+		TestLib.eq(forces, range(1, n + 1).map(func(k: int) -> int: return 0 if k == 1 else k), "each throws more at the glass")
+		TestLib.ok(t > 0 and t < 3.0 * n and q.game.cur >= 0, "over in %.1f s, and the piece is back" % t)
+		TestLib.ok(q.game.score > before, "scored")
+		q.queue_free()
+	var s := session(Rules.BAKETRIS)
+	s.chain = Session.CHAIN_MAX
+	s.on_lock(5, [] as Array[int], 0, false, 0, false, true)
+	TestLib.ok(s.pending.is_empty(), "the last of a full cascade sets off no more")
+	s.chain = Session.CHAIN_MAX - 1
+	s.on_lock(5, [] as Array[int], 0, false, 0, false, true)
+	TestLib.ok(not s.pending.is_empty(), "the one before does")
+	s.queue_free()
 
 func test_smash_session() -> void:
 	var s := session(Rules.BAKETRIS)
@@ -303,9 +424,11 @@ func test_smash_session() -> void:
 	TestLib.eq(s.game.blocks(), n - hit + 4, "the stack less the path, plus the piece")
 	TestLib.ok(s.busy() and s.game.cur < 0, "the next piece waits")
 	var landed := []
-	s.blast_landed.connect(func(m: Array) -> void: landed.append([m.size(), s.game.blocks()]))
+	var cleared := [0]
+	s.landing_row.connect(func(_i: Dictionary) -> void: cleared[0] += 10)
+	s.blast_landed.connect(func(m: int, _r: int) -> void: landed.append([m, s.game.blocks() + cleared[0]]))
 	var t: float = await run_until(s, func() -> bool: return not s.busy() and s.game.cur >= 0)
-	TestLib.ok(t > 0.5 and t < 4.2, "then it comes back (%.2f s)" % t)
+	TestLib.ok(t > 0.5 and t < 9.0, "then it comes back (%.2f s)" % t)
 	TestLib.eq(heard[2], ["blast", Blast.SMASH], "through the blast")
 	TestLib.ok(s.energy.e == 0.0 and s.heat == 0, "and the meter is empty when the piece is back, whatever the landing cleared")
 	TestLib.eq(landed[0], [n - hit, n - hit + 4], "the rest of the stack flew and landed, all of it")
@@ -319,7 +442,6 @@ func test_baketris_mode() -> void:
 	for mode in [Rules.BAKETRIS, Rules.ZEN]:
 		await quad_blast(mode)
 	await zen_blast_top()
-	await zen_chain()
 	var m := session(Rules.MARATHON)
 	m.game.grid = board(4, 9, 0.5)
 	for r in 4:
@@ -350,14 +472,14 @@ func quad_blast(mode: int) -> void:
 	s.game.py = 18
 	var above := s.game.blocks() - 36
 	var landed := []
-	s.blast_landed.connect(func(m: Array) -> void: landed.append(m.size()))
+	s.blast_landed.connect(func(m: int, _r: int) -> void: landed.append(m))
 	s.press("hard")
 	TestLib.ok(s.busy(), "a 4-line clear: the blast is coming")
 	TestLib.ok(s.game.cur >= 0, "(the next piece is dealt...)")
 	var t: float = await run_until(s, func() -> bool: return s.blast.used > 0)
 	TestLib.ok(t > 0.15 and s.game.cur < 0 and s.stash.size() == 4, "...and held off while it flies")
 	var t2: float = await run_until(s, func() -> bool: return not s.busy())
-	TestLib.ok(t2 > 0 and t2 < 3.5 and s.game.cur >= 0, "and is back after (%.2f s)" % t2)
+	TestLib.ok(t2 > 0 and t2 < 9.0 and s.game.cur >= 0, "and is back after (%.2f s)" % t2)
 	TestLib.eq(landed[0], above, "every block above landed")
 	TestLib.ok(s.blasts <= Session.CHAIN_MAX, "chains are bounded")
 	TestLib.ok(s.game.level == 1 and s.game.gravity_ms() == g0 or mode != Rules.ZEN, "ZEN: the speed is the same after it")
@@ -385,7 +507,7 @@ func zen_blast_top() -> void:
 	s.game.py = 26
 	s.press("hard")
 	TestLib.ok(s.busy(), "ZEN: a 4-line clear on a tall stack blasts")
-	var t: float = await run_until(s, func() -> bool: return s.can_play(), 12.0)
+	var t: float = await run_until(s, func() -> bool: return s.can_play(), 25.0)
 	TestLib.ok(t > 0 and not s.game.over, "ZEN always comes back (%.2f s, topped %d)" % [t, topped[0]])
 	s.game.grid.fill(0)                                # and straight: the stash's place is taken
 	for i in range(17 * 10, 23 * 10):
@@ -393,36 +515,12 @@ func zen_blast_top() -> void:
 	s.stash = [Rules.T, 0, 3, 20]
 	s.game.cur = -1
 	var before: int = topped[0]
-	s._settled()
+	s.landing_n = 0
+	s._blast_over()
 	TestLib.ok(topped[0] == before + 1 and not s.game.over and s.busy(), "ZEN: buried by the landing is a soft blast")
 	t = await run_until(s, func() -> bool: return s.can_play(), 6.0)
 	TestLib.ok(t > 0 and s.game.blocks() == 0, "and play goes on")
 	s.queue_free()
-
-## ZEN chains as BAKETRIS does, two blasts at most.
-func zen_chain() -> void:
-	for mode in [Rules.ZEN, Rules.BAKETRIS]:
-		var most := 0
-		for sd in 4:
-			var s := session(mode)
-			s.start(mode, 50 + sd)
-			s.go()
-			s.game.grid = board(20 + sd, 14, 0.85)
-			for r in 14:
-				s.game.grid[r * 10 + 9] = 0
-				if r < 4:
-					for c in 9:
-						s.game.grid[r * 10 + c] = 1
-			s.game.cur = Rules.I
-			s.game.rot = 1
-			s.game.px = 7
-			s.game.py = 20
-			s.press("hard")
-			await run_until(s, func() -> bool: return not s.busy(), 8.0)
-			TestLib.ok(s.blasts >= 1 and s.blasts <= Session.CHAIN_MAX, "chains bounded (%d)" % s.blasts)
-			most = maxi(most, s.blasts)
-			s.queue_free()
-		TestLib.eq(most, Session.CHAIN_MAX, "%s chains" % Rules.MODE_NAMES[mode])
 
 func test_zen() -> void:
 	var s := session(Rules.ZEN)
