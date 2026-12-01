@@ -28,6 +28,8 @@ var old_pass: TextureRect
 var veil: ColorRect                 # ... and the old picture round it, being eaten
 var snap: SubViewport               # ... which is kept here
 var snap_pic: TextureRect
+var hist: SubViewport               # the picture of a little while ago, for the passes that remember
+var hist_t := 0.0
 var morph_to := -1                  # the theme that is coming
 var morph_k := 1.0                  # 0..1
 var morph_dur := MORPH_T
@@ -194,6 +196,15 @@ func _screen_setup() -> void:
 	snap_pic = _picture()
 	snap.add_child(snap_pic)
 	add_child(snap)
+	hist = SubViewport.new()
+	hist.disable_3d = true
+	hist.gui_disable_input = true
+	hist.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	hist.size = Vector2i(640, 400)
+	var hp := _picture()
+	hp.size = Vector2(640, 400)
+	hist.add_child(hp)
+	add_child(hist)
 	var cl := CanvasLayer.new()
 	cl.layer = 0
 	add_child(cl)
@@ -562,6 +573,8 @@ func _wear(t: int) -> void:
 	for c in pal_ui:
 		pal.append(c.srgb_to_linear())
 	tdata = b.data
+	if tdata.get("hist", 0.0) > 0.0:
+		(tdata.pass as ShaderMaterial).set_shader_parameter("hist", hist.get_texture())
 	we.environment = tdata.env
 	for m: MultiMeshInstance3D in [stack_mm, piece_mm, mini_mm]:
 		m.multimesh.mesh = b.mesh
@@ -802,6 +815,11 @@ func update(dt: float, playing: bool) -> void:
 	meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
 	for pn in panels:
 		pn.visible = menu_k < 0.5
+	if tdata.get("hist", 0.0) > 0.0:
+		hist_t -= dt
+		if hist_t <= 0.0:
+			hist_t = tdata.hist
+			hist.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if tdata.get("pass_well", false):           # the pass wants to know where the well is
 		var vs := get_viewport().get_visible_rect().size
 		var p0 := on_screen(Vector3(-5.05, 20.6, 0.5)) / vs

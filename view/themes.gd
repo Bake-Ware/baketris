@@ -4,7 +4,7 @@ extends RefCounted
 ## particles, well and UI. build() makes one under a Node3D; the shaders follow the
 ## global uniforms heat (the energy), beat and armed.
 
-const COUNT := 45
+const COUNT := 65
 const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"ABYSS", "PAPER", "CLOCKWORK", "CIRCUIT", "TEMPLE", "BAKERY", "COSMOS",
 	"STORM", "PINBALL", "HIVE", "GARDEN", "DISCO", "CATHEDRAL", "DESERT",
@@ -12,7 +12,11 @@ const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"TERMINAL", "NIXIE", "COMIC", "CLAY", "STUDS",
 	"KAIJU", "RETROWAVE", "DESKTOP", "TOON", "SQUIGGLE",
 	"INVENTOR", "VIDEO HOUR", "FUZZY", "MARBLES", "BLACK SUN",
-	"OILS", "FRACTAL", "PLANCK", "AMOEBA", "JEWELS"]
+	"OILS", "FRACTAL", "PLANCK", "AMOEBA", "JEWELS",
+	"ZOMBIES", "PREHISTORY", "ALIEN WORLD", "METROPOLIS", "CYBERPUNK",
+	"GLITCH", "E-INK", "CARDS", "QUANTUM", "CHAT",
+	"MEMES", "POPCORN", "CHRISTMAS", "HALLOWEEN", "NEW YEAR",
+	"LUNAR NEW YEAR", "SUMMER", "WITCHCRAFT", "HOLOGRAM", "SCRIBBLES"]
 # the picker's groups: new ones at the end only (settings keep the number)
 const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS"]
 const GROUP := [3, 5, 2, 2, 0, 7,
@@ -22,7 +26,11 @@ const GROUP := [3, 5, 2, 2, 0, 7,
 	0, 0, 1, 1, 7,
 	6, 5, 0, 1, 5,
 	1, 5, 2, 2, 6,
-	1, 4, 4, 4, 2]
+	1, 4, 4, 4, 2,
+	6, 6, 3, 3, 5,
+	5, 1, 7, 4, 5,
+	5, 7, 8, 8, 8,
+	8, 8, 6, 5, 1]
 # I O T S Z J L
 const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
@@ -69,7 +77,27 @@ const PALETTES := [
 	["ff3a98", "3a98ff", "ffc838", "18e0c0", "9a50ff", "98e838", "ff6030"],
 	["ff5a9a", "5aa0ff", "ffc84a", "3ae8b8", "b070ff", "a8f050", "ff7a3a"],
 	["d04a86", "3a80b8", "d8a830", "2a9a80", "8058a8", "88a838", "d8683a"],
-	["ff3a8a", "3a8aff", "ffc030", "14d898", "a04aff", "90e030", "ff4a24"]]
+	["ff3a8a", "3a8aff", "ffc030", "14d898", "a04aff", "90e030", "ff4a24"],
+	["c8487a", "5a88b8", "c8a038", "4aa088", "8a68b0", "90a83c", "c8602c"],
+	["d0587e", "4a88b8", "dca838", "3a9c88", "8a68b8", "94a83c", "d8682c"],
+	["ff4aa8", "4a9aff", "ffc848", "2affc0", "a860ff", "a0f048", "ff7040"],
+	["c8306a", "2a70b8", "e0a828", "1a9a80", "7a48a8", "80a028", "d04e1c"],
+	["ff2a7a", "2a9aff", "ffc020", "10e8b8", "a040ff", "a0f020", "ff5a1a"],
+	["ff2a78", "2a98ff", "ffd020", "14ffc0", "a848ff", "a0ff28", "ff6a20"],
+	["505050", "303030", "707070", "202020", "404040", "606060", "808080"],
+	["c82850", "2860b0", "d89820", "188868", "6a40a0", "70962a", "c8481c"],
+	["ff5aa8", "5aa8ff", "ffd058", "3affd0", "b478ff", "a8ff58", "ff8048"],
+	["ff4a88", "3a8cff", "ffb820", "10b890", "9058f0", "60c030", "ff6a30"],
+	["ff4a8a", "3a8cff", "ffc824", "18c898", "9a58f0", "80cc28", "ff6428"],
+	["f0609a", "5aa0e0", "f4c040", "50c0a0", "a070d8", "a8cc50", "f07838"],
+	["d8306a", "2a6ac8", "e8b030", "1a8a60", "7a48b0", "7ca82a", "d8401c"],
+	["e04a90", "4a78d0", "f0b020", "2ab088", "8a48c8", "90b828", "f06a14"],
+	["ff4a98", "4a9cff", "ffcc40", "2ae0b8", "a860ff", "a0e840", "ff7030"],
+	["e0286a", "2a68c0", "f0b020", "18987a", "8040b0", "80a820", "e03a18"],
+	["ff4a8a", "2a9af0", "ffc420", "10c8b0", "9a5ae8", "80d030", "ff6a2a"],
+	["ff4a9a", "4a90ff", "ffb830", "20e890", "a050ff", "98e030", "ff6a2a"],
+	["ff4a9a", "3a9aff", "ffd048", "20ffc8", "a868ff", "a0ff48", "ff7a3a"],
+	["d83a78", "2a70c0", "e0a010", "10987a", "7a40b0", "70a018", "e0501a"]]
 const UI := [
 	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "rad": 3, "panel": "14110ecc", "line": "6b5a3c"},
 	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "rad": 10, "panel": "0a0820c0", "line": "3f7dff"},
@@ -115,7 +143,27 @@ const UI := [
 	{"text": "eee8ff", "dim": "9a8ac8", "accent": "b890ff", "hot": "ff5aa0", "rad": 0, "panel": "0a0420d4", "line": "7a50ff"},
 	{"text": "fff0d8", "dim": "a890c0", "accent": "ffc860", "hot": "ff5a8a", "rad": 30, "panel": "0c0620d4", "line": "c08a40"},
 	{"text": "12302a", "dim": "3a5a50", "accent": "0c4a3a", "hot": "b02a4a", "rad": 30, "panel": "c8d8bcf0", "line": "3a6a5a", "hud": "0e2a24", "out": "dce8d0"},
-	{"text": "fff0e0", "dim": "d0a0a8", "accent": "ffd070", "hot": "ff4a7a", "rad": 10, "panel": "200614dc", "line": "d8a040"}]
+	{"text": "fff0e0", "dim": "d0a0a8", "accent": "ffd070", "hot": "ff4a7a", "rad": 10, "panel": "200614dc", "line": "d8a040"},
+	{"text": "e8f0d8", "dim": "90a080", "accent": "a8e050", "hot": "d83a3a", "rad": 4, "panel": "0c140cdc", "line": "5a7040"},
+	{"text": "fff0d8", "dim": "d0b088", "accent": "ffc058", "hot": "ff5a1a", "rad": 6, "panel": "2a180cdc", "line": "c8a868"},
+	{"text": "e8f4ff", "dim": "90a8d0", "accent": "60ffd8", "hot": "ff60c0", "rad": 26, "panel": "0a0c2cd4", "line": "3ab0b0"},
+	{"text": "fff0d0", "dim": "c0a070", "accent": "f0c060", "hot": "ff6a3a", "rad": 0, "panel": "120c10e0", "line": "c89a48"},
+	{"text": "e8f4ff", "dim": "8898c0", "accent": "20e0ff", "hot": "ff2a80", "rad": 0, "panel": "0a0a18d8", "line": "ff2a90"},
+	{"text": "f0f0ff", "dim": "8888b0", "accent": "20ffe0", "hot": "ff2a6a", "rad": 0, "panel": "08080ee8", "line": "ff2a6a"},
+	{"text": "1a1a1a", "dim": "4a4a4a", "accent": "101010", "hot": "000000", "rad": 0, "panel": "e8e8e0f4", "line": "202020", "hud": "141414", "out": "e8e8e0"},
+	{"text": "fff4dc", "dim": "c0b890", "accent": "f0c860", "hot": "ff4a3a", "rad": 8, "panel": "0c2818e0", "line": "c89a48"},
+	{"text": "e8f0ff", "dim": "8098d0", "accent": "80c8ff", "hot": "ff60b0", "rad": 40, "panel": "060a20d4", "line": "4a80ff"},
+	{"text": "ffffff", "dim": "d0d0f0", "accent": "ffd84a", "hot": "ff4a80", "rad": 28, "panel": "28284ce0", "line": "ffffff"},
+	{"text": "ffffff", "dim": "c8ccd8", "accent": "ffffff", "hot": "ff3a3a", "rad": 4, "panel": "202228e8", "line": "ffffff"},
+	{"text": "fff4dc", "dim": "d8b898", "accent": "ffd050", "hot": "ff3a2a", "rad": 16, "panel": "2c0c0ce0", "line": "e8c060"},
+	{"text": "f8fcff", "dim": "a8b8d8", "accent": "ffd870", "hot": "ff4a4a", "rad": 14, "panel": "0c1634dc", "line": "d8303a"},
+	{"text": "fff0dc", "dim": "b898b0", "accent": "ff9a30", "hot": "c050ff", "rad": 6, "panel": "160a1adc", "line": "c8601a"},
+	{"text": "fffaf0", "dim": "b0a8c8", "accent": "ffd870", "hot": "ff5a9a", "rad": 20, "panel": "0a0a1cd8", "line": "e0b858"},
+	{"text": "fff0d0", "dim": "d8a888", "accent": "ffd050", "hot": "ff4a2a", "rad": 8, "panel": "30060ae0", "line": "e8b040"},
+	{"text": "ffffff", "dim": "c8e8f4", "accent": "ffe050", "hot": "ff5a5a", "rad": 24, "panel": "0a4a6ad8", "line": "ffe8a0"},
+	{"text": "f0e8ff", "dim": "a890c8", "accent": "b080ff", "hot": "60ff80", "rad": 10, "panel": "12081ed8", "line": "7a48c0"},
+	{"text": "e0fbff", "dim": "78b0c0", "accent": "40e8ff", "hot": "ff6a9a", "rad": 2, "panel": "041418c8", "line": "30c8e8"},
+	{"text": "101a5a", "dim": "4a5288", "accent": "1a2a90", "hot": "d02030", "rad": 0, "panel": "eeeee8f2", "line": "1a2a90", "hud": "101a5a", "out": "f2f2ec"}]
 # what flies off: gravity, chunk size, glow, spark colour, spark gravity
 const FX := [
 	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
@@ -162,19 +210,47 @@ const FX := [
 	{"grav": 0.0, "size": 0.2, "emis": 1.0, "metal": 0.0, "spark": "c8a8ff", "sgrav": 0.0, "spower": 2.2},
 	{"grav": 0.0, "size": 0.18, "emis": 1.2, "metal": 0.0, "spark": "ffd890", "sgrav": 0.0, "spower": 2.6},
 	{"grav": -2.0, "size": 0.22, "emis": 0.7, "metal": 0.0, "spark": "f0fff0", "sgrav": -3.0, "spower": 0.7},
-	{"grav": 26.0, "size": 0.2, "emis": 0.8, "metal": 0.3, "spark": "fff0d0", "sgrav": 6.0, "spower": 2.4}]
+	{"grav": 26.0, "size": 0.2, "emis": 0.8, "metal": 0.3, "spark": "fff0d0", "sgrav": 6.0, "spower": 2.4},
+	{"grav": 26.0, "size": 0.24, "emis": 0.1, "metal": 0.0, "spark": "b0e060", "sgrav": 14.0, "spower": 1.2},
+	{"grav": 28.0, "size": 0.26, "emis": 0.06, "metal": 0.0, "spark": "ffa84a", "sgrav": 8.0, "spower": 1.8},
+	{"grav": 4.0, "size": 0.22, "emis": 0.8, "metal": 0.1, "spark": "80ffe0", "sgrav": -3.0, "spower": 2.0},
+	{"grav": 26.0, "size": 0.2, "emis": 0.4, "metal": 0.7, "spark": "ffe0a0", "sgrav": 12.0, "spower": 2.0},
+	{"grav": 26.0, "size": 0.2, "emis": 0.5, "metal": 0.5, "spark": "60e0ff", "sgrav": 14.0, "spower": 2.4},
+	{"grav": 0.0, "size": 0.24, "emis": 1.0, "metal": 0.0, "spark": "20ffe0", "sgrav": 0.0, "spower": 2.0},
+	{"grav": 20.0, "size": 0.22, "emis": 0.0, "metal": 0.0, "spark": "101010", "sgrav": 10.0, "spower": 0.6},
+	{"grav": 8.0, "size": 0.28, "emis": 0.1, "metal": 0.0, "spark": "fff0c8", "sgrav": 6.0, "spower": 0.9},
+	{"grav": 0.0, "size": 0.14, "emis": 1.2, "metal": 0.0, "spark": "c0e0ff", "sgrav": 0.0, "spower": 2.6},
+	{"grav": 10.0, "size": 0.22, "emis": 0.9, "metal": 0.0, "spark": "ffffff", "sgrav": -2.0, "spower": 1.0},
+	{"grav": 24.0, "size": 0.26, "emis": 0.9, "metal": 0.0, "spark": "ffffff", "sgrav": 8.0, "spower": 1.2},
+	{"grav": 20.0, "size": 0.22, "emis": 0.2, "metal": 0.0, "spark": "fff0c0", "sgrav": 10.0, "spower": 1.0},
+	{"grav": 18.0, "size": 0.22, "emis": 0.15, "metal": 0.0, "spark": "f0f8ff", "sgrav": 4.0, "spower": 1.2},
+	{"grav": 24.0, "size": 0.22, "emis": 0.25, "metal": 0.0, "spark": "ffa040", "sgrav": -4.0, "spower": 2.0},
+	{"grav": 6.0, "size": 0.18, "emis": 0.8, "metal": 0.3, "spark": "fff0c0", "sgrav": 10.0, "spower": 2.6},
+	{"grav": 10.0, "size": 0.2, "emis": 0.5, "metal": 0.3, "spark": "ffd060", "sgrav": 2.0, "spower": 2.4},
+	{"grav": 12.0, "size": 0.24, "emis": 0.2, "metal": 0.0, "spark": "ffffff", "sgrav": 10.0, "spower": 1.2},
+	{"grav": 8.0, "size": 0.2, "emis": 0.7, "metal": 0.0, "spark": "c0a0ff", "sgrav": -4.0, "spower": 2.4},
+	{"grav": -1.0, "size": 0.18, "emis": 1.2, "metal": 0.0, "spark": "80f0ff", "sgrav": -2.0, "spower": 2.6},
+	{"grav": 8.0, "size": 0.26, "emis": 0.6, "metal": 0.0, "spark": "1a2a90", "sgrav": 6.0, "spower": 0.6}]
 const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
 	"bit8", "bit16", "bit32", "bit64", "dotlcd",
 	"tui", "nixie", "comic", "clay", "brick",
 	"kaiju", "retro", "desk", "toon", "squig",
 	"invent", "video", "fuzzy", "marble", "blacksun",
-	"oils", "fractal", "planck", "amoeba", "jewel"]
+	"oils", "fractal", "planck", "amoeba", "jewel",
+	"zombie", "dino", "alien", "deco", "cyber",
+	"glitch", "eink", "card", "quant", "chat",
+	"meme", "popc", "xmas", "hallow", "newy",
+	"lunar", "summer", "witch", "holo", "scrib"]
 
 ## The themes from 20 on are in scripts of five.
 static func batch(t: int) -> GDScript:
 	return load("res://view/themes_b%d.gd" % ((t - 20) / 5 + 1))
 
+
+# the first twenty's full-screen passes (the others make their own); VOXEL TUBE has its tube
+const PASSES := ["garage", "neon", "forge", "glacier", "", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
+	"storm", "pinball", "hive", "garden", "disco", "cathed", "desert"]
 
 static func palette(t: int) -> Array[Color]:
 	var out: Array[Color] = []
@@ -350,6 +426,11 @@ static func build(t: int, root: Node3D) -> Dictionary:
 				ThemesMore.build(t, root, env, out)
 			else:
 				ThemesNew.build(t, root, env, out)
+	if t < 20 and PASSES[t] != "":
+		out.pass = shader_mat("pass_" + PASSES[t])
+		out.pass_well = true
+		if t == 1:
+			out.hist = 0.10
 	return out
 
 

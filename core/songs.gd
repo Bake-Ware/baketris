@@ -24,7 +24,11 @@ const STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss
 	"tui", "nixie", "comic", "clay", "studs",
 	"kaiju", "retro", "desk", "toon", "squig",
 	"invent", "video", "fuzzy", "marbles", "blacksun",
-	"oils", "fractal", "planck", "amoeba", "jewels"]
+	"oils", "fractal", "planck", "amoeba", "jewels",
+	"zombies", "dino", "alien", "deco", "cyber",
+	"glitch", "eink", "cards", "quantum", "chat",
+	"memes", "popcorn", "christmas", "halloween", "newyear",
+	"lunar", "summer", "witch", "holo", "scribbles"]
 
 static func count() -> int:
 	return LIST.size()

@@ -260,7 +260,7 @@ func _hud() -> void:
 			var r := Rect2(lx - 104, 716, 208, 46).grow(2.0 * k)
 			draw_rect(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.92))
 			draw_rect(r, Color(1, 0.85, 0.4), false, 3)
-			txt("SMASH ARMED", lx, 749, 30, Color(1, 1, 0.92), 1, HEAVY, 6)
+			txt("SMASH ARMED", lx, 749, 30, Color(1, 1, 0.92), 1, HEAVY, 6, Color(0.36, 0.06, 0.0))
 	var b: int = s.bests[g.mode]
 	if b:
 		txt("BEST", rx, 596, 19, hud_dim(), 1, SEMI, 7, hud_out())

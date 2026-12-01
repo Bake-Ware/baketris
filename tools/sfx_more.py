@@ -302,3 +302,187 @@ def jewels():
     z = lambda d, a: mix(noise(d, 5000, 15000, a * 0.5, 5), *[(bell(0.1, 3000 + 4000 * X.rng.random(), a * 0.12), d * X.rng.random()) for _ in range(int(2 + d * 25))])
     return kit(v, z, lambda a: mix(tone(0.1, 200, 90, "tri", a * 0.7, 6), bell(0.2, 1560, a * 0.25), noise(0.02, 2500, 12000, a * 0.4, 5)), MAJ, rot=(4, 6), hold=(2, 5, 7), step=0.045, run=1, low=(110, 40), g=1.4,
                tail=lambda k: (mix(*[(v(MAJ[7 - i % 5], 0.2, 0.06), 0.03 * i) for i in range(4 * k)]), 0.2), big=lambda: mix(*[(bell(0.5, 2000 + 5000 * X.rng.random(), 0.14), 1.2 * X.rng.random()) for _ in range(40)]))
+
+
+@sset(45)
+def zombies():
+    def moan(d, f, a):
+        t = T(d)
+        ph = np.cumsum(f * (1 + 0.12 * np.sin(2 * np.pi * 1.7 * t) + 0.02 * np.sin(2 * np.pi * 23 * t))) / SR
+        y = sum(np.sin(2 * np.pi * ph * k) / k ** 0.5 * np.exp(-((f * k - 520) / 260) ** 2) for k in range(1, 14))
+        return fade(y * np.sin(np.pi * t / d) * a, 0.02, 0.05)
+    v = lambda f, d, a: mix(bell(d, f, a * 0.7, ((1, 1), (2.9, .4), (5.1, .15))), moan(d * 2, f * 0.25, a * 0.6))
+    z = lambda d, a: lpf(am(noise(d, 150, 2200, a, 3), 31, 0.8), 2000)
+    sq = lambda a: mix(lpf(noise(0.12, 100, 1500, a, 5), 1400), tone(0.16, 110, 48, "sin", a, 5), (tone(0.04, 380, 150, "sin", a * 0.4, 5), 0.03))
+    return kit(v, z, sq, PHR, rot=(0, 3), hold=(0, 1), step=0.1, run=-1, low=(95, 30), g=1.6, tail=lambda k: (moan(0.5 + 0.12 * k, 90 + 12 * k, 0.28), 0.1), big=lambda: mix(moan(1.6, 70, 0.7), (moan(1.2, 110, 0.4), 0.4), crackle(1.2, 60, 0.5)))
+
+
+@sset(46)
+def dino():
+    def call(d, f, a):
+        t = T(d)
+        ph = np.cumsum(f * (1 + 0.5 * np.sin(np.pi * t / d) ** 2 + 0.03 * np.sin(2 * np.pi * 27 * t))) / SR
+        return lpf(fade(np.tanh(3 * np.sin(2 * np.pi * ph) + np.sin(2 * np.pi * ph * 0.5)) * np.sin(np.pi * t / d) ** 0.7 * a, 0.02, 0.06), 2400)
+    dr = lambda f, d, a: mix(tone(d, f * 1.6, f, "sin", a, 6), noise(0.025, 200, 2500, a * 0.5, 6))
+    v = lambda f, d, a: mix(dr(f * 0.5, d, a * 0.8), bell(d, f, a * 0.4, ((1, 1), (2.7, .3))))
+    z = lambda d, a: mix(noise(d, 120, 2200, a, 4), crackle(d, int(4 + d * 24), a * 0.6))
+    return kit(v, z, lambda a: mix(dr(66, 0.3, a * 1.1), noise(0.1, 100, 1500, a * 0.6, 5)), [392, 440, 523, 587, 659, 784, 880, 1047], rot=(0, 2), hold=(0, 1, 3), step=0.085, run=1, low=(90, 26), g=1.7,
+               tail=lambda k: (call(0.35 + 0.1 * k, 260 - 25 * k, 0.22), 0.08), big=lambda: mix((call(1.6, 85, 0.9), 0.05), (call(0.9, 210, 0.3), 0.5)))
+
+
+@sset(47)
+def alien():
+    v = lambda f, d, a: mix(wob(d * 1.4, f, 0.25 * np.exp(-1), 17, a * 0.6, 4), fm(d, f * 1.06, 1.414, 2.0, a * 0.6, 4))
+    z = lambda d, a: am(noise(d, 1200, 7000, a, 3), 61, 0.9)
+    return kit(v, z, lambda a: mix(tone(0.16, 80, 240, "sin", a, 5), fm(0.1, 140, 1.6, 4, a * 0.6, 5)), [523, 555, 660, 698, 785, 932, 1047, 1110], rot=(1, 4), hold=(6, 2), step=0.075, run=2, low=(100, 30), g=1.5, post=lambda x: echo(x, 0.11, 0.33, 4) if len(x) > SR * 0.25 else x, big=lambda: mix(*[(wob(0.7, 90 + 500 * X.rng.random(), 0.4, 7 + 9 * X.rng.random(), 0.22), 0.08 * i) for i in range(10)]))
+
+
+@sset(48)
+def deco():
+    v = lambda f, d, a: mix(bell(d * 2.2, f, a * 0.8, ((1, 1), (2.0, .6), (3.0, .35), (4.2, .25), (5.4, .1))), tone(d * 0.6, f * 2, f * 2, "tri", a * 0.2, 4))
+    z = lambda d, a: noise(d, 1800, 9000, a * 0.8, 5)
+    dr = lambda a: mix(bell(0.3, 220, a * 0.5, ((1, 1), (1.5, .6), (2.5, .4))), tone(0.14, 150, 60, "sin", a, 5), noise(0.02, 800, 7000, a * 0.5, 5))
+    return kit(v, z, dr, MAJ, rot=(0, 2, 4), hold=(0, 4), step=0.07, run=1, low=(110, 42), g=1.5, tail=lambda k: (mix(*[(bell(0.9, f, 0.09, ((1, 1), (2.76, .5), (5.4, .25))), 0.0) for f in (523, 659, 784)]), 0.15), big=lambda: mix(*[(bell(1.3, 130 + 300 * X.rng.random(), 0.22), 0.1 * i) for i in range(8)]))
+
+
+@sset(49)
+def cyber():
+    v = lambda f, d, a: clip(mix(tone(d, f * 0.5, f * 0.5, "saw", a * 0.7, 3), fm(d, f, 2.0, 4.0, a * 0.5, 5)), 1.6)
+    z = lambda d, a: np.tanh(3 * noise(d, 900, 9000, a, 4)) * 0.5
+    sv = lambda a: mix(np.tanh(3 * tone(0.16, 140, 46, "saw", a, 4)) * 0.6 * a, noise(0.04, 700, 8000, a * 0.8, 5), (tone(0.05, 1200, 200, "sq", a * 0.2, 4), 0.01))
+    return kit(v, z, sv, PHR, rot=(0, 5), hold=(0, 2, 7), step=0.05, run=-2, low=(120, 30), g=1.9, tail=lambda k: (am(tone(0.4, 2000, 300, "saw", 0.12, 1), 40, 1.0), 0.1), big=lambda: np.tanh(2 * mix(tone(1.2, 900, 35, "saw", 0.4, 2), am(noise(1.2, 400, 6000, 0.5, 2), 28, 1.0))))
+
+
+@sset(50)
+def glitch():
+    def gl(d, a):
+        n = int(SR * d)
+        seg = max(1, n // 14)
+        y = np.concatenate([np.sign(np.sin(2 * np.pi * (200 + 4000 * X.rng.random() ** 2) * np.arange(seg) / SR)) * (X.rng.random() > 0.3) for _ in range(15)])[:n]
+        return fade(np.pad(y, (0, max(0, n - len(y)))) * a * 0.6)
+    v = lambda f, d, a: crush(tone(d, f, f * (1 + 0.5 * (X.rng.random() > 0.7)), "sq", a * 0.8, 1), 3, 1 + int(X.rng.random() * 6))
+    return kit(v, lambda d, a: mix(gl(max(d, 0.02), a * 0.7), crush(noise(d, 500, 9000, a * 0.5, 3), 3, 6)), lambda a: crush(mix(tone(0.12, 180, 50, "sq", a, 4), gl(0.06, a * 0.5)), 3, 5), PHR, rot=(0, 7), hold=(3, 3, 6), step=0.04, run=-2, low=(120, 30), g=1.8,
+               tail=lambda k: (np.tile(gl(0.04, 0.3), 2 + 2 * k), 0.12), big=lambda: mix(gl(1.5, 0.6), crush(tone(1.2, 2000, 30, "saw", 0.4, 2), 3, 9)))
+
+
+@sset(51)
+def eink():
+    pg = lambda d, a: noise(d, 900, 6500, a, 1.2) * np.sin(np.pi * np.arange(int(SR * d)) / (SR * d)) ** 0.8
+    v = lambda f, d, a: lpf(mix(bell(d, f, a * 0.7, ((1, 1), (2.0, .2))), noise(0.006, 800, 5000, a * 0.6, 4)), 4500)
+    w = kit(v, lambda d, a: pg(max(d, 0.02), a * 0.8), lambda a: lpf(mix(tone(0.10, 160, 90, "sin", a * 0.8, 6), noise(0.03, 300, 3000, a * 0.6, 6)), 3500), MAJ, rot=(0, 1), hold=(0, 2), step=0.08, run=1, low=(100, 48), g=1.25, tail=lambda k: (pg(0.3 + 0.06 * k, 0.35), 0.1), big=lambda: mix(*[(pg(0.4, 0.6), 0.14 * i) for i in range(8)]))
+    return {k: x * (0.85 if k != "kaboom" else 1.0) for k, x in w.items()}
+
+
+@sset(52)
+def cards():
+    fl = lambda a: mix(noise(0.012, 1500, 9000, a, 3), (tone(0.03, 420, 260, "tri", a * 0.4, 6), 0.002))
+    riff = lambda d, a: mix(*[(fl(a * (0.6 + 0.4 * X.rng.random())), d * i / 12) for i in range(12)])
+    chip = lambda f, a: mix(bell(0.06, f, a, ((1, 1), (1.7, .5), (2.9, .3))), noise(0.004, 2500, 10000, a * 0.5, 3))
+    v = lambda f, d, a: mix(chip(f * 2, a * 0.6), bell(d * 1.8, f, a * 0.6, ((1, 1), (2.0, .4), (3.0, .2))))
+    w = kit(v, lambda d, a: riff(max(d, 0.05), a * 0.5), lambda a: mix(tone(0.12, 150, 70, "sin", a, 6), fl(a * 0.8), (chip(1900, a * 0.3), 0.02)), MAJ, rot=(1, 3), hold=(0, 2), step=0.06, run=1, low=(110, 44), g=1.4, tail=lambda k: (mix(*[(chip(1500 + 900 * X.rng.random(), 0.16), 0.5 * X.rng.random()) for _ in range(6 * k)]), 0.15), big=lambda: mix(riff(1.2, 0.6), *[(chip(1300 + 1500 * X.rng.random(), 0.28), 1.3 * X.rng.random()) for _ in range(40)]))
+    w["move"] = fl(0.2)
+    return w
+
+
+@sset(53)
+def quantum():
+    v = lambda f, d, a: fade((np.sin(2 * np.pi * f * T(d * 2)) + np.sin(2 * np.pi * f * 1.011 * T(d * 2)) + 0.4 * np.sin(2 * np.pi * f * 3.02 * T(d * 2))) * np.exp(-3.0 * T(d * 2) / d) * a * 0.5)
+    gei = lambda d, a: mix(*[(noise(0.004, 2000, 12000, a * (0.5 + 0.5 * X.rng.random()), 3), d * X.rng.random()) for _ in range(int(3 + 40 * d))])
+    return kit(v, lambda d, a: gei(max(d, 0.02), a), lambda a: mix(tone(0.16, 120, 46, "sin", a, 5), v(220, 0.12, a * 0.6), gei(0.04, a * 0.6)), WHO, rot=(0, 5), hold=(1, 4), step=0.065, run=1, low=(95, 28), g=1.5, post=lambda x: mix(x, (x[::-1] * 0.16, 0.02)) if len(x) > SR * 0.3 else x, big=lambda: mix(gei(1.6, 0.8), *[(v(110 * 2 ** (i / 3), 0.8, 0.2), 0.05 * i) for i in range(10)]))
+
+
+@sset(54)
+def chat():
+    pop = lambda f, a, d=0.07: tone(d, f, f * 1.7, "sin", a, 3)
+    v = lambda f, d, a: mix(pop(f, a, max(0.04, d * 0.7)), bell(d * 1.4, f * 2, a * 0.25, ((1, 1), (2, .3))))
+    key = lambda a: mix(tone(0.015, 1500, 1200, "sin", a, 4), noise(0.006, 1500, 7000, a * 0.6, 4))
+    w = kit(v, lambda d, a: lpf(noise(d, 800, 6000, a * 0.6, 4), 5000), lambda a: mix(tone(0.12, 190, 80, "sin", a, 5), pop(420, a * 0.4), key(a * 0.5)), MAJ, rot=(3, 5), hold=(2, 4), step=0.075, run=1, low=(120, 48), g=1.35, tail=lambda k: (mix(*[(pop(700 + 120 * i, 0.16), 0.1 * i) for i in range(k + 1)]), 0.2), big=lambda: mix(*[(pop(250 + 900 * X.rng.random(), 0.3, 0.1), 1.1 * X.rng.random()) for _ in range(30)]))
+    w["move"] = key(0.25)
+    return w
+
+
+@sset(55)
+def memes():
+    air = lambda f, d, a: np.tanh(4 * mix(tone(d, f, f * 0.98, "saw", a, 0.6), tone(d, f * 1.26, f * 1.25, "saw", a * 0.7, 0.6), tone(d, f * 1.5, f * 1.49, "saw", a * 0.6, 0.6))) * 0.4 * a * 2
+    v = lambda f, d, a: crush(mix(tone(d, f, f * 1.3, "sq", a * 0.6, 2), tone(d, f * 0.5, f * 0.7, "tri", a * 0.5, 3)), 5, 4)
+    bonk = lambda a: mix(tone(0.12, 520, 260, "sin", a, 6), tone(0.05, 1400, 900, "tri", a * 0.4, 6), noise(0.02, 500, 5000, a * 0.5, 5))
+    return kit(v, lambda d, a: crush(noise(d, 500, 7000, a, 4), 4, 5), bonk, MAJ, rot=(0, 4), hold=(5, 2), step=0.055, run=1, low=(130, 42), g=2.0, tail=lambda k: (mix(*[(air(466, 0.10 if i < k else 0.35, 0.22), 0.13 * i) for i in range(k)]), 0.15), big=lambda: np.tanh(5 * mix(tone(1.1, 110, 60, "saw", 0.5, 1), noise(0.9, 100, 4000, 0.6, 2))) * 0.5)
+
+
+@sset(56)
+def popcorn():
+    pp = lambda a: mix(tone(0.035, 380 + 500 * X.rng.random(), 900 + 600 * X.rng.random(), "sin", a, 3), noise(0.008, 900, 8000, a * 0.6, 3))
+    v = lambda f, d, a: mix(tone(min(d, 0.08), f, f * 1.5, "sin", a, 3), noise(0.01, 1200, 7000, a * 0.4, 4))
+    crn = lambda d, a: mix(*[(noise(0.02, 1500, 9000, a * (0.4 + 0.6 * X.rng.random()), 5), d * X.rng.random()) for _ in range(int(3 + 45 * d))])
+    w = kit(v, lambda d, a: crn(max(d, 0.02), a), lambda a: mix(tone(0.12, 170, 80, "sin", a, 6), crn(0.06, a * 0.8)), MAJ, rot=(2, 5), hold=(0, 3), step=0.05, run=1, low=(115, 46), g=1.4, tail=lambda k: (mix(*[(pp(0.2), 0.6 * X.rng.random()) for _ in range(6 * k)]), 0.05), big=lambda: mix(*[(pp(0.35), 1.5 * X.rng.random() ** 1.5) for _ in range(90)]))
+    w["move"] = pp(0.14)
+    return w
+
+
+@sset(57)
+def christmas():
+    jing = lambda d, a: mix(*[(bell(0.14, 4200 + 2600 * X.rng.random(), a * 0.16, ((1, 1), (1.34, .7), (1.9, .4))), d * X.rng.random()) for _ in range(int(3 + 26 * d))])
+    v = lambda f, d, a: bell(d * 2.6, f * 2, a * 0.8, ((1, 1), (2.0, .5), (3.0, .25), (4.0, .2), (6.0, .08)))
+    sn = lambda d, a: lpf(noise(d, 400, 3500, a, 4), 3000)
+    return kit(v, lambda d, a: mix(sn(d, a * 0.7), jing(max(d, 0.04), a)), lambda a: mix(tone(0.14, 130, 62, "sin", a, 5), sn(0.08, a * 0.9)), MAJ, rot=(2, 4), hold=(0, 2, 4), step=0.07, run=1, low=(110, 46), g=1.4, tail=lambda k: (jing(0.4 + 0.1 * k, 0.9), 0.05), big=lambda: mix(jing(1.6, 1.2), *[(v(131 * (1 + i % 3 * 0.25), 1.0, 0.2), 0.22 * i) for i in range(5)]))
+
+
+@sset(58)
+def halloween():
+    def ooh(d, f, a):
+        t = T(d)
+        return fade(np.sin(2 * np.pi * np.cumsum(f * (1 + 0.35 * np.sin(np.pi * t / d)) * (1 + 0.02 * np.sin(2 * np.pi * 6 * t))) / SR) * np.sin(np.pi * t / d) * a, 0.03, 0.06)
+    v = lambda f, d, a: mix(bell(d * 1.6, f, a * 0.6, ((1, 1), (2.4, .5), (3.8, .3), (5.2, .2))), am(tone(d * 1.3, f * 0.5, f * 0.5, "saw", a * 0.35, 3), 8, 0.6))
+    cr = lambda d, a: mix(noise(d, 200, 3000, a * 0.8, 4), crackle(d + 0.02, int(5 + d * 30), a * 0.7))
+    return kit(v, cr, lambda a: mix(tone(0.16, 140, 56, "sin", a, 5), lpf(noise(0.10, 200, 2200, a * 0.8, 6), 2200)), PHR, rot=(0, 1), hold=(0, 4, 3), step=0.085, run=-1, low=(100, 34), g=1.6, tail=lambda k: (ooh(0.5, 520 - 60 * k, 0.16), 0.15), big=lambda: mix((ooh(1.4, 300, 0.3), 0.1), (ooh(1.2, 450, 0.2), 0.4), cr(1.2, 0.6)))
+
+
+@sset(59)
+def newyear():
+    whz = lambda d, a: fade(np.sin(2 * np.pi * np.cumsum(900 + 1900 * np.linspace(0, 1, int(SR * d)) ** 0.6 + 40 * np.sin(2 * np.pi * 31 * T(d))) / SR) * a * np.linspace(0.3, 1, int(SR * d)), 0.01, 0.02)
+    v = lambda f, d, a: mix(bell(d * 2.2, f * 2, a * 0.7, ((1, 1), (2.76, .4), (5.4, .2))), tone(d, f, f, "tri", a * 0.35, 4))
+    fz = lambda d, a: mix(noise(d, 2500, 12000, a * 0.7, 3), crackle(d + 0.02, int(6 + d * 60), a))
+    pop = lambda a: mix(tone(0.06, 260, 900, "sin", a * 0.6, 4), noise(0.05, 400, 6000, a * 0.8, 6), tone(0.16, 120, 50, "sin", a, 5))
+    return kit(v, fz, pop, MAJ, rot=(2, 4), hold=(0, 4, 5), step=0.05, run=2, low=(100, 28), g=1.8, tail=lambda k: (mix(whz(0.22, 0.12), (mix(tone(0.4, 90, 30, "sin", 0.7, 3), fz(0.5, 0.5)), 0.22)), 0.1), big=lambda: mix(*[(mix(tone(0.6, 80, 26, "sin", 0.6, 3), fz(0.9, 0.5)), 0.16 * i) for i in range(6)]))
+
+
+@sset(60)
+def lunar():
+    gong = lambda f, d, a: bell(d, f, a, ((1, 1), (1.48, .7), (2.13, .6), (2.71, .5), (3.44, .3)))
+    dr = lambda a: mix(tone(0.22, 150, 78, "sin", a, 6), noise(0.02, 300, 3500, a * 0.5, 6))
+    v = lambda f, d, a: mix(bell(d * 1.6, f, a * 0.7, ((1, 1), (2.0, .5), (3.0, .35), (4.0, .2))), tone(d * 0.5, f * 2.01, f * 2, "saw", a * 0.12, 5))
+    cr = lambda d, a: mix(*[(noise(0.018, 900, 9000, a * (0.5 + 0.5 * X.rng.random()), 4), d * X.rng.random()) for _ in range(int(3 + 40 * d))])
+    return kit(v, lambda d, a: cr(max(d, 0.02), a), dr, [523, 587, 659, 784, 880, 1047, 1175, 1319], rot=(1, 3), hold=(0, 2, 4), step=0.06, run=2, low=(105, 36), g=1.6, tail=lambda k: (cr(0.4 + 0.12 * k, 0.45), 0.1), big=lambda: mix(gong(98, 1.8, 0.4), cr(1.5, 0.6), *[(dr(0.7), 0.13 * i) for i in range(7)]))
+
+
+@sset(61)
+def summer():
+    v = lambda f, d, a: mix(bell(d * 2, f, a * 0.8, ((1, 1), (2.0, .7), (3.0, .2), (4.05, .1))), tone(d * 0.5, f, f, "tri", a * 0.2, 4))
+    wav = lambda d, a: lpf(noise(d, 300, 5000, a, 1.0), 4500) * np.sin(np.pi * np.arange(int(SR * d)) / (SR * d)) ** 1.2
+    boin = lambda a: mix(tone(0.16, 150, 330, "sin", a * 0.8, 4), tone(0.08, 420, 300, "tri", a * 0.4, 6), noise(0.02, 300, 3000, a * 0.4, 6))
+    return kit(v, lambda d, a: wav(max(d, 0.04), a * 1.2), boin, MAJ, rot=(1, 3), hold=(0, 4), step=0.065, run=1, low=(115, 46), g=1.4, tail=lambda k: (wav(0.5 + 0.12 * k, 0.4), 0.05), big=lambda: mix(wav(1.7, 1.0), *[(boin(0.6), 0.15 * i) for i in range(6)]))
+
+
+@sset(62)
+def witch():
+    bub = lambda f, a: tone(0.07, f, f * 2.1, "sin", a, 3)
+    spk = lambda d, a: mix(*[(bell(0.2, 1800 + 4200 * X.rng.random(), a * 0.12), d * X.rng.random()) for _ in range(int(2 + 22 * d))])
+    v = lambda f, d, a: mix(bell(d * 2.2, f, a * 0.6, ((1, 1), (2.4, .4), (3.7, .25), (5.1, .12))), wob(d * 1.4, f * 0.5, 0.02, 6, a * 0.5, 3))
+    return kit(v, lambda d, a: mix(lpf(noise(d, 200, 2200, a * 0.7, 3), 2200), spk(max(d, 0.04), a)), lambda a: mix(tone(0.16, 120, 56, "sin", a, 5), bub(260, a * 0.5), (bub(340, a * 0.4), 0.05)), [440, 494, 523, 622, 659, 784, 880, 988], rot=(2, 5), hold=(0, 3, 6), step=0.075, run=2, low=(95, 32), g=1.5, tail=lambda k: (mix(*[(bub(220 + 260 * X.rng.random(), 0.2), 0.5 * X.rng.random()) for _ in range(4 * k)]), 0.1), big=lambda: mix(spk(1.6, 1.4), *[(bub(90 + 260 * X.rng.random(), 0.35), 1.2 * X.rng.random()) for _ in range(30)]))
+
+
+@sset(63)
+def holo():
+    v = lambda f, d, a: fade((np.sin(2 * np.pi * f * T(d * 1.5)) + 0.5 * np.sin(2 * np.pi * f * 2.005 * T(d * 1.5)) + 0.25 * np.sin(2 * np.pi * f * 4.01 * T(d * 1.5))) * np.exp(-3 * T(d * 1.5) / d) * a * 0.6 * (0.7 + 0.3 * np.sign(np.sin(2 * np.pi * 47 * T(d * 1.5)))))
+    z = lambda d, a: am(noise(d, 3000, 12000, a * 0.8, 4), 94, 1.0)
+    return kit(v, z, lambda a: mix(tone(0.14, 320, 70, "sin", a * 0.9, 4), z(0.08, a * 0.5), tone(0.05, 1800, 700, "tri", a * 0.2, 4)), LYD, rot=(4, 6), hold=(0, 3, 6), step=0.05, run=1, low=(100, 34), g=1.4, tail=lambda k: (echo(tone(0.12, 2400, 2500, "sin", 0.08, 2), 0.07, 0.6, 4), 0.1), big=lambda: mix(am(tone(1.3, 1400, 60, "saw", 0.3, 2), 60, 0.8), am(noise(1.2, 800, 9000, 0.5, 2), 33, 1.0)))
+
+
+@sset(64)
+def scrib():
+    pen = lambda d, a: am(noise(d, 1800, 8000, a, 1.2), 26 + 10 * X.rng.random(), 0.85)
+    v = lambda f, d, a: mix(bell(d, f, a * 0.6, ((1, 1), (2.1, .4), (3.4, .2))), tone(d * 0.4, f * 1.5, f * 1.5, "tri", a * 0.2, 5), noise(0.006, 1200, 6000, a * 0.5, 4))
+    tap = lambda a: mix(tone(0.07, 310, 230, "tri", a, 7), noise(0.015, 500, 5000, a * 0.7, 6), (noise(0.008, 900, 6000, a * 0.3, 5), 0.03))
+    w = kit(v, lambda d, a: pen(max(d, 0.03), a * 0.9), tap, PENT, rot=(0, 2), hold=(1, 4), step=0.07, run=1, low=(115, 50), g=1.35, tail=lambda k: (pen(0.2 + 0.1 * k, 0.4), 0.1), big=lambda: mix(*[(pen(0.3, 0.6), 0.16 * i) for i in range(7)], *[(tap(0.6), 0.1 * i) for i in range(9)]))
+    w["move"] = pen(0.035, 0.3)
+    return w

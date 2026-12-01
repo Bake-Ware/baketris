@@ -1490,3 +1490,490 @@ def d_thump():
 def d_tinkle():
     n = int(0.5 * SR)
     return fin(partials(4300, n, [0.4, 0.35, 0.25], [8, 10, 12], [1, 1.34, 1.78]))
+
+
+def bones(m, n, v): return mallet(m, n, v, [1, 2.9, 5.6, 8.4], [1, 0.45, 0.28, 0.15], [16, 24, 34, 46], 0.1, 0.22)
+
+
+def wheeze(m, n, v):
+    """An old pump organ with a hole in it."""
+    f = mtof(m)
+    tot = n + int(0.12 * SR)
+    t = tt(tot)
+    y = sum(np.sin(TAU * f * d * k * t + k) / k ** 1.1 for k in range(1, 9) for d in (0.993, 1.007) if f * k < 6000)
+    y = y * (0.8 + 0.2 * np.sin(TAU * 4.2 * t)) + band_noise(tot, 600, 3000, m) * 0.08
+    return y * adsr(n, tot - n, 0.06, 0.3, 0.9) * v * 0.25
+
+
+def groan(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.15 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.03 * np.sin(TAU * 1.3 * t) + 0.012 * np.sin(TAU * 23 * t))
+    ph = np.cumsum(fr) / SR
+    y = sum(np.sin(TAU * ph * k) / k ** 0.4 * (np.exp(-((f * k - 420) / 170) ** 2) + 0.5 * np.exp(-((f * k - 900) / 220) ** 2)) for k in range(1, 18))
+    return y * adsr(n, tot - n, 0.08, 0.4, 0.85) * v * 0.4
+
+
+def conch(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.12 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.06 * np.exp(-t * 9)) * (1 + 0.004 * np.sin(TAU * 5 * t))
+    ph = np.cumsum(fr) / SR
+    y = np.sin(TAU * ph) + 0.6 * np.sin(TAU * 2 * ph) + 0.3 * np.sin(TAU * 3 * ph) + 0.12 * np.sin(TAU * 4 * ph)
+    y = np.tanh(1.4 * y) + band_noise(tot, 300, 1800, m) * 0.06
+    return y * adsr(n, tot - n, 0.07, 0.3, 0.9) * v * 0.45
+
+
+def boneflute(m, n, v): return flute(m, n, v, 0.35, 0.03, 0.012, 0.15, 0.25)
+
+
+def ringbell(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.5 * SR)
+    t = tt(tot)
+    return np.sin(TAU * f * t) * (0.5 + 0.5 * np.cos(TAU * f * 0.381 * t)) * np.exp(-t * 3.2) * decayed(tot, 0.05) * v
+
+
+def glide(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.12 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.10 * np.exp(-t * 11) * np.cos(TAU * 6 * t)) * (1 + 0.012 * np.sin(TAU * 4.4 * t))
+    ph = np.cumsum(fr) / SR
+    return (np.sin(TAU * ph + 0.8 * np.sin(TAU * ph * 2.0)) + 0.3 * np.sin(TAU * ph * 1.5)) * adsr(n, tot - n, 0.03, 0.3, 0.85) * v * 0.55
+
+
+def bubblebass(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.05 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.9 * np.exp(-t * 26))
+    return np.tanh(1.5 * (np.sin(TAU * np.cumsum(fr) / SR) + 0.35 * np.sin(TAU * np.cumsum(fr * 2.01) / SR))) * adsr(n, tot - n, 0.004, 0.25, 0.65) * v * 0.8
+
+
+def growl(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    t = tt(tot)
+    y = np.tanh(4 * (saw(f, tot) + 0.8 * saw(f * 1.006, tot, 0.3) + 0.7 * np.sin(TAU * f * t)))
+    fc = 350 + 1500 * np.abs(np.sin(np.pi * np.minimum(t * 3.1, 1)))
+    Y = y - lp(y, 180, 12) * 0.2
+    return eq(Y, [(20, -12), (60, 2), (400, 2), (1300, 3), (2600, -6), (5500, -26), (24000, -70)]) * adsr(n, tot - n, 0.003, 0.2, 0.8) * (0.7 + 0.3 * np.sin(TAU * np.cumsum(fc * 0.01) / SR)) * v * 0.45
+
+
+def crushsaw(m, n, v):
+    y = supersaw(m, n, v, 7000, 0.004, 0.012, 5)
+    k = 5
+    z = np.repeat(y[::k], k)[:len(y)]
+    return eq(z, [(20, -24), (150, -2), (5000, 0), (9000, -12), (24000, -50)])
+
+
+def stridepno(m, n, v):
+    y = piano(m, n, v)
+    return y + 0.35 * np.roll(y, 37) * 0.6
+
+
+def d_heart():
+    n = int(0.42 * SR); t = tt(n)
+    return fin(sweep(n, 84, 50, 20) * np.exp(-t * 16) + 0.75 * np.where(t > 0.17, np.sin(TAU * 52 * (t - 0.17)) * np.exp(-(t - 0.17) * 16) * np.minimum((t - 0.17) / 0.006, 1), 0))
+def d_bone():
+    n = int(0.09 * SR); t = tt(n)
+    return fin(np.sin(TAU * 1430 * t) * np.exp(-t * 70) + 0.6 * np.sin(TAU * 2890 * t) * np.exp(-t * 95) + band_noise(n, 1500, 6000, 91) * np.exp(-t * 200) * 0.4, 5)
+def d_chain():
+    n = int(0.3 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 90), 0) for d in (0, 0.04, 0.07, 0.13, 0.2))
+    return fin(band_noise(n, 3000, 10000, 92) * e * 0.35 + partials(2600, n, [0.15, 0.12], [12, 14], [1, 1.47]))
+def d_logdrum():
+    n = int(0.25 * SR); t = tt(n)
+    return fin(sweep(n, 205, 180, 30) * np.exp(-t * 15) + 0.4 * np.sin(TAU * 520 * t) * np.exp(-t * 34) + band_noise(n, 300, 2500, 93) * np.exp(-t * 90) * 0.25)
+def d_logdrumlo():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(sweep(n, 140, 122, 30) * np.exp(-t * 13) + 0.4 * np.sin(TAU * 350 * t) * np.exp(-t * 30) + band_noise(n, 300, 2500, 94) * np.exp(-t * 90) * 0.25)
+def d_stones():
+    n = int(0.06 * SR); t = tt(n)
+    return fin(band_noise(n, 1800, 5200, 95) * np.exp(-t * 130) * 0.8, 4)
+def d_rattle():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(band_noise(n, 3500, 9000, 96) * (0.4 + 0.6 * np.abs(np.sin(TAU * 24 * t))) * np.sin(np.pi * np.minimum(t / 0.16, 1)) * 0.45)
+def d_spore():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(1600 * np.exp(-t * 9) + 250) / SR) * np.exp(-t * 17) * (0.6 + 0.4 * np.sin(TAU * 41 * t)))
+def d_clickbug():
+    n = int(0.1 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 380), 0) for d in (0, 0.016, 0.03, 0.042, 0.052))
+    return fin(band_noise(n, 2200, 7000, 97) * e * 0.4, 4)
+def d_templeblock():
+    n = int(0.13 * SR); t = tt(n)
+    return fin(np.sin(TAU * 780 * t) * np.exp(-t * 38) + 0.35 * np.sin(TAU * 1610 * t) * np.exp(-t * 55))
+def d_chokecym():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(band_noise(n, 3500, 12000, 98) * np.where(t < 0.09, np.exp(-t * 8), np.exp(-0.72) * np.exp(-(t - 0.09) * 120)) * 0.5, 5)
+def d_washboard():
+    n = int(0.1 * SR); t = tt(n)
+    return fin(band_noise(n, 2500, 8000, 99) * (np.sin(TAU * 70 * t) > 0) * np.sin(np.pi * t / 0.1) * 0.4, 4)
+def d_hardkick():
+    n = int(0.26 * SR); t = tt(n)
+    return fin(np.tanh(4 * sweep(n, 220, 48, 30)) * np.exp(-t * 11) * 0.9)
+def d_noisesnare():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(np.tanh(3 * band_noise(n, 500, 9000, 100) * np.exp(-t * 17)) * 0.6 + np.sin(TAU * 190 * t) * np.exp(-t * 30) * 0.5)
+def d_metalhat():
+    n = int(0.07 * SR); t = tt(n)
+    return fin((np.sign(np.sin(TAU * 5210 * t)) * np.sign(np.sin(TAU * 7130 * t)) * 0.3 + band_noise(n, 6000, 15000, 101) * 0.4) * np.exp(-t * 60), 4)
+
+
+def stutter(m, n, v):
+    """A note that sticks: cut in slices, some of them twice."""
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    y = np.round((pulse(f, tot, 0.3) + 0.5 * saw(f * 2.003, tot)) * 6) / 6 * adsr(n, tot - n, 0.002, 0.3, 0.7)
+    seg = SR // 24
+    rng = np.random.default_rng(int(m) * 7 + n % 97)
+    for i in range(0, tot - 2 * seg, seg):
+        if rng.random() < 0.28:
+            y[i + seg:i + 2 * seg] = y[i:i + seg]
+        elif rng.random() < 0.10:
+            y[i:i + seg] *= 0.1
+    return y * v * 0.45
+
+
+def brokenpad(m, n, v):
+    y = warmpad(m, n, v)
+    t = tt(len(y))
+    return np.round(y * 14) / 14 * (np.sign(np.sin(TAU * 5.3 * t) + 0.75) * 0.5 + 0.5)
+
+
+def typepno(m, n, v):
+    """A soft upright with the lid shut."""
+    return eq(feltpiano(m, n, v), [(20, -10), (200, 0), (1500, -1), (4000, -12), (24000, -50)])
+
+
+def nylonwalk(m, n, v): return nylon(m, n, v)
+
+
+def rhodes(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.25 * SR)
+    t = tt(tot)
+    y = np.sin(TAU * f * t + 0.9 * v * np.exp(-t * 2.5) * np.sin(TAU * f * t)) + 0.18 * np.sin(TAU * f * 7.05 * t) * np.exp(-t * 20) + 0.25 * np.sin(TAU * 2 * f * t) * np.exp(-t * 3)
+    return y * (1 - 0.18 * (0.5 + 0.5 * np.sin(TAU * 4.8 * t))) * adsr(n, tot - n, 0.003, 1.0, 0.55) * v * 0.6
+
+
+def twotone(m, n, v):
+    """Two voices a hair apart, beating."""
+    f = mtof(m)
+    tot = n + int(0.4 * SR)
+    t = tt(tot)
+    return (np.sin(TAU * (f - 1.6) * t) + np.sin(TAU * (f + 1.6) * t) + 0.25 * np.sin(TAU * (3 * f - 2.5) * t)) * np.exp(-t * 0.6) * adsr(n, tot - n, 0.02, 0.8, 0.8) * v * 0.35
+
+
+def particle(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.25 * SR)
+    t = tt(tot)
+    return np.sin(TAU * f * t + 5 * np.exp(-t * 40) * np.sin(TAU * f * 2.414 * t)) * np.exp(-t * 7) * decayed(tot, 0.03) * v
+
+
+def popsyn(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.3 * np.exp(-t * 60))
+    ph = np.cumsum(fr) / SR
+    return (np.sin(TAU * ph) + 0.25 * np.sin(TAU * 2 * ph) * np.exp(-t * 14)) * adsr(n, tot - n, 0.003, 0.18, 0.45) * v * 0.8
+
+
+def ukeclean(m, n, v): return ukulele(m, n, v)
+
+
+def d_bitkick():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(np.round(np.repeat(np.tanh(2.5 * sweep(n, 200, 46, 30))[::6], 6)[:n] * 5) / 5 * np.exp(-t * 14), 4)
+def d_datasnare():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(np.repeat(white(n // 11 + 1, 111), 11)[:n] * np.exp(-t * 22) * 0.6 + np.sign(np.sin(TAU * 410 * t)) * np.exp(-t * 50) * 0.3, 4)
+def d_skip():
+    n = int(0.12 * SR)
+    b = band_noise(n // 6, 1500, 9000, 112) * 0.5
+    return fin(np.tile(b, 6)[:n] * (np.arange(n) // (n // 6) % 2 == 0), 4)
+def d_page():
+    n = int(0.26 * SR); t = tt(n)
+    return fin(band_noise(n, 800, 6000, 113) * np.sin(np.pi * t / 0.26) ** 0.8 * (0.6 + 0.4 * np.sin(TAU * 9 * t)) * 0.4)
+def d_pencil():
+    n = int(0.05 * SR); t = tt(n)
+    return fin(band_noise(n, 1200, 6000, 114) * np.exp(-t * 90) * 0.5 + np.sin(TAU * 1900 * t) * np.exp(-t * 160) * 0.25, 4)
+def d_flick():
+    n = int(0.05 * SR); t = tt(n)
+    return fin(band_noise(n, 1500, 9000, 115) * np.exp(-t * 110) * 0.7 + np.sin(TAU * 380 * t) * np.exp(-t * 90) * 0.3, 4)
+def d_shuffle():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(band_noise(n, 1500, 8000, 116) * (np.sin(TAU * 46 * t) > 0.3) * np.sin(np.pi * t / 0.3) * 0.45)
+def d_chips():
+    n = int(0.14 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 300), 0) for d in (0, 0.022, 0.05))
+    return fin(partials(2350, n, [0.4, 0.3], [40, 50], [1, 1.72]) * 0.5 + band_noise(n, 2500, 9000, 117) * e * 0.35, 4)
+def d_geiger():
+    n = int(0.02 * SR); t = tt(n)
+    return fin(band_noise(n, 1800, 12000, 118) * np.exp(-t * 500), 3)
+def d_qpulse():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(62 + 110 * np.exp(-t * 26)) / SR) * np.exp(-t * 10) * (0.8 + 0.2 * np.cos(TAU * 31 * t)))
+def d_ping():
+    n = int(0.35 * SR)
+    return fin(partials(1568, n, [0.5, 0.25, 0.1], [9, 12, 16], [1, 2, 3]))
+def d_bubpop():
+    n = int(0.08 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(420 + 700 * (t / 0.08)) / SR) * np.exp(-t * 34))
+def d_thumbtap():
+    n = int(0.04 * SR); t = tt(n)
+    return fin(np.sin(TAU * 1250 * t) * np.exp(-t * 150) * 0.6 + band_noise(n, 1500, 6000, 119) * np.exp(-t * 200) * 0.4, 4)
+
+
+def airhorn(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.05 * np.exp(-t * 20))
+    y = np.tanh(3 * (saw(fr, tot) + saw(fr * 1.012, tot, 0.3) + 0.6 * saw(fr * 1.26, tot, 0.5)))
+    return eq(y, [(20, -30), (250, -4), (900, 3), (2400, 4), (5000, -4), (10000, -30), (24000, -60)]) * adsr(n, tot - n, 0.006, 0.3, 0.9) * v * 0.35
+
+
+def lofikeys(m, n, v):
+    y = rhodes(m, n, v)
+    k = 4
+    return np.round(np.repeat(y[::k], k)[:len(y)] * 18) / 18
+
+
+def vox(m, n, v):
+    """Somebody's 'ah', pitched about."""
+    y = choir(m, n, v, "a")
+    t = tt(len(y))
+    return y * np.minimum(t / 0.01, 1) * 1.4
+
+
+def popkern(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.03 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.6 * np.exp(-t * 70))
+    k = min(tot, 500)
+    y = np.sin(TAU * np.cumsum(fr) / SR) * np.exp(-t * 11) + 0.3 * np.sin(TAU * np.cumsum(fr * 2) / SR) * np.exp(-t * 18)
+    y[:k] += band_noise(k, 1500, 8000, m) * np.exp(-np.arange(k) / 90) * 0.4
+    return y * decayed(tot, 0.02) * v
+
+
+def theatre(m, n, v):
+    """A theatre organ, all its shakes on."""
+    y = organ(m, n, v, (0.6, 0.8, 1.0, 0.7, 0.4, 0.3, 0.2, 0.4), 6.4)
+    t = tt(len(y))
+    return y * (1 - 0.35 * (0.5 + 0.5 * np.sin(TAU * 6.4 * t)))
+
+
+def sleigh(m, n, v): return mallet(m, n, v, [1, 2.0, 3.0, 4.1, 5.3], [1, 0.45, 0.3, 0.2, 0.12], [2.4, 3.4, 5, 7, 10], 1.4, 0.03)
+
+
+def handbell(m, n, v): return mallet(m, n, v, [0.5, 1, 2.0, 3.0, 4.2], [0.12, 1, 0.35, 0.22, 0.08], [1.4, 1.8, 3.0, 5, 8], 1.6, 0.02)
+
+
+def carol(m, n, v): return choir(m, n, v, "u") * 1.3 + 0.5 * choir(m, n, v, "a")
+
+
+def spookorg(m, n, v):
+    y = pipes(m, n, v)
+    t = tt(len(y))
+    return y * (1 + 0.16 * np.sin(TAU * 5.2 * t)) + 0.25 * np.sin(TAU * mtof(m) * 1.004 * t) * np.abs(y).max() * adsr(min(n, len(y)), len(y) - min(n, len(y)), 0.05, 0.3, 0.9)
+
+
+def harpsisp(m, n, v): return harpsi(m, n, v)
+
+
+def ghostv(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.3 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.10 * np.exp(-t * 6)) * (1 + 0.016 * np.sin(TAU * 5.6 * t))
+    ph = np.cumsum(fr) / SR
+    return (np.sin(TAU * ph) + 0.15 * np.sin(TAU * 2 * ph) + band_noise(tot, 500, 2500, m) * 0.05) * adsr(n, tot - n, 0.10, 0.4, 0.85) * v * 0.6
+
+
+def champ(m, n, v): return mallet(m, n, v, [1, 2.76, 5.4, 8.1], [1, 0.4, 0.22, 0.1], [4, 6, 9, 13], 0.7, 0.04)
+
+
+def partysaw(m, n, v): return supersaw(m, n, v, 8500, 0.003, 0.014, 7)
+
+
+def d_vine():
+    n = int(0.3 * SR); t = tt(n)
+    return fin(np.tanh(3 * sweep(n, 260, 62, 22)) * np.exp(-t * 11))
+def d_sadhorn():
+    n = int(0.3 * SR); t = tt(n)
+    f = 310 * (1 - 0.10 * t / 0.3)
+    return fin(np.tanh(2.5 * np.sin(TAU * np.cumsum(f) / SR) + np.sin(TAU * np.cumsum(f * 2) / SR)) * np.sin(np.pi * t / 0.3) * 0.5, 10)
+def d_clapback():
+    n = int(0.22 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 60), 0) * a for d, a in ((0, .6), (0.008, .7), (0.018, 1), (0.07, .35)))
+    return fin(np.round(band_noise(n, 800, 7000, 121) * e * 10) / 10 * 0.5)
+def d_kernel():
+    n = int(0.05 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(500 + 1500 * t / 0.05) / SR) * np.exp(-t * 60) * 0.7 + band_noise(n, 1500, 9000, 122) * np.exp(-t * 260) * 0.6, 3)
+def d_crunch():
+    n = int(0.12 * SR); t = tt(n)
+    e = sum(np.where(t >= d, np.exp(-(t - d) * 220), 0) for d in (0, 0.02, 0.034, 0.055, 0.07))
+    return fin(band_noise(n, 1200, 7000, 123) * e * 0.45)
+def d_reel():
+    n = int(0.14 * SR); t = tt(n)
+    return fin(band_noise(n, 1500, 6000, 124) * (np.sin(TAU * 48 * t) > 0.4) * np.sin(np.pi * t / 0.14) * 0.5)
+def d_sleighb():
+    n = int(0.22 * SR); t = tt(n)
+    return fin((partials(5100, n, [0.2, 0.2, 0.18, 0.15], [14, 16, 18, 20], [1, 1.13, 1.31, 1.52]) + band_noise(n, 6000, 14000, 125) * 0.3) * (np.exp(-t * 20) + 0.5 * np.where(t > 0.05, np.exp(-(t - 0.05) * 24), 0)))
+def d_snowstep():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(band_noise(n, 900, 5000, 126) * (0.5 + 0.5 * np.sin(TAU * 90 * t)) * np.exp(-t * 24) * 0.6)
+def d_creak():
+    n = int(0.4 * SR); t = tt(n)
+    f = 300 + 180 * np.sin(np.pi * t / 0.4)
+    return fin(np.sign(np.sin(TAU * np.cumsum(f * 0.14) / SR)) * np.sin(TAU * np.cumsum(f * 3) / SR) * np.sin(np.pi * t / 0.4) * 0.35, 20)
+def d_batwing():
+    n = int(0.14 * SR); t = tt(n)
+    return fin(band_noise(n, 500, 3500, 127) * np.abs(np.sin(TAU * 22 * t)) * np.exp(-t * 14) * 0.6)
+def d_cork():
+    n = int(0.12 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(280 + 900 * np.minimum(t / 0.02, 1)) / SR) * np.exp(-t * 34) + band_noise(n, 800, 6000, 128) * np.exp(-t * 110) * 0.4)
+def d_fizz():
+    n = int(0.25 * SR); t = tt(n)
+    r = np.random.default_rng(129).random(n)
+    return fin(hp(np.where(r > 0.985, r - 0.985, 0) * 60 * np.exp(-t * 7), 2500))
+def d_rocket():
+    n = int(0.7 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(700 + 1500 * (t / 0.7) ** 0.6) / SR) * np.sin(np.pi * t / 0.7) * 0.25 + band_noise(n, 2000, 9000, 130) * np.sin(np.pi * t / 0.7) * 0.15)
+def d_burst():
+    n = int(1.0 * SR); t = tt(n)
+    return fin(sweep(n, 110, 38, 12) * np.exp(-t * 7) + band_noise(n, 1500, 10000, 131) * np.exp(-t * 5) * 0.3 * (0.4 + 0.6 * (np.random.default_rng(132).random(n // 600 + 1).repeat(600)[:n] > 0.5)), 80)
+
+
+def erhuish(m, n, v):
+    """Two strings and a bow: nasal, sliding into its notes."""
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.05 * np.exp(-t * 18)) * (1 + 0.010 * np.sin(TAU * 6.2 * t) * np.clip(t * 5 - 0.4, 0, 1))
+    y = saw(fr, tot) + band_noise(tot, 2500, 7000, m) * 0.05
+    return eq(y, [(20, -30), (300, -6), (750, 5), (1300, 0), (2300, 5), (3800, -4), (7000, -22), (24000, -60)]) * adsr(n, tot - n, 0.03, 0.2, 0.9) * v * 0.5
+
+
+def pipaish(m, n, v): return pluck(m, n, v, 1.0, 4.2, 0.3, 0.09, 0.14)
+def zither(m, n, v): return koto(m, n, v)
+def dizi(m, n, v): return flute(m, n, v, 0.10, 0.018, 0.008, 0.30, 0.22) + 0.10 * np.tanh(3 * flute(m, n, v, 0.0, 0.018, 0.008, 0.2, 0.2))
+
+
+def lapsteel(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.25 * SR)
+    t = tt(tot)
+    fr = f * (1 - 0.055 * np.exp(-t * 9)) * (1 + 0.006 * np.sin(TAU * 5.0 * t) * np.clip(t * 4 - 0.5, 0, 1))
+    ph = np.cumsum(fr) / SR
+    y = sum(np.sin(TAU * ph * k) / k ** 1.3 * np.exp(-t * (0.7 + 0.35 * k)) for k in range(1, 12) if f * k < 8000)
+    return y * adsr(n, tot - n, 0.008, 0.8, 0.8) * v * 0.6
+
+
+def toypan(m, n, v): return steelpan(m, n, v)
+
+
+def hurdy(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.06 * SR)
+    t = tt(tot)
+    y = saw(f, tot) + 0.8 * saw(f * 1.004, tot, 0.3) + 0.4 * saw(f * 0.5, tot)
+    y = y * (0.8 + 0.2 * np.abs(np.sin(TAU * 5.5 * t)))
+    return eq(y, [(20, -20), (200, -2), (700, 3), (1600, 4), (3200, 0), (6000, -14), (24000, -60)]) * adsr(n, tot - n, 0.03, 0.2, 0.92) * v * 0.3
+
+
+def crystal(m, n, v): return mallet(m, n, v, [1, 2.4, 3.7, 5.1, 7.2], [1, 0.4, 0.28, 0.16, 0.08], [2.0, 2.8, 4, 6, 9], 1.4, 0.015)
+
+
+def lasertone(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.12 * SR)
+    t = tt(tot)
+    y = np.sin(TAU * f * t) + 0.5 * np.sin(TAU * 2.005 * f * t) + 0.25 * np.sin(TAU * 4.01 * f * t)
+    return y * (0.72 + 0.28 * np.sign(np.sin(TAU * 41 * t))) * adsr(n, tot - n, 0.008, 0.5, 0.75) * v * 0.45
+
+
+def scanpad(m, n, v):
+    y = polypad(m, n, v)
+    t = tt(len(y))
+    return y * (0.55 + 0.45 * np.sin(TAU * 6.0 * t) ** 2)
+
+
+def melodicato(m, n, v): return melodica(m, n, v)
+def rulertwang(m, n, v):
+    f = mtof(m)
+    tot = n + int(0.08 * SR)
+    t = tt(tot)
+    fr = f * (1 + 0.5 * np.exp(-t * 14))
+    return np.sin(TAU * np.cumsum(fr) / SR) * np.exp(-t * 6) * (0.6 + 0.4 * np.sin(TAU * 33 * np.exp(-t) * t)) * decayed(tot, 0.02) * v
+
+
+def d_lion():
+    n = int(0.4 * SR); t = tt(n)
+    return fin(sweep(n, 128, 74, 18) * np.exp(-t * 9) + band_noise(n, 300, 3000, 141) * np.exp(-t * 60) * 0.35)
+def d_lionrim():
+    n = int(0.08 * SR); t = tt(n)
+    return fin(np.sin(TAU * 900 * t) * np.exp(-t * 70) + band_noise(n, 1500, 7000, 142) * np.exp(-t * 110) * 0.5, 4)
+def d_smallcym():
+    n = int(0.35 * SR); t = tt(n)
+    return fin(partials(2200, n, [0.3, 0.3, 0.25, 0.2], [9, 10, 12, 14], [1, 1.37, 1.83, 2.41]) + band_noise(n, 3500, 11000, 143) * np.exp(-t * 14) * 0.35)
+def d_cracker():
+    n = int(0.3 * SR)
+    r = np.random.default_rng(144)
+    y = np.zeros(n)
+    for k in range(9):
+        a = int(r.random() * (n - 1500))
+        y[a:a + 1200] += band_noise(1200, 800, 9000, 145 + k) * np.exp(-np.arange(1200) / 160) * (0.4 + 0.6 * r.random())
+    return fin(y * 0.6)
+def d_sandshake():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(band_noise(n, 3000, 9000, 151) * np.sin(np.pi * t / 0.2) ** 1.5 * 0.4)
+def d_surfwash():
+    n = int(1.0 * SR); t = tt(n)
+    return fin(band_noise(n, 400, 5000, 152) * np.sin(np.pi * t / 1.0) ** 1.6 * 0.4, 60)
+def d_bongo():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(sweep(n, 420, 370, 30) * np.exp(-t * 22) + band_noise(n, 1000, 5000, 153) * np.exp(-t * 110) * 0.3)
+def d_bongolo():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(sweep(n, 300, 262, 30) * np.exp(-t * 18) + band_noise(n, 800, 4000, 154) * np.exp(-t * 100) * 0.3)
+def d_cauldron():
+    n = int(0.35 * SR); t = tt(n)
+    y = sum(np.where(t >= d, np.sin(TAU * (f * (t - d) + 900 * (t - d) ** 2)) * np.exp(-(t - d) * 26), 0) for d, f in ((0, 180), (0.09, 240), (0.15, 150), (0.22, 300)))
+    return fin(y * 0.5)
+def d_mortar():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(band_noise(n, 700, 4000, 161) * np.sin(np.pi * t / 0.16) * 0.4 + np.sin(TAU * 640 * t) * np.exp(-t * 60) * 0.5)
+def d_owl():
+    n = int(0.5 * SR); t = tt(n)
+    f = 390 * (1 + 0.04 * np.sin(np.pi * t / 0.5))
+    return fin(np.sin(TAU * np.cumsum(f) / SR) * np.sin(np.pi * t / 0.5) ** 1.5 * 0.6, 20)
+def d_projector():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(np.sin(TAU * np.cumsum(140 + 600 * np.exp(-t * 22)) / SR) * np.exp(-t * 13) + band_noise(n, 5000, 14000, 162) * np.exp(-t * 60) * 0.2)
+def d_scanclick():
+    n = int(0.05 * SR); t = tt(n)
+    return fin(np.sign(np.sin(TAU * 3100 * t)) * np.exp(-t * 120) * 0.3 + np.sin(TAU * 1550 * t) * np.exp(-t * 90) * 0.4, 4)
+def d_holosnare():
+    n = int(0.2 * SR); t = tt(n)
+    return fin(band_noise(n, 1500, 11000, 163) * (np.sin(TAU * 120 * t) > 0) * np.exp(-t * 18) * 0.5 + np.sin(TAU * 260 * t) * np.exp(-t * 34) * 0.5)
+def d_biro():
+    n = int(0.03 * SR); t = tt(n)
+    return fin(np.sin(TAU * 2700 * t) * np.exp(-t * 260) * 0.6 + band_noise(n, 2500, 9000, 171) * np.exp(-t * 320) * 0.5, 3)
+def d_desk():
+    n = int(0.16 * SR); t = tt(n)
+    return fin(sweep(n, 170, 110, 30) * np.exp(-t * 24) + band_noise(n, 300, 2500, 172) * np.exp(-t * 70) * 0.4)
+def d_deskhi():
+    n = int(0.09 * SR); t = tt(n)
+    return fin(np.sin(TAU * 380 * t) * np.exp(-t * 50) * 0.7 + band_noise(n, 800, 5000, 173) * np.exp(-t * 110) * 0.5, 5)
+def d_scratch():
+    n = int(0.14 * SR); t = tt(n)
+    return fin(band_noise(n, 1800, 8000, 174) * np.abs(np.sin(TAU * 21 * t)) * np.sin(np.pi * t / 0.14) * 0.5)
