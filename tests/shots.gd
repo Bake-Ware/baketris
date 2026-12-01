@@ -85,7 +85,8 @@ func _initialize() -> void:
 					await game(Rules.BAKETRIS)
 					fill(9, 5)
 					put(Rules.L, 1, 4, 18)
-					main.ses.energy.e = 0.95
+					main.ses.energy.e = 1.0
+					main.ses.energy.full = true
 					main.view.heat_s = 3.0
 					await frames(90)
 					main.view.heat_s = 3.0
@@ -98,19 +99,22 @@ func _initialize() -> void:
 					main.ses.smash.inside = true
 					for k in 50:
 						main.ses.energy.e = 1.0
+						main.ses.energy.full = true
 						main.view.heat_s = 3.0
 						main.view.beat = 0.6
 						await frames(1)
 				"over":
 					await game(Rules.BAKETRIS)
 					fill(6, 5)
-					main.ses.energy.e = 0.95
+					main.ses.energy.e = 1.0
+					main.ses.energy.full = true
 					await frames(22)
 				"smash", "smash2":
 					await game(Rules.ZEN)
 					fill(11, 5)
 					put(Rules.J, 1, 4, 19)
-					main.ses.energy.e = 0.98
+					main.ses.energy.e = 1.0
+					main.ses.energy.full = true
 					main.view.heat_s = 3.0
 					await frames(2)
 					main.ui.ban_t = 9

@@ -32,7 +32,11 @@ var sync: AudioStreamSynchronized
 var songs := {}
 var song := -1
 var theme := 0
-var want_layers := 0                     # the energy step
+var want_layers := 0:                    # the energy step
+	set(v):
+		want_layers = v
+		peak_layers = maxi(peak_layers, v)
+var peak_layers := 0                     # the most it has been since the last bar line
 var layer_on := [true, false, false, false]
 var layer_gain := [1.0, 0.0, 0.0, 0.0]
 var layer_bar := [0, 0, 0, 0]
@@ -165,6 +169,7 @@ func start_song(i: int) -> void:
 	song = i
 	sync = load_song(i)
 	want_layers = 0
+	peak_layers = 0
 	layer_on = [true, false, false, false]
 	layer_gain = [1.0, 0.0, 0.0, 0.0]
 	layer_bar = [0, 0, 0, 0]
@@ -199,11 +204,12 @@ func bar_len() -> float:
 func on_bar() -> void:
 	bars_done += 1
 	for k in range(1, 4):
-		if want_layers >= k and not layer_on[k]:
+		if peak_layers >= k and not layer_on[k]:
 			layer_on[k] = true
 			layer_bar[k] = bars_done
 		elif want_layers < k and layer_on[k] and bars_done - layer_bar[k] >= KEEP_BARS:
 			layer_on[k] = false
+	peak_layers = want_layers
 
 
 func _process(dt: float) -> void:

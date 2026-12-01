@@ -12,7 +12,7 @@ void fragment() {
 	float on = smoothstep(fill + 0.004, fill - 0.004, y);
 	float flow = 0.7 + 0.3 * sin(y * 70.0 - TIME * (4.0 + heat * 5.0));
 	float tick = 0.0;
-	for (int k = 1; k < 4; k++) tick += smoothstep(0.004, 0.002, abs(y - float(k) * 0.25));
+	tick += smoothstep(0.004, 0.002, abs(y - 0.25)) + smoothstep(0.004, 0.002, abs(y - 0.55));
 	float tip = smoothstep(0.03, 0.0, abs(y - fill)) * step(0.005, fill);
 	ALBEDO = c * on * flow * (0.65 + 0.12 * heat + 0.25 * beat) + vec3(1.0) * tip * 0.9 + vec3(0.018) + vec3(0.5) * tick * 0.6;
 }

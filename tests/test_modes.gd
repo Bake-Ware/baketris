@@ -59,49 +59,145 @@ func _initialize() -> void:
 	test_cycle()
 	quit(TestLib.done("modes"))
 
-func test_energy() -> void:
-	# one piece a second holds CHARGED, 1.5 SURGING, 2 OVERDRIVE; nothing for 6 s is 0
-	for c: Array in [[1.0, 1], [1.5, 2], [2.1, 3]]:
-		var e := Energy.new()
-		var next := 0.0
-		var seen := {}
-		for f in 60 * 30:
-			if f / 60.0 >= next:
-				next += 1.0 / c[0]
-				e.piece()
-			e.update(1000.0 / 60)
-			if f > 60 * 15:
-				seen[e.step()] = true
-		TestLib.ok(seen.has(c[1]), "%s pieces a second reaches step %d (saw %s)" % [c[0], c[1], seen.keys()])
+## Plays the meter alone: a piece every 1/rate s; answers the time it fills at (-1 never) and
+## the range it keeps to over the second half.
+func drops(rate: float, hard: bool, lines_a_piece := 0.0, secs := 150.0) -> Dictionary:
 	var e := Energy.new()
-	e.boost(2.0)
-	TestLib.eq(e.e, 1.0, "energy tops at 1")
-	for f in 60 * 7:
+	var next := 0.0
+	var lines := 0.0
+	var lo := 9.0
+	var hi := -1.0
+	for f in int(secs * 60):
+		var t := f / 60.0
+		if t >= next - 1e-6:
+			next += 1.0 / rate
+			e.piece(hard)
+			lines += lines_a_piece
+			while lines >= 1.0:
+				lines -= 1.0
+				e.clear(1, 0, false, 0, false)
+		if e.full:
+			return {"fills": t, "lo": lo, "hi": hi}
 		e.update(1000.0 / 60)
-	TestLib.eq(e.step(), 0, "and falls back")
-	e.clear(4, 0, true, 3, true)
-	TestLib.ok(absf(e.e - (0.22 + 0.06 + 0.075 + 0.25)) < 0.001 + 0.0, "a clear lifts it at once (%s)" % e.e)
+		if t > secs / 2:
+			lo = minf(lo, e.e)
+			hi = maxf(hi, e.e)
+	return {"fills": -1.0, "lo": lo, "hi": hi}
+
+func test_energy() -> void:
+	for lines: float in [0.0, 0.35]:                # bare drops, and with the clears ordinary play brings
+		var one := drops(1.0, true, lines)
+		TestLib.ok(one.fills >= 25.0 and one.fills <= 35.0, "1 a second fills it in 25-35 s (%.1f, %.2f lines a piece)" % [one.fills, lines])
+		var brisk := drops(1.5, true, lines)
+		TestLib.ok(brisk.fills >= 12.0 and brisk.fills <= 18.0, "1.5 a second in 12-18 s (%.1f)" % brisk.fills)
+		var slow := drops(0.5, true, lines, 400.0)
+		TestLib.ok(slow.fills < 0, "0.5 a second never fills it")
+		TestLib.ok(slow.hi > 0.22 and slow.hi < 0.55, "and settles round CHARGED (%.2f-%.2f)" % [slow.lo, slow.hi])
+		print("energy: 1/s fills in %.1f s, 1.5/s in %.1f s, 0.5/s keeps to %.2f-%.2f (%.2f lines a piece)" % [one.fills, brisk.fills, slow.lo, slow.hi, lines])
+	TestLib.ok(drops(1.0, true).fills < drops(1.0, false).fills, "forced drops are worth more than pieces that lock")
+	var a := Energy.new()
+	var b := Energy.new()
+	a.piece(true)
+	b.piece(false)
+	TestLib.ok(a.e > b.e and a.e < b.e * 1.5, "a little more")
+	# gains shrink toward the top
+	a.reset()
+	a.gain(0.1)
+	var low := a.e
+	a.e = 0.9
+	a.gain(0.1)
+	TestLib.ok(a.e - 0.9 < low * 0.55 and a.e < 1.0, "a gain near the top is under half of one at the bottom")
+	# the hold, then the drain, slow at first
+	a.reset()
+	a.e = 0.8
+	a.gain(0.001)
+	var at := a.e
+	for f in int(60 * (Energy.HOLD - 0.05)):
+		a.update(1000.0 / 60)
+	TestLib.eq(a.e, at, "nothing drains during the hold")
+	for f in 30:
+		a.update(1000.0 / 60)
+	var first := at - a.e
+	TestLib.ok(first > 0.0 and first < 0.05, "then it starts, slowly (%.3f)" % first)
+	var mid := a.e
+	for f in 60 * 2:
+		a.update(1000.0 / 60)
+	TestLib.ok(mid - a.e > first * 4, "and quickens")
+	a.gain(0.001)
+	at = a.e
+	for f in 60:
+		a.update(1000.0 / 60)
+	TestLib.eq(a.e, at, "any gain holds it again")
+	for f in 60 * 12:
+		a.update(1000.0 / 60)
+	TestLib.eq(a.e, 0.0, "left alone it empties")
+	# clears lift it at once, by their kind
+	var was := 0.0
+	for c: Array in [[1, 0, false, 0, false], [2, 0, false, 0, false], [3, 0, false, 0, false], [4, 0, false, 0, false], [4, 0, true, 0, false], [4, 0, true, 3, false], [4, 0, true, 3, true]]:
+		a.reset()
+		a.clear(c[0], c[1], c[2], c[3], c[4])
+		TestLib.ok(a.e > was, "clear %s lifts it more than the one before" % [c])
+		was = a.e
+	# full latches
+	a.reset()
+	a.e = 0.99
+	a.gain(0.2)
+	TestLib.ok(a.full and a.e == 1.0 and a.step() == 3, "full is OVERDRIVE")
+	for f in 60 * 60:
+		a.update(1000.0 / 60)
+	TestLib.ok(a.full and a.e == 1.0, "and stays full a minute later")
+	a.piece(false)
+	TestLib.ok(a.full, "a piece that locks on its own does not let it go")
+	a.spend()
+	TestLib.ok(a.e == 0.0 and not a.full and a.step() == 0, "the smash spends it all")
+	# let go without a smash: the hold, the drain, and no way back until it has drained some
+	a.e = 1.0
+	a.full = true
+	a.release()
+	TestLib.ok(not a.full and a.e == 1.0 and a.step() == 2, "let go: SURGING, from the top")
+	for f in 60:
+		a.update(1000.0 / 60)
+	TestLib.eq(a.e, 1.0, "after the hold")
+	var n := 0
+	while a.released and n < 60 * 20:
+		n += 1
+		if n % 20 == 0:
+			a.piece(true)
+		a.update(1000.0 / 60)
+	TestLib.ok(a.e < Energy.RELEASED_UNDER and a.e > 0.7 and n < 60 * 6, "it drains whatever is dropped meanwhile (%.1f s)" % (n / 60.0))
+	a.piece(true)
+	TestLib.ok(a.e > 0.7, "then takes gains again")
+	for st: Array in [[0.0, 0], [0.24, 0], [0.25, 1], [0.54, 1], [0.55, 2], [0.999, 2]]:
+		a.reset()
+		a.e = st[0]
+		TestLib.eq(a.step(), st[1], "step at %s" % st[0])
+	a.reset()
+	a.e = 0.5
+	for f in 60 * 20:
+		a.update(1000.0 / 60, true)
+	TestLib.eq(a.e, 0.5, "no time passes while a blast holds the piece off")
 
 func test_arming() -> void:
 	var s := Smash.new()
-	TestLib.ok(not s.update(0.74, true) and not s.armed, "not below OVERDRIVE")
-	TestLib.ok(s.update(0.76, true) and s.armed, "entering arms it")
-	TestLib.ok(not s.update(0.9, true), "staying in is not another entry")
+	TestLib.ok(not s.update(false, true) and not s.armed, "not armed below full")
+	TestLib.ok(s.update(true, true) and s.armed, "full arms it")
+	TestLib.ok(not s.update(true, true) and s.armed, "staying full is not another entry")
 	TestLib.ok(s.consume() and not s.armed, "one smash")
 	TestLib.ok(not s.consume(), "and only one")
-	s.update(1.0, true)
-	TestLib.ok(not s.armed, "no re-arm while still in OVERDRIVE")
-	s.update(0.70, true)
-	s.update(0.80, true)
-	TestLib.ok(not s.armed, "a wobble on the line is not a new entry")
-	s.update(0.60, true)
-	TestLib.ok(not s.armed, "falling out does not arm")
-	TestLib.ok(s.update(0.75, true) and s.armed, "climbing back does")
-	s.update(0.3, true)
-	TestLib.ok(s.armed, "an unused smash is kept")
+	s.update(false, true)
+	TestLib.ok(not s.armed, "spent: not armed")
+	TestLib.ok(s.update(true, true) and s.armed, "full again: armed again")
 	s.reset()
-	s.update(0.9, false)
+	s.update(true, false)
 	TestLib.ok(not s.armed and s.entries == 1, "a mode that does not allow it: entered, not armed")
+	s.update(true, true)
+	TestLib.ok(s.armed, "the setting switched on while it is full arms it")
+
+func fill_meter(s: Session) -> void:
+	s.energy.reset()
+	s.energy.e = 0.99
+	s.energy.gain(0.5)
+	s.tick(8)
 
 func test_path() -> void:
 	for t in 7:
@@ -198,11 +294,10 @@ func test_smash_session() -> void:
 	for r in 8:
 		s.game.grid[r * Rules.W] = 0              # no full row
 	var n := s.game.blocks()
-	s.energy.boost(0.9)
-	s.tick(8)
+	fill_meter(s)
 	TestLib.eq(heard, [["over", true]], "entering OVERDRIVE is announced, armed")
 	s.press("hard")
-	TestLib.ok(not s.smash.armed and s.smashes == 1, "the drop spends it")
+	TestLib.ok(not s.smash.armed and s.smashes == 1 and s.energy.e == 0.0 and not s.energy.full, "the drop spends it, to empty")
 	var hit: int = heard[1][1]
 	TestLib.ok(hit > 0, "it destroyed something")
 	TestLib.eq(s.game.blocks(), n - hit + 4, "the stack less the path, plus the piece")
@@ -212,14 +307,12 @@ func test_smash_session() -> void:
 	var t: float = await run_until(s, func() -> bool: return not s.busy() and s.game.cur >= 0)
 	TestLib.ok(t > 0.5 and t < 4.2, "then it comes back (%.2f s)" % t)
 	TestLib.eq(heard[2], ["blast", Blast.SMASH], "through the blast")
+	TestLib.ok(s.energy.e == 0.0 and s.heat == 0, "and the meter is empty when the piece is back, whatever the landing cleared")
 	TestLib.eq(landed[0], [n - hit, n - hit + 4], "the rest of the stack flew and landed, all of it")
 	s.press("hard")
 	TestLib.eq(s.smashes, 1, "the next drop is an ordinary one")
-	s.energy.e = 0.1
-	s.tick(8)
-	s.energy.e = 0.9
-	s.tick(8)
-	TestLib.ok(s.smash.armed, "out and back in: armed again")
+	fill_meter(s)
+	TestLib.ok(s.smash.armed, "filled again: armed again")
 	s.queue_free()
 
 func test_baketris_mode() -> void:
@@ -374,13 +467,24 @@ func test_allowed() -> void:
 		for all in [false, true]:
 			var s := session(mode)
 			s.settings.smash_all = all
-			s.energy.boost(0.9)
-			s.tick(8)
+			fill_meter(s)
 			var want: bool = all or mode >= Rules.BAKETRIS
 			TestLib.eq(s.smash.armed, want, "%s, setting %s" % [Rules.MODE_NAMES[mode], all])
 			s.settings.energy = false
 			s.press("hard")
 			TestLib.eq(s.smashes, 0, "ENERGY off: never")
+			s.settings.energy = true
+			if not want:
+				s.clock += 500
+				fill_meter(s)
+				var p := s.game.pieces
+				for f in 60 * 4:
+					s.tick(1000.0 / 60)
+				TestLib.ok(s.energy.full, "latched while nothing is dropped")
+				s.press("hard")
+				TestLib.ok(s.smashes == 0 and s.game.pieces == p + 1 and not s.energy.full and s.energy.released, "a drop at full without the smash lets it go")
+				s.tick(8)
+				TestLib.eq(s.heat, 2, "down to SURGING")
 			s.free()
 	# Sprint with the smash on: a landing that makes the 40 lines wins
 	var s := session(Rules.SPRINT)
@@ -391,8 +495,7 @@ func test_allowed() -> void:
 		s.game.grid[10 + c] = 2 if c < 3 else 0
 	var ends := []
 	s.ended.connect(func(w: bool) -> void: ends.append(w))
-	s.energy.boost(0.9)
-	s.tick(8)
+	fill_meter(s)
 	var t0 := s.game.time_ms
 	s.game.cur = Rules.I
 	s.game.rot = 0

@@ -46,6 +46,7 @@ var clock := 0.0
 var last_level := 1
 var smash_fixed := PackedInt32Array()
 var settle_t := 0.0
+var spent := false                       # a smash's blast is on: the meter it spent stays empty
 var smashes := 0
 var blasts := 0
 
@@ -74,6 +75,7 @@ func start(mode: int, seed_value: int) -> void:
 	last_level = 1
 	smashes = 0
 	blasts = 0
+	spent = false
 	last_drop = -1000.0
 	smash_fixed = PackedInt32Array()
 	clear_inputs()
@@ -140,8 +142,8 @@ func _tick_energy(dt: float) -> void:
 			heat = 0
 			energy_step.emit(0, false)
 		return
-	energy.update(dt)
-	var entered := smash.update(energy.e, smash_allowed())
+	energy.update(dt, busy() or hitstop > 0)
+	var entered := smash.update(energy.full, smash_allowed())
 	var st := energy.step()
 	if st != heat:
 		var up := st > heat
@@ -193,8 +195,6 @@ func _das(dt: float) -> void:
 # -- input ------------------------------------------------------------------------------
 func press(a: String) -> void:
 	var play := can_play()
-	if play:
-		energy.act(1.0)
 	match a:
 		"left":
 			left_held = true
@@ -252,16 +252,22 @@ func release(a: String) -> void:
 func drop() -> void:
 	if not game.active():
 		return
-	if smash_allowed() and smash.consume():
+	if settings.energy and energy.full and smash_allowed():
+		smash.armed = true
+		smash.consume()
 		_smash()
-	else:
-		game.hard_drop()
+		return
+	var was_full := settings.energy and energy.full
+	if was_full:
+		energy.release()                         # no smash here: the drop only lets the meter go
+	game.hard_drop()
 
 
 func _smash() -> void:
 	var res: Dictionary = game.smash_drop()
 	smashes += 1
-	energy.piece()
+	energy.spend()
+	spent = true
 	var cells: PackedInt32Array = res.cells
 	var cx := 0.0
 	for i in cells:
@@ -283,8 +289,8 @@ func _start_blast() -> void:
 			game.cur = -1
 		chain += 1
 		blasts += 1
-		if settings.energy:
-			energy.boost(0.15)
+		if settings.energy and not spent:
+			energy.blast()
 	var max_t := Blast.T_SOFT if kind == Blast.SOFT else Blast.T_MAX if chain <= 1 else Blast.T_CHAIN
 	game.grid = blast.start(game.grid, centre, hash([seed_, game.pieces, chain]), kind, max_t, smash_fixed)
 	blast_started.emit(kind, chain, centre)
@@ -317,6 +323,7 @@ func _settled() -> void:
 	if game.over or not pending.is_empty():
 		return
 	chain = 0
+	spent = false
 	if not stash.is_empty():
 		var p := stash
 		stash = []
@@ -355,8 +362,8 @@ func on_lock(cleared: int, rows: Array[int], spin: int, b2b: bool, combo: int, p
 	var landing := chain > 0
 	if settings.energy:
 		if not landing:
-			energy.piece()
-		if cleared or spin:
+			energy.piece(hard)
+		if (cleared or spin) and not spent:
 			energy.clear(cleared, spin, b2b, combo, pc)
 	if cleared >= 4:
 		hitstop = 210.0
@@ -382,5 +389,6 @@ func on_topout() -> void:
 	pending = {"kind": Blast.SOFT, "centre": Vector2(0, 8), "fixed": fixed}
 	hitstop = 250.0
 	chain = 0
+	spent = false
 	stash = []
 	zen_topped.emit()

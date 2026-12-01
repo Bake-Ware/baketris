@@ -53,6 +53,7 @@ func _initialize() -> void:
 				g.px = 7
 				g.py = 20
 				main.ses.energy.e = 1.0
+				main.ses.energy.full = true
 				main.ses.smash.armed = false
 				main.ses.smash.inside = true
 				main.ses.clock += 500

@@ -158,25 +158,30 @@ func pad() -> void:
 	main.go_menu()
 	await frames(2)
 
+func fill_meter() -> void:
+	main.ses.energy.reset()
+	main.ses.energy.e = 0.99
+	main.ses.energy.gain(0.5)
+
 func overdrive() -> void:
 	await play(Rules.BAKETRIS)
 	var a: AudioDirector = main.audio
 	a.log_.clear()
 	a.over_cd = 0.0
-	main.ses.energy.e = 0.9
+	fill_meter()
 	await frames(2)
 	TestLib.ok(a.log_.has("say:overdrive") and a.log_.has("armed"), "entering OVERDRIVE: the call")
 	TestLib.ok(main.ui.ban == "OVERDRIVE" and main.ui.ban_t < 0.2, "and the banner")
-	main.ses.energy.e = 0.1
+	main.ses.energy.spend()
 	await frames(2)
-	main.ses.energy.e = 0.9
+	fill_meter()
 	await frames(2)
 	TestLib.eq(a.log_.count("say:overdrive"), 1, "not again within the cooldown")
 	TestLib.ok(main.ses.smash.armed, "but the smash is armed all the same")
 	await frames(60 * 12)
-	main.ses.energy.e = 0.1
+	main.ses.energy.spend()
 	await frames(2)
-	main.ses.energy.e = 0.9
+	fill_meter()
 	await frames(2)
 	TestLib.eq(a.log_.count("say:overdrive"), 2, "again after it")
 	a.over_cd = 0.0
@@ -184,7 +189,7 @@ func overdrive() -> void:
 	TestLib.ok(not a.call_overdrive(), "ANNOUNCER off: no call")
 	main.settings.announcer = true
 	await play(Rules.MARATHON)
-	main.ses.energy.e = 0.9
+	fill_meter()
 	await frames(2)
 	TestLib.ok(not main.ses.smash.armed and main.ui.ban_sub == "", "Marathon: announced, not armed")
 	main.go_menu()
@@ -207,6 +212,8 @@ func music() -> void:
 	a.layer_on = [true, false, false, false]
 	a.layer_bar = [0, 0, 0, 0]
 	a.bars_done = 0
+	a.want_layers = 0
+	a.peak_layers = 0
 	a.want_layers = 2
 	TestLib.eq(a.layer_on, [true, false, false, false], "nothing between the lines")
 	a.on_bar()
@@ -219,6 +226,15 @@ func music() -> void:
 	TestLib.eq(a.layer_on, [true, false, false, true], "out again, the newest kept its two bars")
 	a.on_bar()
 	TestLib.eq(a.layer_on, [true, false, false, false], "then out")
+	a.want_layers = 3
+	a.want_layers = 0
+	TestLib.eq(a.layer_on, [true, false, false, false], "OVERDRIVE spent between two lines")
+	a.on_bar()
+	TestLib.eq(a.layer_on, [true, true, true, true], "still brings its parts in at the line")
+	a.on_bar()
+	TestLib.eq(a.layer_on, [true, true, true, true], "for two bars")
+	a.on_bar()
+	TestLib.eq(a.layer_on, [true, false, false, false], "and out on a line, not cut")
 	TestLib.ok(AudioServer.get_bus_index("Voice") > 0 and a.voice.bus == "Voice", "the announcer has its own bus")
 	TestLib.ok(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) >= 3.0, "hotter by default")
 	for v: String in a.VOICES:

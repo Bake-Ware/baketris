@@ -29,6 +29,7 @@ func _initialize() -> void:
 	for lap in 2:
 		for t in Themes.COUNT:
 			main.ses.energy.e = 1.0
+			main.ses.energy.full = true
 			g.py = 20
 			if not args.has("control"):
 				main.next_theme = (main.theme_now + 1) % Themes.COUNT if lap == 0 else (main.theme_now + 5) % Themes.COUNT
@@ -37,6 +38,7 @@ func _initialize() -> void:
 			var n := 0
 			while Time.get_ticks_msec() - t1 < 900:
 				main.ses.energy.e = 1.0
+				main.ses.energy.full = true
 				var a := Time.get_ticks_usec()
 				await process_frame
 				var d := (Time.get_ticks_usec() - a) / 1000.0
