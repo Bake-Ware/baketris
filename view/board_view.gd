@@ -922,3 +922,10 @@ func reset_fx() -> void:
 	trauma = 0.0
 	plast = -2
 	dirty = true
+
+
+func _exit_tree() -> void:
+	built.clear()
+	tdata = {}
+	we.environment = null
+	Themes._mesh_cache.clear()

@@ -1,17 +1,18 @@
 class_name AudioDirector
 extends Node
 ## Sound: the sfx, the announcer on its own bus (hot, and the music ducks hard under it),
-## and the music: four sample-locked stems a song, the base always as it is, the energy
-## only adding parts (bassline, second guitar, lead) on bar lines.
+## and the music: every song in every theme's style, four sample-locked stems each. The base
+## always as it is, the energy only adding parts (bassline, second rhythm part, lead) on bar
+## lines; a new theme's style comes in over the old, at the same place, on a bar line too.
 
 const RATE := 48000.0
 const SFX := ["move", "rot", "hold", "lock", "hard", "c1", "c2", "c3", "c4", "kaboom"]
 const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen"]
 const VOICES := ["single", "double", "triple", "baketris", "tspin", "combo", "megacombo", "backtoback", "allclear", "blast", "overdrive"]
-const SONG_FILES := ["korobeiniki", "mountain_king", "minuet", "ode_to_joy"]
-const SONG_BPM := [138.0, 132.0, 138.0, 126.0]
-const SONG_BAR8 := [8, 8, 6, 8]          # eighths a bar
-const STEMS := ["base", "bass2", "gtr2", "lead"]
+const STEMS := Songs.STEMS
+const XFADE := 0.30                      # s: one style into another, from the bar line
+const RESAMPLE := 128.0 / RATE           # an Ogg stream's read-ahead in the engine
+const KEEP := 4                          # this many songs-in-a-style stay loaded
 const FADE := 0.12                       # s: a layer's fade at the bar line
 const KEEP_BARS := 2                     # a layer stays at least this long
 const VOICE_DB := 4.0                    # the announcer's bus over the rest
@@ -27,9 +28,17 @@ var players: Array[AudioStreamPlayer] = []
 var next_p := 0
 var voice := AudioStreamPlayer.new()
 var voice_q: Array[String] = []
-var music := AudioStreamPlayer.new()
-var sync: AudioStreamSynchronized
-var songs := {}
+var decks: Array[AudioStreamPlayer] = []  # two: the style that plays, and the one it is crossing to
+var syncs: Array = [null, null]
+var deck := 0
+var xf := 1.0                            # how far the playing deck has come in (1: all of it)
+var loaded := {}                         # [song, style] -> AudioStreamSynchronized
+var order: Array = []                    # ... oldest first
+var keep: Array = []
+var asked: Array = []                    # the [song, style] being loaded off the main thread
+var next_style := -1                     # a style to cross to: at the next bar line once it is loaded
+var at_once := false                     # ... or as soon as it is loaded
+var style := 0
 var song := -1
 var theme := 0
 var want_layers := 0:                    # the energy step
@@ -73,8 +82,11 @@ func _ready() -> void:
 		players.append(p)
 	voice.bus = "Voice"
 	add_child(voice)
-	music.bus = "Music"
-	add_child(music)
+	for k in 2:
+		var m := AudioStreamPlayer.new()
+		m.bus = "Music"
+		add_child(m)
+		decks.append(m)
 	for v: String in VOICES:
 		voices[v] = _load("res://assets/voice/%s.ogg" % v)
 	for n: String in SHARED:
@@ -91,8 +103,9 @@ func _load(path: String) -> AudioStream:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-func use_theme(t: int) -> void:
+func use_theme(t: int, gently := false) -> void:
 	theme = t
+	cross_to(t, not gently)
 	for n: String in SFX:
 		sfx[n] = theme_sfx[t][n]
 
@@ -149,25 +162,56 @@ func call_overdrive() -> bool:
 
 
 # -- the music -------------------------------------------------------------------------------
-func load_song(i: int) -> AudioStreamSynchronized:
-	if songs.has(i):
-		return songs[i]
-	var s := AudioStreamSynchronized.new()
-	s.stream_count = STEMS.size()
+func stream_of(s: int, st: int) -> AudioStreamSynchronized:
+	var key := [s, st]
+	if loaded.has(key):
+		order.erase(key)
+		order.append(key)
+		return loaded[key]
+	var sy := AudioStreamSynchronized.new()
+	sy.stream_count = STEMS.size()
 	for k in STEMS.size():
-		var st := _load("res://assets/music/%s_%s.ogg" % [SONG_FILES[i], STEMS[k]]) as AudioStreamOggVorbis
-		if st == null:
+		var o := _load(Songs.path(s, st, k)) as AudioStreamOggVorbis
+		if o == null:
 			return null
-		st.loop = true
-		s.set_sync_stream(k, st)
-	songs[i] = s
-	return s
+		o.loop = true
+		sy.set_sync_stream(k, o)
+	loaded[key] = sy
+	order.append(key)
+	while order.size() > KEEP:
+		loaded.erase(order.pop_front())
+	return sy
+
+
+## Asks for a song in a style to be read off the main thread.
+func ask(s: int, st: int) -> void:
+	if loaded.has([s, st]) or asked == [s, st]:
+		return
+	asked = [s, st]
+	for k in STEMS.size():
+		ResourceLoader.load_threaded_request(Songs.path(s, st, k))
+
+
+func ready_(s: int, st: int) -> bool:
+	if loaded.has([s, st]):
+		return true
+	if asked != [s, st]:
+		return false
+	for k in STEMS.size():
+		var r := ResourceLoader.load_threaded_get_status(Songs.path(s, st, k))
+		if r == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	for k in STEMS.size():
+		keep.append(ResourceLoader.load_threaded_get(Songs.path(s, st, k)))      # held until stream_of takes them up
+	asked = []
+	stream_of(s, st)
+	keep.clear()
+	return true
 
 
 func start_song(i: int) -> void:
 	stop_music()
 	song = i
-	sync = load_song(i)
 	want_layers = 0
 	peak_layers = 0
 	layer_on = [true, false, false, false]
@@ -177,30 +221,97 @@ func start_song(i: int) -> void:
 	bars_done = 0
 	last_pos = 0.0
 	loops = 0
-	if sync == null:
+	style = theme
+	next_style = -1
+	xf = 1.0
+	_put(deck, stream_of(i, style), 0.0)
+
+
+## Plays a stream on a deck from a place in it, its layers as they are now.
+func _put(d: int, sy: AudioStreamSynchronized, pos: float) -> void:
+	syncs[d] = sy
+	if sy == null:
 		return
 	for k in 4:
-		sync.set_sync_stream_volume(k, 0.0 if k == 0 else -80.0)
-	music.stream = sync
-	music.play()
+		sy.set_sync_stream_volume(k, linear_to_db(maxf(0.0001, layer_gain[k])))
+	decks[d].stream = sy
+	decks[d].volume_linear = 1.0 if d == deck and xf >= 1.0 else 0.0
+	decks[d].play(pos)
+
+
+## To another style of the song that plays, at the same place in it.
+func cross_to(st: int, now := false) -> void:
+	if song < 0 or not playing() or (st == style and next_style < 0):
+		next_style = -1
+		return
+	next_style = st
+	at_once = now
+	ask(song, st)
+
+
+func _cross() -> void:
+	var st := next_style
+	next_style = -1
+	if st == style:
+		return
+	var sy := stream_of(song, st)
+	if sy == null:
+		return
+	var paused := decks[deck].stream_paused
+	var other := 1 - deck
+	decks[other].stop()
+	# no mixing between reading the place and starting the other from it: they run in step
+	AudioServer.lock()
+	# (the place it tells is ahead of what it has played by its resampler's buffer)
+	var pos := fposmod(decks[deck].get_playback_position() - RESAMPLE, sy.get_sync_stream(0).get_length())
+	deck = other
+	xf = 0.0
+	_put(other, sy, pos)
+	AudioServer.unlock()
+	decks[other].stream_paused = paused
+	style = st
 
 
 func playing() -> bool:
-	return music.playing
+	return decks[deck].playing or decks[deck].stream_paused
 
 
 func stop_music() -> void:
-	music.stop()
-	music.stream_paused = false
+	for d in decks:
+		d.stop()
+		d.stream_paused = false
+		d.volume_linear = 1.0
+	next_style = -1
+	xf = 1.0
 	beat = 0.0
 
 
+func stop_all() -> void:
+	stop_music()
+	voice_q.clear()
+	voice.stop()
+	for p in players:
+		p.stop()
+
+
+func _exit_tree() -> void:
+	stop_all()
+	for d in decks:
+		d.stream = null
+	syncs = [null, null]
+	loaded.clear()
+	for k in STEMS.size():                     # a load still running: let it finish
+		if not asked.is_empty():
+			ResourceLoader.load_threaded_get(Songs.path(asked[0], asked[1], k))
+
+
 func pause_music(on: bool) -> void:
-	music.stream_paused = on
+	for d in decks:
+		d.stream_paused = on and (d.playing or d.stream_paused)
 
 
 func bar_len() -> float:
-	return roundf(RATE * 30.0 / SONG_BPM[song]) * SONG_BAR8[song] / RATE
+	return stream_of(song, style).get_sync_stream(0).get_length() / Songs.bars(song)
 
 
 ## At a bar line: which layers play until the next. A layer comes in as soon as the energy
@@ -222,27 +333,44 @@ func _process(dt: float) -> void:
 	if not voice.playing and not voice_q.is_empty():
 		voice.stream = voices[voice_q.pop_front()]
 		voice.play()
-	if sync != null and music.playing and not music.stream_paused:
-		var pos := music.get_playback_position() + AudioServer.get_time_since_last_mix()
+	var m := decks[deck]
+	if syncs[deck] != null and m.playing and not m.stream_paused:
+		var pos := m.get_playback_position() + AudioServer.get_time_since_last_mix()
 		if pos < last_pos - 1.0:
 			loops += 1
 			if cycle and loops >= 2:
-				start_song((song + 1) % SONG_FILES.size())
+				start_song((song + 1) % Songs.count())
 				return
 		last_pos = pos
-		var b := int(pos / bar_len())
+		var bl := bar_len()
+		var b := int(pos / bl)
 		if b != bar:
 			bar = b
 			on_bar()
-		var bt: float = fmod(pos - AudioServer.get_output_latency(), 60.0 / SONG_BPM[song]) / (60.0 / SONG_BPM[song])
-		beat = exp(-maxf(0.0, bt) * 4.5)
+			if next_style >= 0 and ready_(song, next_style):
+				_cross()
+		elif next_style >= 0 and at_once and ready_(song, next_style):
+			_cross()
+		var bt: float = fposmod(pos - AudioServer.get_output_latency(), bl / Songs.beats(song))
+		beat = exp(-bt / (bl / Songs.beats(song)) * 4.5)
 		for k in range(1, 4):
 			var to := 1.0 if layer_on[k] else 0.0
 			if layer_gain[k] != to:
 				layer_gain[k] = move_toward(layer_gain[k], to, dt / FADE)
-				sync.set_sync_stream_volume(k, linear_to_db(maxf(0.0001, layer_gain[k])))
+				for sy: AudioStreamSynchronized in syncs:
+					if sy:
+						sy.set_sync_stream_volume(k, linear_to_db(maxf(0.0001, layer_gain[k])))
+		if xf < 1.0:
+			xf = minf(1.0, xf + dt / XFADE)
+			m.volume_linear = sin(xf * PI * 0.5)
+			decks[1 - deck].volume_linear = cos(xf * PI * 0.5)
+			if xf >= 1.0:
+				decks[1 - deck].stop()
+				syncs[1 - deck] = null
 	else:
 		beat = 0.0
+		if next_style >= 0 and m.stream_paused and ready_(song, next_style):
+			_cross()
 	var target := 1.0
 	if voice.playing:
 		target = DUCK_VOICE

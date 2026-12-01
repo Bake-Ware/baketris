@@ -49,10 +49,11 @@ var nav_t := 0.0
 var pad_dev := 0
 var moved_snd := false
 var demo := false
-var settings_dirty := false
+var quitting := false
 
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	if not OS.get_cmdline_user_args().has("--fresh"):
 		settings.load_file()
 	ses = Session.new(settings)
@@ -134,7 +135,7 @@ func _boot() -> void:
 func set_theme_now(t: int, gently := false) -> void:
 	theme_now = t
 	settings.theme_at = t
-	audio.use_theme(t)
+	audio.use_theme(t, gently)
 	if gently:
 		view.switch_theme(t)
 		ui.toast(Themes.NAMES[t])
@@ -207,11 +208,11 @@ func take_choice() -> void:
 func _preview_song() -> void:
 	if settings.song == Settings.MUSIC_OFF:
 		audio.stop_music()
-	elif settings.song < Settings.SONGS.size():
+	elif settings.song < Songs.count():
 		if audio.song != settings.song or not audio.playing():
 			audio.start_song(settings.song)
 	elif not audio.playing():
-		audio.start_song(randi() % Settings.SONGS.size())
+		audio.start_song(randi() % Songs.count())
 
 
 func step_on() -> void:
@@ -258,10 +259,10 @@ func _start_music() -> void:
 	if settings.song == Settings.MUSIC_OFF:
 		audio.stop_music()
 		return
-	var i := randi() % Settings.SONGS.size() if settings.song >= Settings.SHUFFLE else settings.song
+	var i := randi() % Songs.count() if settings.song >= Settings.SHUFFLE else settings.song
 	audio.start_song(i)
 	audio.pause_music(true)
-	ui.toast("♪ " + Settings.SONGS[i])
+	ui.toast("♪ " + Songs.title(i))
 
 
 func pause_game() -> void:
@@ -293,7 +294,19 @@ func _notification(what: int) -> void:
 		if is_inside_tree() and (state == PLAY or state == READY) and not OS.get_cmdline_user_args().has("--nofocus"):
 			pause_game()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
-		settings.save()
+		quit_game()
+
+
+## Everything quiet first: the mixer lets go of the music before its files are freed.
+func quit_game() -> void:
+	if quitting:
+		return
+	quitting = true
+	settings.save()
+	audio.stop_all()
+	for k in 4:
+		await get_tree().process_frame
+	get_tree().quit()
 
 
 func _process(delta: float) -> void:
@@ -690,9 +703,7 @@ func activate() -> void:
 					"CONTROLS":
 						state = CONTROLS
 						sel = 0
-					"QUIT":
-						settings.save()
-						get_tree().quit()
+					"QUIT": quit_game()
 				return
 			take_choice()
 			step_on()
@@ -794,7 +805,7 @@ func adjust(d: int) -> void:
 				_preview_song()
 			else:
 				_start_music()
-				if s.song < Settings.SONGS.size():
+				if s.song < Songs.count():
 					audio.pause_music(false)
 			return
 		"THEME CYCLE":

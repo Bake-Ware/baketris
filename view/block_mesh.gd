@@ -222,6 +222,77 @@ static func pillow(h: float, r: float, seg: int) -> ArrayMesh:
 	return m
 
 
+## A block whose faces have a hexagonal cell sunk in them (depth), a rim round it.
+static func hexcell(h: float, bev: float, r: float, depth: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var o := h - bev
+	for f: Array in AX:
+		var u: Vector3 = f[0]
+		var v: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		var sq := []                                        # the face's edge, twelve points round
+		for k in 12:
+			var a := TAU * k / 12
+			var d := Vector2(cos(a), sin(a))
+			d /= maxf(absf(d.x), absf(d.y))
+			sq.append(w * h + (u * d.x + v * d.y) * o)
+		for k in 12:
+			var a0 := TAU * k / 12
+			var a1 := TAU * (k + 1) / 12
+			# a hexagon: straight between its six corners
+			var p0 := _hexpt(a0, r)
+			var p1 := _hexpt(a1, r)
+			var t0 := w * h + u * p0.x + v * p0.y
+			var t1 := w * h + u * p1.x + v * p1.y
+			var b0 := w * (h - depth) + (u * p0.x + v * p0.y) * 0.9
+			var b1 := w * (h - depth) + (u * p1.x + v * p1.y) * 0.9
+			_quad(st, sq[k], sq[(k + 1) % 12], t1, t0)
+			_quad(st, t0, t1, b1, b0)
+			_tri(st, b0, b1, w * (h - depth * 0.75))
+		for s: Array in [[u, v], [v, -u], [-u, -v], [-v, u]]:
+			var a: Vector3 = s[0]
+			var b: Vector3 = s[1]
+			_quad(st, w * h + a * o + b * o, w * h + a * o - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 - b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o)
+			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
+			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _hexpt(a: float, r: float) -> Vector2:
+	var s := PI / 3
+	var m := fposmod(a, s) - s * 0.5
+	return Vector2(cos(a), sin(a)) * r * cos(s * 0.5) / cos(m)
+
+
+## A block tiled with n x n little mirrors, each tilted its own way.
+static func mosaic(h: float, n: int, tilt: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var s := 2.0 * h / n
+	for fi in 6:
+		var f: Array = AX[fi]
+		var u: Vector3 = f[0]
+		var v: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		for x in n:
+			for y in n:
+				var c := u * (-h + (x + 0.5) * s) + v * (-h + (y + 0.5) * s) + w * h
+				var k := fposmod(sin(x * 12.9 + y * 78.2 + fi * 37.7) * 43758.5, 1.0)
+				var du := (k - 0.5) * 2.0 * tilt
+				var dv := (fposmod(k * 17.3, 1.0) - 0.5) * 2.0 * tilt
+				var g := s * 0.46
+				var q := func(a: float, b: float) -> Vector3: return c + u * a * g + v * b * g + w * (a * du + b * dv - tilt)
+				_quad(st, q.call(1, -1), q.call(1, 1), q.call(-1, 1), q.call(-1, -1))
+	# the dark body between them
+	for f: Array in AX:
+		var e := h - tilt * 2.2
+		_quad(st, f[2] * e + f[0] * h * 0.99 - f[1] * h * 0.99, f[2] * e + f[0] * h * 0.99 + f[1] * h * 0.99, f[2] * e - f[0] * h * 0.99 + f[1] * h * 0.99, f[2] * e - f[0] * h * 0.99 - f[1] * h * 0.99)
+	st.generate_normals()
+	return st.commit()
+
+
 static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

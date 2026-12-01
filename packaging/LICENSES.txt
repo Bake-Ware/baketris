@@ -1,7 +1,10 @@
 Baketris: the game, its art, sounds and arrangements are original work.
 
-Melodies (public domain): Korobeiniki (folk, 19th c.); Grieg, "In the Hall of the
-Mountain King" (1875); Petzold, Minuet in G (c. 1725); Beethoven, "Ode to Joy" (1824).
+Melodies (public domain): Korobeiniki (Russian, 19th c.); Grieg, "In the Hall of the
+Mountain King" (1875); Petzold, Minuet in G (c. 1725); Beethoven, "Ode to Joy" (1824) and
+"Für Elise" (1810); Drunken Sailor (shanty, traditional); Offenbach, Infernal Galop (1858);
+Mozart, Rondo alla Turca (1784); Tchaikovsky, Swan Lake (1876); Joplin, The Entertainer
+(1902); Greensleeves (1580); The Irish Washerwoman (Irish, traditional). See README.md.
 
 Announcer voice: Piper (https://github.com/OHF-Voice/piper1-gpl) was used to make the
 clips and is not distributed here; its en_US "joe" medium voice is from

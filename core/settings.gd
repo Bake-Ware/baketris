@@ -5,7 +5,6 @@ extends RefCounted
 const PATH := "user://baketris.json"
 const ARRS := [0, 8, 16, 25, 33, 50, 66, 83, 100]
 const SDFS := [5, 10, 20, 40, 41]
-const SONGS := ["KOROBEINIKI", "MOUNTAIN KING", "MINUET IN G", "ODE TO JOY"]
 const SHUFFLE := 100               # a song setting past the songs: these
 const CYCLE := 101
 const MUSIC_OFF := 102
@@ -37,16 +36,16 @@ var save_fails := 0
 
 const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "theme_at", "song",
 	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice"]
-const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 12], "theme_cycle": [0, 2], "theme_at": [0, 12], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
+const RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 2], "theme": [0, 19], "theme_cycle": [0, 2], "theme_at": [0, 19], "song": [0, 102], "mode": [0, 4], "start_level": [1, 20],
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10]}
 
 static func song_choices() -> Array:
-	var a := range(SONGS.size())
+	var a := range(Songs.count())
 	a.append_array([CYCLE, SHUFFLE, MUSIC_OFF])
 	return a
 
 static func song_label(i: int) -> String:
-	return {CYCLE: "CYCLE", SHUFFLE: "SHUFFLE", MUSIC_OFF: "OFF"}.get(i, SONGS[i] if i < SONGS.size() else "?")
+	return {CYCLE: "CYCLE", SHUFFLE: "SHUFFLE", MUSIC_OFF: "OFF"}.get(i, Songs.title(i) if i < Songs.count() else "?")
 
 func arr() -> int:
 	return ARRS[arr_i]
@@ -72,7 +71,7 @@ func load_file() -> void:
 			set(k, clampi(int(v), RANGES[k][0], RANGES[k][1]))
 	if not d.has("ver") and d.get("song") is float and d.song >= 4:      # 1.1's numbers for these
 		song = [SHUFFLE, CYCLE, MUSIC_OFF][clampi(int(d.song) - 4, 0, 2)]
-	if song >= SONGS.size() and song < SHUFFLE:
+	if song >= Songs.count() and song < SHUFFLE:
 		song = 0
 	if d.get("bests") is Array:
 		for i in mini(5, d.bests.size()):

@@ -5,7 +5,7 @@ extends Control
 const HEAVY := preload("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
 const SEMI := preload("res://assets/fonts/FiraSansCondensed-SemiBold.ttf")
 const LOGO := preload("res://assets/logo.png")
-const THEME_ROWS := 13               # the theme step's rows a column
+const THEME_ROWS := 14               # the theme step's rows a column
 const U := 35.15                    # pixels a block, at the well's plane
 const DESC := {
 	"BAKETRIS": "A 4-line clear blows the stack apart. No line limit.",
@@ -431,7 +431,7 @@ func _step_theme() -> void:
 	for i in list.size():
 		var cyc: bool = i >= Themes.COUNT
 		var cx_ := 76.0 + (i / THEME_ROWS) * 270.0
-		var y := 196.0 + (i % THEME_ROWS) * 40.5
+		var y := 192.0 + (i % THEME_ROWS) * 38.6
 		var on: bool = i == main.sel
 		if on:
 			slab(Rect2(cx_ - 6, y - 26, 248, 34), col("accent", 0.95), 8)

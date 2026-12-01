@@ -275,10 +275,11 @@ static func _clockwork(root: Node3D, env: Environment, out: Dictionary) -> void:
 	dial.add_child(hand)
 	Themes._mesh(hand, BlockMesh.box(Vector3(0.12, 1.4, 0.06)), Themes._std(Color("8a1a10"), 0, 0.5), Vector3(0, 0.5, 0.2))
 	Themes._motes(root, 170, {"col": Color("ffcf90"), "col2": Color("c8b8a8"), "size": 0.16, "power": 0.20, "drift": Vector3(0.1, 0.9, 0.0), "sway": 0.8})
+	var ang := [0.0]                 # (not in out: that would hold itself, and never be freed)
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for g: Node3D in gears:
-			g.rotation.z = float(g.get_meta("w")) * float(out.get("ang", 0.0))
-		out["ang"] = float(out.get("ang", 0.0)) + (0.006 + 0.010 * heat) * (1.0 + beat * heat * 0.8)
+			g.rotation.z = float(g.get_meta("w")) * ang[0]
+		ang[0] += (0.006 + 0.010 * heat) * (1.0 + beat * heat * 0.8)
 		pend.rotation.z = sin(time * (2.0 + heat * 0.8)) * (0.16 + heat * 0.05)
 		hand.rotation.z = 2.1 - 4.2 * heat / 3.0 + sin(time * 23.0) * 0.03 * heat
 		warm.light_energy = 3.6 + 0.8 * heat + 0.5 * beat * heat

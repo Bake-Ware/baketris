@@ -16,6 +16,7 @@ func _initialize() -> void:
 	print("boot to menu: %d ms, longest frame %.0f ms" % [Time.get_ticks_msec() - t0, worst_boot])
 	main.settings.path = "user://perf.json"
 	var args := OS.get_cmdline_user_args()
+	main.settings.song = 4
 	main.start_game(Rules.ZEN)
 	main.ready_t = 0
 	main.view.menu_k = 0.0
@@ -36,7 +37,7 @@ func _initialize() -> void:
 			var worst := 0.0
 			var t1 := Time.get_ticks_msec()
 			var n := 0
-			while Time.get_ticks_msec() - t1 < 900:
+			while Time.get_ticks_msec() - t1 < 2300:
 				main.ses.energy.e = 1.0
 				main.ses.energy.full = true
 				var a := Time.get_ticks_usec()
@@ -55,6 +56,6 @@ func _initialize() -> void:
 		late += int(d > 20.0)
 		s += d
 	all.sort()
-	print("26 switches, %d frames: avg %.2f ms, p99 %.2f, max %.2f, over 20 ms: %d" % [all.size(), s / all.size(), all[int(all.size() * 0.99)], all[-1], late])
-	print("longest frame in the 0.9 s after each: ", at)
+	print("%d switches, %d frames: avg %.2f ms, p99 %.2f, max %.2f, over 20 ms: %d, style now %d" % [Themes.COUNT * 2, all.size(), s / all.size(), all[int(all.size() * 0.99)], all[-1], late, main.audio.style])
+	print("longest frame in the 2.3 s after each: ", at)
 	quit()

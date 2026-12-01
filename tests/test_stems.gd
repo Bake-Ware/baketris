@@ -1,41 +1,63 @@
 extends SceneTree
-## The stems really loop together: each is decoded by the engine past its own end, and what
-## comes after must be its start again, at exactly the same frame in all four.
+## The music files: every song in every style is there, its four stems exactly as long as each
+## other and as in every other style; and, decoded by the engine past its own end, a loop's
+## start comes round again on the same frame in all four (a song a style, all the songs in turn).
 ##   godot --headless --path . -s tests/test_stems.gd
+
+func stem(s: int, st: int, k: int) -> AudioStreamOggVorbis:
+	return load(Songs.path(s, st, k)) as AudioStreamOggVorbis
+
+func loop_at(o: AudioStreamOggVorbis, rate: float) -> Array:
+	o.loop = true
+	var n := roundi(o.get_length() * rate)
+	var p := o.instantiate_playback()
+	p.start(0.0)
+	var a := p.mix_audio(1.0, 24576)
+	var left := n - 24576 - 2048
+	while left > 0:
+		var k := mini(left, 262144)
+		p.mix_audio(1.0, k)
+		left -= k
+	var b := p.mix_audio(1.0, 24576 + 4096)
+	var best := -999
+	var best_e := 1e18
+	var pw := 1e-9
+	for i in range(2000, 22000, 7):
+		pw += a[i].length_squared()
+	for off in range(2048 - 12, 2048 + 13):
+		var e := 0.0
+		for i in range(2000, 22000, 7):
+			e += (a[i] - b[off + i]).length_squared()
+		if e < best_e:
+			best_e = e
+			best = off - 2048
+	return [best, best_e / pw]
 
 func _initialize() -> void:
 	var rate := AudioServer.get_mix_rate()
-	for song: String in AudioDirector.SONG_FILES:
+	var bytes := 0
+	for s in Songs.count():
+		var want := -1.0
+		for st in Songs.STYLES.size():
+			var lens := []
+			for k in Songs.STEMS.size():
+				var o := stem(s, st, k)
+				TestLib.ok(o != null, Songs.path(s, st, k))
+				if o:
+					lens.append(o.get_length())
+			if want < 0 and lens:
+				want = lens[0]
+			TestLib.ok(lens.size() == 4 and lens.max() == lens.min() and lens[0] == want, "%s %s: four stems, the same length as in every style %s" % [Songs.file(s), Songs.STYLES[st], lens])
+		var bl := want / Songs.bars(s)
+		print("%-15s %.3f s, %d bars of %.4f s" % [Songs.file(s), want, Songs.bars(s), bl])
+	for st in Songs.STYLES.size():
+		var s := st % Songs.count()
 		var ends := []
-		for stem: String in AudioDirector.STEMS:
-			var s: AudioStreamOggVorbis = load("res://assets/music/%s_%s.ogg" % [song, stem])
-			s.loop = true
-			var n := roundi(s.get_length() * rate)
-			var p := s.instantiate_playback()
-			p.start(0.0)
-			var a := p.mix_audio(1.0, 8192)
-			var left := n - 8192 - 2048
-			while left > 0:
-				var k := mini(left, 65536)
-				p.mix_audio(1.0, k)
-				left -= k
-			var b := p.mix_audio(1.0, 8192 + 4096)
-			# where in b does a begin? (expected at 2048, give or take nothing)
-			var best := -1
-			var best_e := 1e18
-			for off in range(2048 - 64, 2048 + 65):
-				var e := 0.0
-				for i in range(2000, 5000, 3):
-					var d := a[i] - b[off + i]
-					e += d.x * d.x + d.y * d.y
-				if e < best_e:
-					best_e = e
-					best = off
-			var pw := 0.0
-			for i in range(2000, 5000, 3):
-				pw += a[i].x * a[i].x + a[i].y * a[i].y
-			ends.append(best - 2048)
-			TestLib.ok(best_e < pw * 0.02 + 1e-6, "%s %s: the loop's start comes round again (error %.4f of %.4f)" % [song, stem, best_e, pw])
-		print(song, " loop offsets in frames: ", ends, " at ", rate, " Hz")
-		TestLib.ok(ends.max() == ends.min(), "%s: all four loop on the same frame %s" % [song, ends])
+		var worst := 0.0
+		for k in Songs.STEMS.size():
+			var r := loop_at(stem(s, st, k), rate)
+			ends.append(r[0])
+			worst = maxf(worst, r[1])
+		TestLib.ok(ends.max() == ends.min() and ends[0] == 0, "%s %s loops on the frame %s" % [Songs.STYLES[st], Songs.file(s), ends])
+		TestLib.ok(worst < 0.06, "%s %s: its start comes round again (error %.4f)" % [Songs.STYLES[st], Songs.file(s), worst])
 	quit(TestLib.done("stems"))

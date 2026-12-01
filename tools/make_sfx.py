@@ -244,10 +244,91 @@ def theme(t):
             w[f"c{k}"] = clip(echo(mix(tone(0.3 + 0.1 * k, 260, 1800 + 300 * k, "tri", 0.22, 2), boom(0.5, 80, 24, 0.9, 4), *[(cry(1047 * 1.335 ** i, 0.5, 0.14), 0.06 * i) for i in range(k + 1)]), 0.15, 0.35, 3), 1.5)
         swell = noise(0.45, 200, 5000, 0.6, 4)[::-1]
         w["kaboom"] = clip(echo(mix(swell * 0.8, (mix(boom(1.8, 72, 15, 1.2, 2), noise(1.4, 60, 2400, 0.9, 3.2), tone(1.0, 900, 60, "saw", 0.2, 3)), 0.1)), 0.21, 0.3, 3), 2.0)
+    elif t == 13:                                          # STORM: thunder, rods, wet copper
+        zap = lambda v, d=0.05: noise(d, 1500, 11000, v, 6) * (0.5 + 0.5 * np.sign(np.sin(np.arange(int(SR * d)) * 0.05)))
+        rod = lambda f, d, v: bell(d, f, v, ((1, 1), (2.4, .5), (3.9, .4), (5.9, .2)))
+        w["move"] = mix(zap(0.16, 0.018), rod(2300, 0.03, 0.05))
+        w["rot"] = mix(zap(0.2, 0.035), (rod(1500, 0.06, 0.14), 0.008))
+        w["hold"] = mix(rod(820, 0.16, 0.2), (zap(0.22, 0.06), 0.06))
+        w["lock"] = mix(boom(0.14, 130, 55, 0.6, 6), rod(520, 0.12, 0.18), noise(0.06, 300, 3000, 0.4, 7))
+        w["hard"] = clip(mix(zap(0.6, 0.03), (boom(0.5, 110, 28, 1.2, 4), 0.028), (rod(260, 0.4, 0.4), 0.028), (noise(0.3, 40, 700, 0.9, 4), 0.03)), 1.7)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(zap(0.7, 0.10 + 0.05 * k), boom(0.7 + 0.15 * k, 90, 22, 1.0, 3), noise(0.8 + 0.2 * k, 30, 500, 0.9, 3), *[(rod(440 * 1.26 ** i, 0.4, 0.18), 0.05 * i) for i in range(k + 1)]), 1.6)
+        w["kaboom"] = clip(mix(zap(1.0, 0.25), (noise(2.6, 25, 420, 1.2, 2.0), 0.05), boom(2.2, 70, 14, 1.2, 1.8), crackle(1.2, 120, 1.0)), 2.3)
+    elif t == 14:                                          # PINBALL: solenoids, bumpers, chimes
+        sol = lambda v: mix(noise(0.008, 1200, 8000, v, 3), tone(0.03, 190, 120, "sin", v, 5))
+        chime = lambda f, d, v: bell(d, f, v, ((1, 1), (2.01, .35), (3.0, .2), (5.2, .1)))
+        w["move"] = sol(0.16)
+        w["rot"] = mix(sol(0.2), (chime(1760, 0.08, 0.12), 0.01))
+        w["hold"] = mix(chime(988, 0.14, 0.2), (chime(1319, 0.16, 0.2), 0.06))
+        w["lock"] = mix(sol(0.6), boom(0.1, 150, 65, 0.5, 6))
+        w["hard"] = clip(mix(sol(0.9), (boom(0.3, 140, 40, 1.1, 5), 0.028), (noise(0.07, 400, 5000, 0.8, 7), 0.028), (chime(740, 0.3, 0.25), 0.03), (sol(0.4), 0.09)), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.4, 100, 36, 0.9, 4), *[(mix(sol(0.4), chime(523 * 1.189 ** (i * 2), 0.4, 0.3)), 0.07 * i) for i in range(k + 3)]), 1.5)
+        w["kaboom"] = clip(mix(boom(1.6, 84, 18, 1.1, 2.2), noise(1.0, 100, 3500, 0.8, 4), *[(chime(523 * 1.0595 ** rng.integers(0, 24), 0.5, 0.3), 1.2 * rng.random()) for _ in range(20)], *[(sol(0.5), 0.08 * i) for i in range(10)]), 2.0)
+    elif t == 15:                                          # HIVE: buzzes, drops, wax
+        buzz = lambda f, d, v: tone(d, f, f * 1.06, "saw", v, 1) * (0.7 + 0.3 * np.sin(np.arange(int(SR * d)) * 0.012))
+        glop = lambda f, d, v: tone(d, f * 0.6, f * 1.5, "sin", v, 3)
+        w["move"] = glop(520, 0.03, 0.2)
+        w["rot"] = mix(buzz(230, 0.06, 0.14), glop(700, 0.05, 0.2))
+        w["hold"] = mix(buzz(196, 0.16, 0.16), (buzz(262, 0.14, 0.14), 0.08))
+        w["lock"] = mix(glop(300, 0.09, 0.5), noise(0.05, 100, 1500, 0.4, 6))
+        w["hard"] = clip(mix(glop(700, 0.03, 0.4), (boom(0.34, 120, 38, 1.1, 5), 0.028), (glop(240, 0.2, 0.6), 0.03), (noise(0.12, 80, 1200, 0.7, 6), 0.028), (buzz(130, 0.2, 0.16), 0.06)), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.45, 95, 34, 0.9, 4), *[(glop(380 * 1.19 ** i, 0.10, 0.34), 0.05 * i) for i in range(k + 4)], buzz(196, 0.3 + 0.08 * k, 0.12), (bell(0.5, 1175, 0.14), 0.05)), 1.4)
+        w["kaboom"] = clip(mix(boom(1.7, 78, 20, 1.1, 2.1), noise(1.3, 60, 1500, 0.9, 3.2), *[(buzz(120 + 300 * rng.random(), 0.5, 0.2), 0.8 * rng.random()) for _ in range(10)], *[(glop(200 + 500 * rng.random(), 0.12, 0.4), 1.1 * rng.random()) for _ in range(16)]), 2.0)
+    elif t == 16:                                          # GARDEN: bamboo, a small bell, water
+        bam = lambda f, d, v: mix(tone(d, f * 1.1, f, "sin", v, 8), tone(d * 0.5, f * 2.76, f * 2.7, "sin", v * 0.45, 11), noise(0.006, 900, 6000, v * 0.5, 5))
+        suzu = lambda f, d, v: bell(d, f, v, ((1, 1), (2.02, .4), (3.6, .25), (5.1, .12)))
+        w["move"] = bam(1150, 0.04, 0.2)
+        w["rot"] = mix(bam(820, 0.06, 0.24), (suzu(2350, 0.12, 0.06), 0.02))
+        w["hold"] = mix(suzu(1175, 0.3, 0.2), (suzu(1568, 0.3, 0.16), 0.07))
+        w["lock"] = bam(310, 0.14, 0.7)
+        w["hard"] = clip(mix(bam(1400, 0.03, 0.5), (bam(150, 0.4, 1.1), 0.028), (boom(0.4, 110, 45, 0.9, 5), 0.028), (noise(0.06, 200, 2500, 0.6, 7), 0.028), (suzu(880, 0.5, 0.12), 0.04)), 1.5)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.6, 92, 40, 0.9, 4), bam(220, 0.3, 0.6), *[(suzu(587 * [1, 1.122, 1.335, 1.498, 1.782, 2][i], 0.8, 0.2), 0.08 * i) for i in range(k + 1)], (tone(0.12, 600, 1300, "sin", 0.2, 3), 0.1)), 1.4)
+        w["kaboom"] = clip(mix(boom(2.0, 80, 24, 1.2, 2.0), noise(1.0, 60, 1400, 0.7, 4), (suzu(196, 2.0, 0.5), 0.04), *[(bam(150 + 500 * rng.random(), 0.2, 0.5), 0.9 * rng.random()) for _ in range(12)]), 1.9)
+    elif t == 17:                                          # DISCO: claps, stabs, a sweep
+        clap = lambda v: mix(*[(noise(0.05, 900, 5200, v, 6), 0.011 * i) for i in range(3)])
+        stab = lambda f, d, v: mix(tone(d, f, f, "saw", v, 4), tone(d, f * 1.26, f * 1.26, "saw", v * 0.8, 4), tone(d, f * 1.5, f * 1.5, "saw", v * 0.7, 4))
+        w["move"] = noise(0.025, 6000, 14000, 0.22, 6)
+        w["rot"] = mix(clap(0.18), tone(0.04, 1000, 1400, "tri", 0.2, 4))
+        w["hold"] = stab(440, 0.12, 0.16)
+        w["lock"] = mix(boom(0.12, 140, 55, 0.7, 6), clap(0.25))
+        w["hard"] = clip(mix(clap(0.5), (boom(0.34, 135, 44, 1.2, 5), 0.028), (noise(0.06, 2000, 9000, 0.5, 7), 0.028), (stab(220, 0.14, 0.16), 0.03)), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.45, 100, 40, 1.0, 4), clap(0.6), *[(stab(392 * 1.189 ** (i * 2), 0.16, 0.2), 0.09 * i) for i in range(k)], (tone(0.4 + 0.1 * k, 400, 3000, "saw", 0.10, 1.5), 0.02)), 1.5)
+        w["kaboom"] = clip(mix(boom(1.6, 88, 20, 1.2, 2.2), clap(0.9), noise(1.6, 1500, 11000, 0.5, 3), (tone(1.0, 2600, 90, "saw", 0.22, 2.5), 0.02), (stab(262, 0.7, 0.3), 0.05)), 2.1)
+    elif t == 18:                                          # CATHEDRAL: stone, bells, a low pipe
+        pipe = lambda f, d, v: mix(*[(tone(d, f * h, f * h, "sin", v / h, 1.5), 0.0) for h in (1, 2, 3, 4, 6)])
+        big = lambda f, d, v: bell(d, f, v, ((0.5, .4), (1, 1), (1.19, .5), (1.5, .35), (2.0, .6), (2.6, .3)))
+        w["move"] = mix(noise(0.02, 500, 3000, 0.2, 6), big(1568, 0.04, 0.06))
+        w["rot"] = mix(pipe(392, 0.07, 0.14), noise(0.02, 600, 4000, 0.15, 6))
+        w["hold"] = mix(pipe(294, 0.18, 0.16), (pipe(440, 0.18, 0.14), 0.07))
+        w["lock"] = mix(noise(0.10, 100, 1500, 0.6, 6), boom(0.16, 110, 50, 0.6, 5))
+        w["hard"] = clip(mix(noise(0.02, 500, 4000, 0.6, 4), (boom(0.5, 95, 30, 1.2, 4), 0.028), (noise(0.25, 50, 900, 0.9, 5), 0.028), (big(196, 0.8, 0.35), 0.03)), 1.7)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(boom(0.7, 80, 26, 0.9, 3.5), noise(0.4, 60, 1200, 0.6, 4), *[(big(392 * 1.26 ** i, 1.2, 0.26), 0.10 * i) for i in range(k)], pipe(196, 0.5 + 0.1 * k, 0.2)), 1.5)
+        w["kaboom"] = clip(mix(boom(2.4, 62, 16, 1.2, 1.7), noise(1.8, 40, 900, 1.0, 2.8), pipe(65.4, 2.0, 0.5), (big(98, 2.4, 0.5), 0.03), crackle(1.2, 70, 0.7)), 2.1)
+    elif t == 19:                                          # DESERT: hand drums, clay, sand
+        dum = lambda v: mix(tone(0.3, 150, 82, "sin", v, 5), noise(0.02, 200, 2000, v * 0.4, 6))
+        tek = lambda v: mix(noise(0.03, 1800, 9000, v, 6), tone(0.05, 760, 700, "sin", v * 0.6, 8))
+        clay = lambda f, d, v: bell(d, f, v, ((1, 1), (1.6, .4), (2.7, .2)))
+        sand = lambda d, v: noise(d, 2500, 9000, v, 2.5)
+        w["move"] = tek(0.16)
+        w["rot"] = mix(tek(0.18), (clay(900, 0.08, 0.16), 0.01))
+        w["hold"] = mix(clay(523, 0.16, 0.22), (clay(698, 0.16, 0.2), 0.07))
+        w["lock"] = mix(dum(0.6), sand(0.08, 0.2))
+        w["hard"] = clip(mix(tek(0.6), (dum(1.2), 0.028), (boom(0.36, 110, 36, 0.9, 5), 0.028), (sand(0.3, 0.35), 0.04), (clay(260, 0.2, 0.25), 0.03)), 1.6)
+        for k in range(1, 5):
+            w[f"c{k}"] = clip(mix(dum(0.9), boom(0.5, 92, 34, 0.8, 4), sand(0.4 + 0.1 * k, 0.4), *[(clay(440 * [1, 1.06, 1.26, 1.335, 1.5][i], 0.35, 0.24), 0.07 * i) for i in range(k + 1)], *[(tek(0.3), 0.09 * i) for i in range(k + 1)]), 1.5)
+        w["kaboom"] = clip(mix(boom(1.9, 74, 20, 1.2, 2.0), noise(1.2, 50, 1400, 0.9, 3.4), sand(1.8, 0.6), *[(dum(0.6), 0.12 * i) for i in range(5)], *[(clay(150 + 500 * rng.random(), 0.3, 0.35), 0.7 * rng.random()) for _ in range(12)]), 2.1)
     return w
 
 
 def shared():
+    global rng
+    rng = np.random.default_rng(77)
     o = {}
     o["spin"] = clip(mix(tone(0.16, 200, 900, "sq", 0.14, 1), (boom(0.3, 95, 35, 0.9, 5), 0.12)), 1.4)
     o["pc"] = clip(mix(seq(*[tone(0.05, f, f, "tri", 0.4, 1.5) for f in UP], mix(tone(0.5, 1047, 1047, "sin", 0.3, 3), tone(0.5, 1568, 1568, "sin", 0.22, 3))), boom(1.0, 60, 25, 0.9, 2.5)), 1.4)
@@ -281,7 +362,7 @@ def save(name, x):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for t in range(13):
+    for t in range(20):
         for k, v in theme(t).items():
             r = save(f"t{t}_{k}", v)
             if k in ("move", "hard", "kaboom"):

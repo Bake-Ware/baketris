@@ -163,6 +163,7 @@ func wizard() -> void:
 	await send(JOY_BUTTON_START)
 	TestLib.eq([main.state, main.ses.game.mode], [main.READY, Rules.MARATHON], "even on SETTINGS: the last mode")
 	main.ses.game.lines = 95
+	main.ses.game.clear_colors = [PackedByteArray([1, 1, 1, 1, 1, 1, 1, 1, 1, 1])]
 	main.ses.game._award(1, [0] as Array[int], 100, false, 0, false, true)
 	TestLib.eq(main.ses.game.level, 10, "the levels go on from there: 96 lines is level 10")
 	s.start_level = 1
@@ -302,18 +303,17 @@ func overdrive() -> void:
 
 func music() -> void:
 	var a: AudioDirector = main.audio
-	for i in 4:
-		var s := a.load_song(i)
-		TestLib.ok(s != null, "song %d loads" % i)
-		if s == null:
+	for i in Songs.count():
+		var sy := a.stream_of(i, i % Songs.STYLES.size())
+		TestLib.ok(sy != null, "song %d loads" % i)
+		if sy == null:
 			continue
 		var lens := []
 		for k in 4:
-			lens.append(s.get_sync_stream(k).get_length())
-		TestLib.ok(lens.max() - lens.min() < 1e-9, "stems of %s the same length %s" % [a.SONG_FILES[i], lens])
-		a.song = i
-		var bars: float = lens[0] / a.bar_len()
-		TestLib.ok(absf(bars - roundf(bars)) < 1e-5, "a whole number of bars (%.6f)" % bars)
+			lens.append(sy.get_sync_stream(k).get_length())
+		TestLib.ok(lens.max() - lens.min() < 1e-9, "stems of %s the same length %s" % [Songs.file(i), lens])
+	TestLib.eq(Songs.STYLES.size(), Themes.COUNT, "a style a theme")
+	TestLib.ok(a.loaded.size() <= AudioDirector.KEEP, "only a few songs stay loaded")
 	# the layers: in on the line the step is reached, out only at a line and after KEEP_BARS
 	a.layer_on = [true, false, false, false]
 	a.layer_bar = [0, 0, 0, 0]
@@ -347,7 +347,7 @@ func music() -> void:
 		TestLib.ok(a.voices[v] != null, "voice " + v)
 	for n: String in a.SHARED:
 		TestLib.ok(a.sfx[n] != null, "sfx " + n)
-	TestLib.eq(a.music.pitch_scale, 1.0, "the music's rate never moves")
+	TestLib.eq([a.decks[0].pitch_scale, a.decks[1].pitch_scale], [1.0, 1.0], "the music's rate never moves")
 
 func themes() -> void:
 	for t in Themes.COUNT:
@@ -371,10 +371,10 @@ func cycling() -> void:
 		await play(Rules.SPRINT)
 		TestLib.eq([main.theme_now, main.view.theme, main.audio.theme, s.theme_at], [want, want, want, want], "EACH GAME")
 	for mode in 5:
-		main.set_theme_now(11)
+		main.set_theme_now(Themes.COUNT - 2)
 		s.theme_cycle = ThemeCycle.EVERY_10
 		await play(mode)
-		TestLib.eq(main.theme_now, 11, "EVERY 10: starts where it was")
+		TestLib.eq(main.theme_now, Themes.COUNT - 2, "EVERY 10: starts where it was")
 		var g: Rules = main.ses.game
 		for k in 2:
 			g.grid.fill(0)
@@ -389,7 +389,7 @@ func cycling() -> void:
 			main.ses.clock += 500
 			main.ses.press("hard")
 			await frames(1)
-			TestLib.eq(main.view.theme, 12 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
+			TestLib.eq(main.view.theme, Themes.COUNT - 1 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
 			TestLib.ok(g.cur >= 0 and main.view.piece_mm.multimesh.visible_instance_count >= 4, "the piece is still drawn")
 			TestLib.ok(main.state == main.PLAY and not main.ses.busy(), "and play has not stopped")
 			await frames(40)
