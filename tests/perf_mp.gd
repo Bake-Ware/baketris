@@ -29,7 +29,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var themes: Array = Array(a[2].split(",")).map(func(s: String) -> int: return int(s)) if a.size() > 2 else [0]
 	var counts: Array = Array(a[3].split(",")).map(func(s: String) -> int: return int(s)) if a.size() > 3 else [2, 4, 8]
+	var blasters: int = int(a[4]) if a.size() > 4 else 99           # how many wells blast at once (the rest are hit)
 	var m: Multi = main.multi
+
 	for t: int in themes:
 		main.settings.theme = t
 		main.set_theme_now(t)
@@ -53,6 +55,7 @@ func _initialize() -> void:
 				var d0 := TableDraw.us
 				var b0 := TableBlast.us
 				var frames := 0
+				var worst := []
 				for lap in 3:
 					for s in m.seats:
 						var g := s.game
@@ -65,6 +68,10 @@ func _initialize() -> void:
 							g.grid[r * 10 + 9] = 0
 						s.energy.e = 1.0
 						s.energy.full = true
+						if s.index * mini(blasters, n) / n != (s.index + 1) * mini(blasters, n) / n or blasters >= n:
+							pass
+						else:
+							continue
 						s.hold_piece()
 						m.table.blast_from(s, Blast.BAKETRIS, Vector2(0, 1.5), PackedInt32Array(), 1, range(40).map(func(i: int) -> int: return 1 + i % 7))
 					var t0 := Time.get_ticks_msec()
@@ -74,16 +81,20 @@ func _initialize() -> void:
 						bodies = maxi(bodies, m.table.blast.flying)
 						frames += 1
 						delta.append((Time.get_ticks_usec() - b) / 1000.0)
+						worst.append([delta[-1], Time.get_ticks_msec() - t0, lap, m.table.blast.flying])
 						gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp) + RenderingServer.viewport_get_measured_render_time_gpu(v3))
 						cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.viewport_get_measured_render_time_cpu(v3))
 						proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
 						phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000)
 				if warm == 1:
-					print("%s, %d players (%d bodies in the air at most):" % [Themes.NAMES[t], n, bodies])
+					print("%s, %d players, %d blasting at once (%d bodies in the air at most):" % [Themes.NAMES[t], n, mini(blasters, n), bodies])
 					print("   gpu ms ", stat(gpu))
 					print("   render cpu ms ", stat(cpu))
 					print("   process ms ", stat(proc))
 					print("   physics ms ", stat(phys))
 					print("   frame ms ", stat(delta))
+					worst.sort()
+					worst.reverse()
+					print("   worst [ms, ms into the throw, lap, in the air]: ", worst.slice(0, 6))
 					print("   of it: drawing the wells %.2f ms, the throw's tick %.2f ms a frame" % [(TableDraw.us - d0) / 1000.0 / frames, (TableBlast.us - b0) / 1000.0 / frames])
 	quit()

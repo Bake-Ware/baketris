@@ -178,11 +178,27 @@ func draw(dt: float, _playing: bool) -> void:
 	us += Time.get_ticks_usec() - t0
 
 
+var last_grids: Array = []            # the stacks as last drawn: unchanged, only what flies is drawn again
+var n_still := 0
+var last_theme := -1
+
+
 func _draw(dt: float) -> void:
 	var mm := v.stack_mm.multimesh
 	var n := 0
 	var lim := mm.instance_count
-	for s in table.seats:
+	var same := last_grids.size() == table.seats.size() and v.morph_from < 0 and last_theme == v.theme
+	if same:
+		for s in table.seats:
+			if s.game.grid != last_grids[s.index][0] or s.out != last_grids[s.index][1]:
+				same = false
+				break
+	last_theme = v.theme
+	if same:
+		n = n_still
+	else:
+		last_grids = table.seats.map(func(s: Seat) -> Array: return [s.game.grid.duplicate(), s.out])
+	for s in ([] as Array[Seat]) if same else table.seats:
 		var o := origins[s.index]
 		var g := s.game
 		var dim := 0.35 if s.out else 1.0
@@ -192,7 +208,10 @@ func _draw(dt: float) -> void:
 				continue
 			v._put(mm, n, Transform3D(Basis(), o + Blast.cell_pos(i)), v.pal[c - 1] * dim, fmod(i * 0.377, 1.0))
 			n += 1
-		var meter: MeshInstance3D = _well_of(s.index).get_meta("meter") if _well_of(s.index) else null
+	n_still = n
+	for s in table.seats:
+		var w := _well_of(s.index)
+		var meter: MeshInstance3D = w.get_meta("meter") if w else null
 		if meter:
 			(meter.material_override as ShaderMaterial).set_shader_parameter("fill", s.energy.e if s.settings.energy else 0.0)
 	var bl := table.blast
@@ -309,5 +328,5 @@ func _on_table_blast(origin: Seat, _kind: int, hits: Array, _sent: Dictionary, _
 				st[2] = 0.7
 				break
 		v.at_off = origins[s.index]
-		v._ring(Vector3(0, 10, 0), 18.0 if h[1] >= Table.STRONG else 11.0, 0.7, c)
+		v._ring(Vector3(0, 10, 0), 11.0 if h[1] >= Table.STRONG else 7.0, 0.7, c)
 		v.at_off = Vector3.ZERO

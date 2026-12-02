@@ -8,12 +8,14 @@ enum { LOBBY, READY, PLAY, ROUND_OVER, PAUSE, OVER, LOST }
 enum { OFF, HUMAN, CPU }
 const M_VERSUS := 5                     # main's mode ids for these
 const M_SCORE := 6
-const MAX_P := 4
+const MAX_P := 8
 const KEYBOARD := -2
 const CPU_NAMES := Cpu.NAMES
 const PAUSE_ITEMS := ["RESUME", "RESTART", "MENU"]
 const OVER_ITEMS := ["REMATCH", "MENU"]
 const ROUND_SHOW := 2.6                 # s the round's result stays
+const PHYSICS_HZ := 120                 # the project's
+const PHYSICS_BIG := 60                 # a table of five or more
 
 var main: Node
 var table: Table
@@ -153,6 +155,9 @@ func begin(m: int) -> void:
 		seats.append(s)
 		if sl.kind == CPU:
 			bots[s] = Cpu.new(sl.cpu)
+	# five and more: the throws' physics at 60 a second (two rows of wells all blasting is a
+	# thousand bodies; at 120 the Deck would drop frames)
+	Engine.physics_ticks_per_second = PHYSICS_BIG if seats.size() >= 5 else PHYSICS_HZ
 	var xs := []
 	for o in TableDraw.origins_of(seats.size()):
 		xs.append(o.x)
@@ -197,6 +202,7 @@ func leave() -> void:
 		draw = null
 	main.view.table_draw = null
 	main.view.heat_over = -1
+	Engine.physics_ticks_per_second = PHYSICS_HZ
 	if table:
 		table.queue_free()
 		table = null

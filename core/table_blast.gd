@@ -25,6 +25,7 @@ const CEIL := 42.0
 const ROW_Z := 400.0               # rows of wells apart in the physics world
 const LAYER := 4                   # bodies; statics on 8 (nothing of the one-player blast's)
 const STATIC := 8
+const POOL_A_WELL := 150                 # bodies made ready for each well
 
 var wells: Array = []              # {ox, row, game: Rules, cols: [RID], heights: PackedInt32Array}
 var pool: Array[RID] = []
@@ -66,16 +67,15 @@ func configure(origins: Array, games: Array) -> void:
 	for w in origins.size():
 		var o: Vector2 = origins[w]
 		var cols: Array[RID] = []
-		for c in Rules.W:
-			var sh := PhysicsServer3D.box_shape_create()
-			PhysicsServer3D.shape_set_data(sh, Vector3(0.5, 0.5, 3.0))
-			_shapes.append(sh)
-			cols.append(_static(sh, Transform3D(Basis(), Vector3(0, -100, 0)), false))
+		for c in Rules.W:                        # a column: one tall box, its top moved to the column's top
+			cols.append(_static(_col_shape(), Transform3D(Basis(), Vector3(o.x + c + 0.5 - Rules.W * 0.5, -Rules.H * 0.5, o.y * ROW_Z))))
 		var hs := PackedInt32Array()
 		hs.resize(Rules.W)
 		hs.fill(-1)
 		wells.append({"ox": o.x, "row": int(o.y), "game": games[w], "cols": cols, "heights": hs})
 		rows.get_or_add(int(o.y), []).append(o.x)
+	while pool.size() < origins.size() * POOL_A_WELL:          # made now, not in the middle of a throw
+		pool.append(_make_body())
 	for r: int in rows:                          # each row of wells: floor, ceiling, outer walls, the blocks between
 		var xs: Array = rows[r]
 		xs.sort()
@@ -92,6 +92,13 @@ func configure(origins: Array, games: Array) -> void:
 			var a: float = xs[k] + 5.0
 			var b: float = xs[k + 1] - 5.0
 			_static(_shape(Vector3((b - a) * 0.5, WALL_TOP * 0.5, 30)), Transform3D(Basis(), Vector3((a + b) * 0.5, WALL_TOP * 0.5, z)))
+
+
+var _col := RID()
+func _col_shape() -> RID:
+	if not _col.is_valid():
+		_col = _shape(Vector3(0.5, Rules.H * 0.5, 3.0))
+	return _col
 
 
 func _shape(half: Vector3) -> RID:
@@ -124,9 +131,21 @@ func _make_body() -> RID:
 	ps.body_set_param(b, PhysicsServer3D.BODY_PARAM_MASS, 1.0)
 	ps.body_set_param(b, PhysicsServer3D.BODY_PARAM_BOUNCE, 0.16)
 	ps.body_set_param(b, PhysicsServer3D.BODY_PARAM_FRICTION, 0.25)
-	ps.body_set_collision_layer(b, LAYER)
-	ps.body_set_collision_mask(b, LAYER | STATIC)
+	ps.body_set_space(b, _space)                 # in the space for good: parked when it is not flying
+	_park_body(b, pool.size())
 	return b
+
+
+## Out of the way (under the table, not far: the engine's tree of places stays tight), touching nothing, still.
+func _park_body(b: RID, k: int) -> void:
+	var ps := PhysicsServer3D
+	ps.body_set_collision_layer(b, 0)
+	ps.body_set_collision_mask(b, 0)
+	ps.body_set_param(b, PhysicsServer3D.BODY_PARAM_GRAVITY_SCALE, 0.0)
+	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), Vector3(-120.0 + (k % 120) * 2.0, -60.0 - (k / 120) * 2.0, 0)))
+	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_SLEEPING, true)
 
 
 func origin(w: int) -> Vector3:
@@ -228,7 +247,9 @@ func _throw(k: int, x: Transform3D, vel: Vector3, spin: Vector3) -> void:
 	var ps := PhysicsServer3D
 	var b := pool[k]
 	ps.body_set_axis_lock(b, PhysicsServer3D.BODY_AXIS_LINEAR_Z, false)
-	ps.body_set_space(b, _space)
+	ps.body_set_collision_layer(b, LAYER)
+	ps.body_set_collision_mask(b, LAYER | STATIC)
+	ps.body_set_param(b, PhysicsServer3D.BODY_PARAM_GRAVITY_SCALE, 1.0)
 	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, x)
 	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_SLEEPING, false)
 	ps.body_set_state(b, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, vel)
@@ -249,13 +270,8 @@ func _columns(w: int) -> void:
 		if h == hs[c]:
 			continue
 		hs[c] = h
-		var b: RID = W.cols[c]
-		if h == 0:
-			PhysicsServer3D.body_set_space(b, RID())
-			continue
-		PhysicsServer3D.shape_set_data(PhysicsServer3D.body_get_shape(b, 0), Vector3(0.5, h * 0.5, 3.0))
-		PhysicsServer3D.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), origin(w) + Vector3(c + 0.5 - Rules.W * 0.5, h * 0.5, 0)))
-		PhysicsServer3D.body_set_space(b, _space)
+		var b: RID = W.cols[c]                  # (moved, not reshaped or taken out: cheap for the engine)
+		PhysicsServer3D.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), origin(w) + Vector3(c + 0.5 - Rules.W * 0.5, h - Rules.H * 0.5, 0)))
 
 
 ## One physics tick. row_full(well, row) takes a full row out of that well's grid.
@@ -376,13 +392,13 @@ func _land(k: int, i: int) -> void:
 						return
 		state[k] = GONE                            # (no room on the whole table: cannot happen with 8 x 400 cells)
 		flying -= 1
-		PhysicsServer3D.body_set_space(pool[k], RID())
+		_park_body(pool[k], k)
 		return
 	(wells[w].game as Rules).grid[i] = colors[k]
 	cell[k] = i
 	state[k] = LANDED
 	flying -= 1
-	PhysicsServer3D.body_set_space(pool[k], RID())
+	_park_body(pool[k], k)
 
 
 func _land_all() -> Dictionary:
@@ -442,7 +458,7 @@ func xf(k: int) -> Transform3D:
 
 func clear() -> void:
 	for k in used:
-		PhysicsServer3D.body_set_space(pool[k], RID())
+		_park_body(pool[k], k)
 	used = 0
 	flying = 0
 	done = true
@@ -456,6 +472,7 @@ func _free_statics() -> void:
 		if s != _box:
 			PhysicsServer3D.free_rid(s)
 	_shapes.clear()
+	_col = RID()
 	if _box.is_valid():
 		_shapes.append(_box)
 

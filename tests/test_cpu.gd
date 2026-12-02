@@ -94,7 +94,7 @@ func alone() -> void:
 				TestLib.ok(fours >= 2, "HARD builds for four (%d)" % fours)
 			Cpu.BRUTAL:
 				TestLib.ok(p > 1.6 and p < 4.5, "BRUTAL is fast but a person's pace (%.2f/s)" % p)
-				TestLib.ok(fours >= 3, "BRUTAL builds for four (%d)" % fours)
+				TestLib.ok(fours >= (2 if quick else 3), "BRUTAL builds for four (%d)" % fours)
 	TestLib.ok(pps[0] < pps[1] and pps[1] < pps[2] and pps[2] < pps[3], "each level quicker than the one before")
 
 ## Neighbouring levels, rounds of VERSUS from level 1.

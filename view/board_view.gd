@@ -11,6 +11,7 @@ const MORPH_T := 1.3                # s: one theme into the next, in play
 const MORPH_QUICK := 0.45           # ... under the wizard's cursor
 const TAKES := [4, 6, 4, 7, 1, 7, 0, 5, 7, 1, 4, 0, 0, 3, 2, 1, 5, 2, 7, 4]      # how each of the first twenty comes (morph.gdshader's kinds)
 const DIVE := 0.12                  # s the smash takes to the floor
+const TABLE_FRONT := 7.0            # how far in front of the well the surroundings come (a table pushes them behind)
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
 var ses: Session
@@ -1144,7 +1145,17 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
 	cam.rotate_object_local(Vector3.UP, sway_a.y)
 	theme_root.scale = Vector3.ONE * scene_k
-	theme_root.position = lurch + (frame_c - Vector3(0, CAM_Y, 0) * scene_k if scene_k != 1.0 else Vector3.ZERO)
+	theme_root.position = lurch
+	if scene_k != 1.0:
+		# a table's: the surroundings as big round the middle of the wells as the camera is far;
+		# then, so that what stood beside the one well does not stand in front of the others,
+		# all of it pushed away from the camera and made bigger as it goes: it looks the same
+		var p0 := lurch + frame_c - Vector3(0, CAM_Y, 0) * scene_k
+		var eye := frame_c + Vector3(0, 0.35, frame_d)
+		var away := frame_d / maxf(frame_d - TABLE_FRONT * scene_k, 1.0)
+		theme_root.scale = Vector3.ONE * scene_k * away
+		theme_root.position = eye + (p0 - eye) * away
+	cam.far = 150.0 * scene_k * (frame_d / maxf(frame_d - TABLE_FRONT * scene_k, 1.0) if scene_k != 1.0 else 1.0)
 	if menu_k > 0.0 or backs_moved:                    # a picture behind everything turns to the menu's camera
 		backs_moved = menu_k > 0.0
 		var mk := smoothstep(0.0, 1.0, menu_k)

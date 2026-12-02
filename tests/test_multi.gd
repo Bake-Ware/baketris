@@ -59,6 +59,7 @@ func _initialize() -> void:
 	await rounds()
 	await blast()
 	await four()
+	await eight()
 	await soak()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("multi"))
@@ -306,9 +307,9 @@ func four() -> void:
 	await btn(4, JOY_BUTTON_A)
 	TestLib.eq(m.slots.map(func(x: Dictionary) -> int: return x.device).slice(0, 4), [0, 2, Multi.KEYBOARD, 4], "three join in turn")
 	await btn(6, JOY_BUTTON_A)
-	TestLib.eq(m.players(), 4, "a fifth pad finds no place" if Multi.MAX_P == 4 else "four")
+	TestLib.eq(m.players(), mini(5, Multi.MAX_P), "a fifth pad: P5" if Multi.MAX_P > 4 else "a fifth pad finds no place")
 	if Multi.MAX_P > 4:
-		m.slots[4] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+		await btn(6, JOY_BUTTON_B)
 	await btn(0, JOY_BUTTON_START)
 	TestLib.ok(await until(func() -> bool: return m.state == Multi.PLAY), "four play")
 	var xs := m.seats.map(func(s: Seat) -> int: return s.game.px)
@@ -330,6 +331,36 @@ func four() -> void:
 	got.sort()
 	TestLib.eq(got, [[0, Table.STRONG], [2, Table.STRONG], [3, Table.LIGHT]], "P2's blast: P1 and P3 hard, P4 lightly")
 	await until(func() -> bool: return m.table.blast.done)
+
+## Eight: seven pads and the keyboard, two rows of wells, the throws' physics at 60 a second.
+func eight() -> void:
+	m.leave()
+	main.go_menu()
+	await frames(3)
+	main.sel = main.MENU_MODE.find(Multi.M_VERSUS)
+	await btn(0, JOY_BUTTON_A)
+	for i in range(1, m.slots.size()):
+		m.slots[i] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+	for d in [1, 2, 3, 4, 5, 6]:
+		await btn(d, JOY_BUTTON_A)
+	await key(KEY_ENTER)
+	TestLib.eq(m.players(), 8, "eight join")
+	await btn(9, JOY_BUTTON_A)
+	TestLib.eq(m.players(), 8, "a ninth finds no place")
+	await btn(0, JOY_BUTTON_START)
+	TestLib.ok(await until(func() -> bool: return m.state == Multi.PLAY), "eight play")
+	TestLib.eq(Engine.physics_ticks_per_second, Multi.PHYSICS_BIG, "the throws at 60 a second")
+	TestLib.eq(m.table.layout, [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]], "two rows of four")
+	var xs := m.seats.map(func(s: Seat) -> int: return s.game.px)
+	for d in [0, 1, 2, 3, 4, 5, 6]:
+		await btn(d, JOY_BUTTON_DPAD_LEFT)
+	await key(KEY_LEFT)
+	TestLib.eq(m.seats.map(func(s: Seat) -> int: return s.game.px), xs.map(func(x: int) -> int: return x - 1), "each pad moves its own")
+	var o: Vector2 = main.view.on_screen(main.view.table_draw.origins[7] + Vector3(0, 10, 0))
+	var vs: Vector2 = main.view.get_viewport().get_visible_rect().size
+	TestLib.ok(o.x > 0 and o.x < vs.x and o.y > 0 and o.y < vs.y, "P8's well on the screen")
+	m.leave()
+	TestLib.eq(Engine.physics_ticks_per_second, Multi.PHYSICS_HZ, "and back to 120 after")
 
 ## Two CPUs, left to play matches, as fast as they go.
 func soak() -> void:

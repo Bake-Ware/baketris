@@ -68,6 +68,8 @@ func settle(t: Table, rows_gone: Array, limit := 1400) -> int:
 
 func _initialize() -> void:
 	rng.seed = 11
+	if OS.get_environment("HZ") != "":                 # (a table of five or more runs its physics at 60)
+		Engine.physics_ticks_per_second = int(OS.get_environment("HZ"))
 	for n in [2, 3, 4, 5, 6, 8]:
 		for reach in [Table.NEIGHBOURS, Table.EVERYONE, Table.OFF]:
 			var t := make(n, reach)
