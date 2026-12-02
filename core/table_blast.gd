@@ -40,6 +40,7 @@ var flying := 0
 var row_t := {}                    # well -> when its last row went
 var quiet_t := 0.0
 var done := true
+var rethrown := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])   # colours of cleared rows thrown again (VERSUS), all along
 var _n := 0
 var _planar := false
 var _space: RID
@@ -179,9 +180,15 @@ func start(throws: Array, seed_: int) -> void:
 		var centre: Vector2 = th.get("centre", Vector2(0, 8))
 		var side: float = th.get("side", 0.0)          # pushed from this side (-1 from the left, 1 from the right)
 		ks.sort_custom(func(a: int, b: int) -> bool: return a > b)
+		var extra: Array = th.get("extra", [])            # blocks of rows it cleared: they rise from the top of its stack
+		for e in extra.size():
+			ks.push_front(-1 - e)
+			rethrown[int(extra[e])] += 1
 		for i: int in ks:
-			var v := g.grid[i]
-			g.grid[i] = 0
+			var v := g.grid[i] if i >= 0 else int(extra[-1 - i])
+			var at := Transform3D(Basis(), cell_at(w, i)) if i >= 0 else Transform3D(Basis(), origin(w) + Vector3(rng.randf_range(-4.4, 4.4), top + 1.6 + rng.randf() * 3.0, rng.randf_range(-0.4, 0.4)))
+			if i >= 0:
+				g.grid[i] = 0
 			if used >= pool.size():
 				pool.append(_make_body())
 			var k := used
@@ -192,10 +199,10 @@ func start(throws: Array, seed_: int) -> void:
 			cell.append(-1)
 			flying += 1
 			var to := w
-			if not sends.is_empty() and rng.randf() < 0.8:
+			if not sends.is_empty() and (i < 0 or rng.randf() < 0.8):
 				to = sends.pop_back()
 			dest.append(to)
-			var p := Blast.cell_pos(i)
+			var p := Blast.cell_pos(i) if i >= 0 else at.origin - origin(w)
 			var vel: Vector3
 			if to != w:
 				# over the wall: high, and so as to come down over the other well
@@ -211,7 +218,7 @@ func start(throws: Array, seed_: int) -> void:
 				vel = Vector3(d.x / dl * power * (1.0 - absf(side) * 0.5) + side * power * 0.5 + (rng.randf() - 0.5) * 14,
 					absf(d.y) / dl * power * 0.35 + (18 + pow(rng.randf(), 1.2) * 40) * minf(1.0, force + 0.2), (rng.randf() - 0.35) * 32 * force)
 				vel.y = minf(vel.y, 60.0)
-			_throw(k, Transform3D(Basis(), cell_at(w, i)), vel, Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 62 * force)
+			_throw(k, at, vel, Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 62 * force)
 	for w in wells.size():
 		_columns(w)
 	done = used == 0

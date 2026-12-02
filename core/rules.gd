@@ -63,6 +63,7 @@ var lines := 0
 var level := 1
 var start_level := 1               # Marathon's: where its levels start
 var own_level := false             # a table's player: every mode starts at start_level
+var lock_ms := LOCK_MS             # (a table's overtime shortens it, past level 20)
 var combo := -1
 var pieces := 0
 var b2b := false
@@ -405,7 +406,7 @@ func update(dt: float, soft: bool, sdf: int) -> void:
 		resets = 0
 	if on_ground():
 		lock_timer += dt
-		if lock_timer >= LOCK_MS or resets >= LOCK_RESETS:
+		if lock_timer >= lock_ms or resets >= LOCK_RESETS:
 			_lock()
 	else:
 		lock_timer = 0.0

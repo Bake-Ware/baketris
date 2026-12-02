@@ -13,12 +13,15 @@ enum { NEIGHBOURS, EVERYONE, OFF }        # BLAST REACH
 enum { VERSUS, SCORE_ATTACK }
 const STRONG := 1.0
 const LIGHT := 0.45
-const STRONG_ROWS := 0                   # all of it
-const LIGHT_ROWS := 3
-const SEND := 0.22                       # of the blaster's blocks, the share that goes over (VERSUS)
+const STRONG_ROWS := 6                   # rows from the top of a stack a hard hit throws (the rest only shakes)
+const LIGHT_ROWS := 2
+const SEND := 0.12                       # of the blaster's blocks, the share that goes over (VERSUS: with all the rows it cleared)
 const SEND_SMASH := 0.0
 const SEND_SA := 0.10                    # in SCORE ATTACK it is play, not attack
 const CHAIN_MAX := 4                     # throws in a row, across the whole table
+const OVERTIME := 90.0                   # VERSUS: s into a round, everyone's level starts going up...
+const OVERTIME_STEP := 10.0              # ... one level every so often, so that a round ends
+const LOCK_MIN := 150.0                  # ms: and at the top speed the time to place a piece shrinks to this
 
 var seats: Array[Seat] = []
 var blast := TableBlast.new()
@@ -27,11 +30,13 @@ var reach := NEIGHBOURS
 var kind := VERSUS
 var chain := 0
 var involved: Array[Seat] = []
-var queue: Array = []                    # [seat, kind, centre, fixed, chain]
+var queue: Array = []                    # [seat, kind, centre, fixed, chain, the cleared rows' colours]
 var episodes := 0
 var longest_hold := 0.0                  # s: the longest any player was out of play for one throw
 var _hold_t := 0.0
 var running := false
+var round_t := 0.0
+var speedups := 0
 
 
 func _ready() -> void:
@@ -60,12 +65,28 @@ func seat(players: Array[Seat], places: Array, spacing: float, xs := []) -> void
 
 func start_round(mode: int, seed_: int) -> void:
 	blast.clear()
+	round_t = 0.0
+	speedups = 0
 	chain = 0
 	involved = []
 	queue = []
 	for s in seats:
 		s.start(mode, seed_)
 		s.game.endless = kind == SCORE_ATTACK
+
+
+## A frame of the round's time. True when overtime puts everyone's level up.
+func advance(dt: float) -> bool:
+	round_t += dt
+	if kind != VERSUS or round_t <= OVERTIME + speedups * OVERTIME_STEP:
+		return false
+	speedups += 1
+	for s in seats:                          # one up from where each is; past 20, less time to place
+		if s.game.level >= 20:
+			s.game.lock_ms = maxf(LOCK_MIN, s.game.lock_ms - 50.0)
+		s.game.start_level = mini(20, maxi(s.game.start_level, s.game.level) + 1)
+		s.game.level = s.game.start_level
+	return true
 
 
 ## How far apart two seats are: 1 next to each other (or one above the other), 2 one between.
@@ -80,8 +101,8 @@ func alive() -> Array[Seat]:
 
 
 ## A seat's blast is ready (its freeze is over).
-func blast_from(s: Seat, k: int, centre: Vector2, fixed: PackedInt32Array, ch: int) -> void:
-	queue.append([s, k, centre, fixed, ch])
+func blast_from(s: Seat, k: int, centre: Vector2, fixed: PackedInt32Array, ch: int, cleared := []) -> void:
+	queue.append([s, k, centre, fixed, ch, cleared])
 
 
 func _physics_process(dt: float) -> void:
@@ -123,7 +144,7 @@ func _begin() -> void:
 				if st > 0.0:
 					hits.append([o, st])
 					strength[o] = maxf(strength.get(o, 0.0), st)
-		hits_of.append([s, k, hits])
+		hits_of.append([s, k, hits, q[5] if q.size() > 5 else []])
 	queue = []
 	# what goes over: a share of each blaster's blocks, to the wells next to it in its row
 	var sent := {}
@@ -138,13 +159,15 @@ func _begin() -> void:
 			if hit[1] >= STRONG and layout[o.index][1] == layout[s.index][1] and not throws.has(o.index):
 				to.append(o)
 		var n := int(roundf(s.game.blocks() * share))
-		if to.is_empty() or n == 0:
+		var rows: Array = h[3] if kind == VERSUS else []     # VERSUS: the cleared rows fly too, all of them over
+		if to.is_empty() or n + rows.size() == 0:
 			continue
 		var over := {}
-		for j in n:
+		for j in n + rows.size():
 			var o: Seat = to[j % to.size()]
 			over[o.index] = over.get(o.index, 0) + 1
 		throws[s.index].over = over
+		throws[s.index].extra = rows
 		sent[s] = over
 	for o: Seat in strength:
 		if throws.has(o.index):

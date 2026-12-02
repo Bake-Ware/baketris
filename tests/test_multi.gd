@@ -105,6 +105,15 @@ func lobby() -> void:
 	await btn(1, JOY_BUTTON_A)
 	await btn(0, JOY_BUTTON_A)
 	TestLib.eq(main.step, main.STEP_MUSIC, "P1's A with two: MUSIC")
+	await btn(0, JOY_BUTTON_B)
+	await btn(0, JOY_BUTTON_START)
+	TestLib.eq(main.state, main.MULTI, "START on the join screen: play now")
+	m.leave()
+	main.go_menu()
+	await frames(2)
+	main.sel = main.MENU_MODE.find(Multi.M_VERSUS)
+	await btn(0, JOY_BUTTON_A)
+	await btn(0, JOY_BUTTON_A)
 	await btn(0, JOY_BUTTON_A)
 	TestLib.eq(main.step, main.STEP_THEME, "THEME")
 	await btn(0, JOY_BUTTON_A)
@@ -243,7 +252,7 @@ func blast() -> void:
 	p1.game.rot = 1
 	p1.game.px = -cl[0]
 	p1.game.py = 18
-	var total := p1.game.blocks() + p2.game.blocks() + 4 - 40
+	var total := p1.game.blocks() + p2.game.blocks() + 4        # (VERSUS: the four rows it clears fly over too)
 	var hits := []
 	var sent := []
 	m.table.blasted.connect(func(o: Seat, _k: int, h: Array, s: Dictionary, _c: int) -> void:
@@ -255,7 +264,7 @@ func blast() -> void:
 	TestLib.ok(await until(func() -> bool: return not m.table.blast.done, 3.0), "four lines: the table's blast")
 	TestLib.ok(hits.has(p2), "P2's well is hit")
 	TestLib.ok(p2.waiting, "P2's piece waits while blocks are in the air")
-	TestLib.ok(not sent.is_empty() and sent[0].get(1, 0) > 0, "and some of P1's go over to P2")
+	TestLib.ok(not sent.is_empty() and sent[0].get(1, 0) >= 40, "and the four rows it cleared go over to P2, and some more (%s)" % [sent])
 	var most := 0
 	while not m.table.blast.done:
 		if most % 30 == 0:

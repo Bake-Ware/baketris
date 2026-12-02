@@ -394,6 +394,9 @@ func _menu() -> void:
 	if not M.cold.is_empty() and M.cold.size() < Themes.COUNT:
 		txt("preparing themes: %d of %d" % [Themes.COUNT - M.cold.size(), Themes.COUNT], size.x - 40, 776, 18, menu_col(), 2, SEMI, 6, menu_out())
 	var last: bool = M.steps()[-1] == M.step
+	if M.step == M.STEP_PLAYERS:
+		_hints([["A", "NEXT"], ["B", "BACK"], ["START", "PLAY NOW"]])
+		return
 	_hints([["A", "CHANGE" if M.step == M.STEP_THEME and M.on_cycle() else "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + ([["X", "FAVOURITE"]] if M.step == M.STEP_THEME and not M.on_cycle() else []) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
 
 

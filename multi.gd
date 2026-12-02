@@ -10,19 +10,17 @@ const M_VERSUS := 5                     # main's mode ids for these
 const M_SCORE := 6
 const MAX_P := 2
 const KEYBOARD := -2
-const CPU_NAMES := ["EASY", "NORMAL", "HARD", "BRUTAL"]
+const CPU_NAMES := Cpu.NAMES
 const PAUSE_ITEMS := ["RESUME", "RESTART", "MENU"]
 const OVER_ITEMS := ["REMATCH", "MENU"]
 const ROUND_SHOW := 2.6                 # s the round's result stays
-const OVERTIME := 120.0                 # VERSUS: past this, everyone's level goes up...
-const OVERTIME_STEP := 15.0             # ... one every so often, so that a round ends
 
 var main: Node
 var table: Table
 var draw: TableDraw
 var slots: Array = []                   # {kind, device, cpu, level}
 var seats: Array[Seat] = []
-var bots := {}                          # seat -> Bot
+var bots := {}                          # seat -> Cpu
 var pads := {}                          # device -> {x, y, tl, tr}
 var state := LOBBY
 var mode := M_VERSUS
@@ -36,8 +34,6 @@ var by := -1                            # the pad that paused (it has the menu)
 var lost: Seat = null                   # the seat whose pad went
 var was_state := PLAY
 var seed_ := 0
-var round_t := 0.0
-var speedups := 0
 var speed_t := 9.0                      # since the last one (the HUD shows it a while)
 
 
@@ -109,7 +105,10 @@ func lobby_button(device: int, b: String) -> bool:
 			if at == 0:
 				if players() >= 2:
 					main.audio.play("tick", 0.6)
-					main.step_on()
+					if b == "start":
+						main.start_game(main.mode)          # PLAY NOW
+					else:
+						main.step_on()
 				else:
 					main.audio.play("tick", 0.3)
 		"b":
@@ -150,10 +149,10 @@ func begin(m: int) -> void:
 		s.device = sl.device if sl.kind == HUMAN else -1
 		s.cpu = sl.cpu if sl.kind == CPU else -1
 		s.game.own_level = true
-		s.game.start_level = sl.level
+		s.base_level = sl.level
 		seats.append(s)
 		if sl.kind == CPU:
-			bots[s] = Bot.new()
+			bots[s] = Cpu.new(sl.cpu)
 	var xs := []
 	for o in TableDraw.origins_of(seats.size()):
 		xs.append(o.x)
@@ -172,8 +171,7 @@ func begin(m: int) -> void:
 
 func _round() -> void:
 	round_n += 1
-	round_t = 0.0
-	speedups = 0
+
 	round_winner = null
 	seed_ = int(Time.get_unix_time_from_system() * 1000.0) + round_n
 	table.start_round(Rules.BAKETRIS, seed_)
@@ -231,18 +229,18 @@ func tick(dt: float) -> void:
 					if not s.out:
 						s.go()
 				main.audio.pause_music(false)
-				if round_n == 1 and round_t == 0.0:
+				if round_n == 1 and table.round_t == 0.0:
 					main.audio.say("start")
 		PLAY:
-			round_t += dt
 			speed_t += dt
-			if table.kind == Table.VERSUS and round_t > OVERTIME + speedups * OVERTIME_STEP:
-				_speed_up()
+			if table.advance(dt):
+				speed_t = 0.0
+				main.audio.play("level", 0.6)
 			for s in seats:
 				if s.out:
 					continue
 				if bots.has(s):
-					(bots[s] as Bot).tick(s, ms, Bot.pace(s.cpu, s.game.level))
+					(bots[s] as Cpu).tick(s, ms)
 				s.tick(ms)
 			_watch()
 		ROUND_OVER:
@@ -265,16 +263,6 @@ func tick(dt: float) -> void:
 	main.view.heat_over = hot
 	main.view.armed_over = armed
 	main.audio.want_layers = hot
-
-
-## Overtime: one level up for everyone.
-func _speed_up() -> void:
-	speedups += 1
-	speed_t = 0.0
-	for s in seats:
-		s.game.start_level = mini(20, s.game.start_level + 1)
-		s.game.level = maxi(s.game.level, s.game.start_level)
-	main.audio.play("level", 0.6)
 
 
 func _watch() -> void:
@@ -423,8 +411,8 @@ func event(e: InputEvent) -> bool:
 				by = dev
 				sel = 0
 			elif down and b == "y" and lost:
-				lost.cpu = 1
-				bots[lost] = Bot.new()
+				lost.cpu = Cpu.NORMAL
+				bots[lost] = Cpu.new(Cpu.NORMAL)
 				lost = null
 				state = PAUSE
 				by = first_human()
@@ -711,20 +699,22 @@ func draw_lobby(u: GameUI) -> void:
 	u.txt("PLAYERS", 84, 162, 40, u.col("accent"), 0, GameUI.HEAVY)
 	u.txt("A on a controller to join  ·  B to leave", 300, 160, 20, u.col("text", 0.85), 0, GameUI.SEMI)
 	var y := 222.0
+	var step := minf(64.0, 430.0 / slots.size())
+	var k := step / 64.0
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		var on := i == cursor
 		var c := TableDraw.color(i)
-		u.slab(Rect2(74, y - 36, 70, 50), c, 8)
-		u.txt("P%d" % (i + 1), 109, y, 30, Color(0.05, 0.04, 0.04), 1, GameUI.HEAVY)
+		u.slab(Rect2(74, y - 36 * k, 70, 50 * k), c, 8)
+		u.txt("P%d" % (i + 1), 109, y, int(30 * k), Color(0.05, 0.04, 0.04), 1, GameUI.HEAVY)
 		if on:
-			u.slab(Rect2(160, y - 36, 560, 50), u.col("accent", 0.95), 8)
+			u.slab(Rect2(160, y - 36 * k, 560, 50 * k), u.col("accent", 0.95), 8)
 		var tc := u.on_accent() if on else u.col("text")
 		var what: String = "—  PRESS A TO JOIN" if s.kind == OFF else device_name(s.device) if s.kind == HUMAN else "CPU  " + CPU_NAMES[s.cpu]
-		u.txt(what, 180, y, 28, tc, 0, GameUI.HEAVY)
+		u.txt(what, 180, y, int(28 * k), tc, 0, GameUI.HEAVY)
 		if s.kind != OFF:
-			u.txt("LEVEL %d" % s.level, 700, y, 24, tc, 2, GameUI.SEMI)
-		y += 64
+			u.txt("LEVEL %d" % s.level, 700, y, int(24 * k), tc, 2, GameUI.SEMI)
+		y += step
 	u.txt("P1: up / down a place, left / right: nobody or a CPU and its level", 84, 660, 19, u.col("text", 0.8), 0, GameUI.SEMI)
 	u.txt("each player: left / right on their own place is their start level", 84, 686, 19, u.col("text", 0.8), 0, GameUI.SEMI)
 

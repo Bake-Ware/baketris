@@ -3,16 +3,9 @@ extends RefCounted
 ## A small player: plays behind the menu and drives the soak tests. Picks the placement
 ## with the best (lines, holes, height, bumps) and walks there with ordinary presses.
 
-const PACE := [900.0, 520.0, 260.0, 120.0]     # ms a piece: EASY, NORMAL, HARD, BRUTAL
-
 var plan := {}
 var planned_for := -1
 var wait := 0.0
-
-## A table's CPU: how long it takes over a piece.
-static func pace(level: int, _game_level: int) -> float:
-	return PACE[clampi(level, 0, PACE.size() - 1)]
-
 
 func tick(s: Session, dt: float, pace_ms: float, allow_drop := true) -> void:
 	if not s.can_play():

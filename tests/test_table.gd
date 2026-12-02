@@ -54,7 +54,7 @@ func colours(t: Table) -> Array:
 
 
 ## Runs the table until nothing is in the air, counting the rows that go (and their colours).
-func settle(t: Table, rows_gone: Array, limit := 900) -> int:
+func settle(t: Table, rows_gone: Array, limit := 1400) -> int:
 	var f := 0
 	while f < limit:
 		for s in t.seats:
@@ -99,7 +99,7 @@ func _initialize() -> void:
 			var f := await settle(t, rows_gone)
 			var after := colours(t)
 			for c in 8:
-				after[c] += gone_cols[c]
+				after[c] += gone_cols[c] - t.blast.rethrown[c]        # (a landing's four rows are thrown at the neighbours)
 			TestLib.eq(after, before, "%d players, reach %d: every colour kept across the table (the rows that went counted)" % [n, reach])
 			var hz := float(Engine.physics_ticks_per_second)
 			TestLib.ok(f < hz * Table.CHAIN_MAX * 2.6, "%d players, reach %d: down and done, chain and all, in %.1f s" % [n, reach, f / hz])
