@@ -11,8 +11,8 @@ extends RefCounted
 
 enum { EASY, NORMAL, HARD, BRUTAL }
 const NAMES := ["EASY", "NORMAL", "HARD", "BRUTAL"]
-const THINK := [850.0, 620.0, 300.0, 140.0]    # ms with a new piece before the first press
-const STEP := [150.0, 95.0, 55.0, 30.0]         # ms between presses
+const THINK := [850.0, 620.0, 380.0, 140.0]    # ms with a new piece before the first press
+const STEP := [150.0, 95.0, 65.0, 30.0]         # ms between presses
 const NOISE := [30.0, 8.0, 5.0, 0.0]           # how far off its judgement of a place can be
 const MISS := [0.06, 0.02, 0.0, 0.0]            # how often it takes some other place that fits
 const WELL := [false, true, true, true]        # builds for 4-line clears...

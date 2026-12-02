@@ -58,6 +58,7 @@ func _initialize() -> void:
 	await pause_and_pads()
 	await rounds()
 	await blast()
+	await four()
 	await soak()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("multi"))
@@ -92,16 +93,24 @@ func lobby() -> void:
 	await btn(0, JOY_BUTTON_DPAD_LEFT)
 	TestLib.eq([m.slots[1].kind, m.slots[1].cpu], [Multi.CPU, 3], "left: BRUTAL")
 	await key(KEY_ENTER)
-	TestLib.eq([m.slots[1].kind, m.slots[1].device], [Multi.HUMAN, Multi.KEYBOARD], "the keyboard joins in a CPU's place")
+	var kb := m.slot_of(Multi.KEYBOARD)
+	TestLib.ok(kb >= 1, "the keyboard joins")
+	if Multi.MAX_P == 2:
+		TestLib.eq(kb, 1, "in the CPU's place, the only one")
 	await key(KEY_BACKSPACE)
+	TestLib.eq(m.slot_of(Multi.KEYBOARD), -1, "and leaves")
 	await btn(5, JOY_BUTTON_A)
-	TestLib.eq([m.slots[1].kind, m.slots[1].device], [Multi.HUMAN, 5], "and leaves; pad 5 joins")
+	TestLib.eq(m.slot_of(5), kb, "pad 5 joins in its place")
 	await btn(0, JOY_BUTTON_B)
 	TestLib.eq(main.step, main.STEP_MODE, "P1's B: back to MODE")
 	await btn(0, JOY_BUTTON_A)
-	TestLib.eq([m.slots[1].kind, m.slots[1].device], [Multi.HUMAN, 5], "the join screen keeps who joined")
+	TestLib.eq(m.slot_of(5), kb, "the join screen keeps who joined")
 	m._on_joy(5, false)
-	TestLib.eq(m.slots[1].kind, Multi.OFF, "a pad that goes leaves its place")
+	TestLib.eq(m.slots[kb].kind, Multi.OFF, "a pad that goes leaves its place")
+	if m.slots[1].kind == Multi.CPU:
+		await btn(0, JOY_BUTTON_DPAD_DOWN)
+		await btn(0, JOY_BUTTON_DPAD_RIGHT)              # BRUTAL, then nobody
+	TestLib.eq(m.players(), 1, "P1 alone")
 	await btn(1, JOY_BUTTON_A)
 	await btn(0, JOY_BUTTON_A)
 	TestLib.eq(main.step, main.STEP_MUSIC, "P1's A with two: MUSIC")
@@ -279,6 +288,48 @@ func blast() -> void:
 	var left: int = m.table.blocks()
 	TestLib.ok(left <= total and (total - left) % Rules.W == 0, "every block kept but whole rows cleared (%d of %d)" % [left, total])
 	TestLib.ok(not p2.waiting and (p2.game.cur >= 0 or p2.out), "P2 plays on")
+
+## Four at a table: three pads and the keyboard, each to its own well; a blast from the second
+## well hits the first and third hard and the fourth lightly.
+func four() -> void:
+	m.leave()
+	main.go_menu()
+	await frames(3)
+	for i in m.slots.size():
+		m.slots[i] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+	main.sel = main.MENU_MODE.find(Multi.M_VERSUS)
+	await btn(0, JOY_BUTTON_A)
+	TestLib.eq(m.slots.size(), Multi.MAX_P, "%d places on the join screen" % Multi.MAX_P)
+	m.slots[1] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+	await btn(2, JOY_BUTTON_A)
+	await key(KEY_ENTER)
+	await btn(4, JOY_BUTTON_A)
+	TestLib.eq(m.slots.map(func(x: Dictionary) -> int: return x.device).slice(0, 4), [0, 2, Multi.KEYBOARD, 4], "three join in turn")
+	await btn(6, JOY_BUTTON_A)
+	TestLib.eq(m.players(), 4, "a fifth pad finds no place" if Multi.MAX_P == 4 else "four")
+	if Multi.MAX_P > 4:
+		m.slots[4] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+	await btn(0, JOY_BUTTON_START)
+	TestLib.ok(await until(func() -> bool: return m.state == Multi.PLAY), "four play")
+	var xs := m.seats.map(func(s: Seat) -> int: return s.game.px)
+	await btn(4, JOY_BUTTON_DPAD_LEFT)
+	await key(KEY_RIGHT)
+	await btn(2, JOY_BUTTON_DPAD_RIGHT)
+	await btn(2, JOY_BUTTON_DPAD_RIGHT)
+	TestLib.eq(m.seats.map(func(s: Seat) -> int: return s.game.px), [xs[0], xs[1] + 2, xs[2] + 1, xs[3] - 1], "each to its own well")
+	var got := []
+	m.table.blasted.connect(func(_o: Seat, _k: int, h: Array, _s: Dictionary, _c: int) -> void:
+		got.append_array(h.map(func(x: Array) -> Array: return [x[0].index, x[1]])), CONNECT_ONE_SHOT)
+	var b := m.seats[1]
+	for r in 6:
+		for c in 9:
+			b.game.grid[r * 10 + c] = 3
+	b.hold_piece()
+	m.table.blast_from(b, Blast.BAKETRIS, Vector2(0, 2), PackedInt32Array(), 1)
+	await frames(3)
+	got.sort()
+	TestLib.eq(got, [[0, Table.STRONG], [2, Table.STRONG], [3, Table.LIGHT]], "P2's blast: P1 and P3 hard, P4 lightly")
+	await until(func() -> bool: return m.table.blast.done)
 
 ## Two CPUs, left to play matches, as fast as they go.
 func soak() -> void:

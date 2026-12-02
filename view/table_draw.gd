@@ -169,7 +169,16 @@ func count() -> int:
 
 
 # -- each frame -------------------------------------------------------------------------------
+static var us := 0                 # time spent drawing, all along (for the perf test)
+
+
 func draw(dt: float, _playing: bool) -> void:
+	var t0 := Time.get_ticks_usec()
+	_draw(dt)
+	us += Time.get_ticks_usec() - t0
+
+
+func _draw(dt: float) -> void:
 	var mm := v.stack_mm.multimesh
 	var n := 0
 	var lim := mm.instance_count
@@ -177,7 +186,7 @@ func draw(dt: float, _playing: bool) -> void:
 		var o := origins[s.index]
 		var g := s.game
 		var dim := 0.35 if s.out else 1.0
-		for i in g.grid.size():
+		for i in mini(g.grid.size(), Rules.W * (Rules.VIS + 4)):
 			var c := g.grid[i]
 			if c == 0 or n >= lim:
 				continue

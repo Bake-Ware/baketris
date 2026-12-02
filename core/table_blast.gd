@@ -259,9 +259,18 @@ func _columns(w: int) -> void:
 
 
 ## One physics tick. row_full(well, row) takes a full row out of that well's grid.
+static var us := 0                       # time spent in tick, all along (for the perf test)
+
+
 func tick(dt: float, row_full := Callable()) -> void:
 	if done:
 		return
+	var t0 := Time.get_ticks_usec()
+	_tick(dt, row_full)
+	us += Time.get_ticks_usec() - t0
+
+
+func _tick(dt: float, row_full: Callable) -> void:
 	t += dt
 	_n += 1
 	var ps := PhysicsServer3D

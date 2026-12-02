@@ -8,7 +8,7 @@ enum { LOBBY, READY, PLAY, ROUND_OVER, PAUSE, OVER, LOST }
 enum { OFF, HUMAN, CPU }
 const M_VERSUS := 5                     # main's mode ids for these
 const M_SCORE := 6
-const MAX_P := 2
+const MAX_P := 4
 const KEYBOARD := -2
 const CPU_NAMES := Cpu.NAMES
 const PAUSE_ITEMS := ["RESUME", "RESTART", "MENU"]
@@ -54,8 +54,8 @@ func open_lobby(owner: int) -> void:
 			if s.kind == HUMAN and s.device == owner:
 				s.kind = OFF
 		slots[0] = {"kind": HUMAN, "device": owner, "cpu": 1, "level": main.settings.start_level}
-	if players() < 2 and slots[1].kind == OFF:
-		slots[1] = {"kind": CPU, "device": -1, "cpu": 1, "level": slots[0].level}
+	if players() < 2 and slots[1].kind == OFF:              # someone to play at once (a pad that joins takes its place)
+		slots[1] = {"kind": CPU, "device": -1, "cpu": 1, "level": slots[0].level, "auto": true}
 
 
 func players() -> int:
@@ -76,7 +76,7 @@ func lobby_button(device: int, b: String) -> bool:
 		if b == "a" or b == "start":            # a new pad: into the first free place (a CPU's, if none)
 			var to := -1
 			for i in slots.size():
-				if slots[i].kind == OFF:
+				if slots[i].kind == OFF or slots[i].get("auto", false):
 					to = i
 					break
 			if to < 0:
