@@ -5,6 +5,8 @@ global uniform float morph_r;
 global uniform vec4 morph_c;
 uniform sampler2D snap : filter_linear, repeat_disable;
 uniform vec4 well_rect = vec4(0.0);
+uniform vec4 wells[8];
+uniform int nwells = 0;
 uniform float unit = 0.0439;        // a world unit, in heights of the screen
 uniform float aspect = 1.6;
 uniform int kind = 0;
@@ -86,6 +88,10 @@ void fragment() {
 	}
 	vec2 w = max(well_rect.xy - UV, UV - well_rect.zw);
 	float out_ = smoothstep(-0.002, 0.006, max(w.x, w.y));
+	for (int i = 0; i < nwells; i++) {
+		vec2 q = max(wells[i].xy - UV, UV - wells[i].zw);
+		out_ = min(out_, smoothstep(-0.002, 0.006, max(q.x, q.y)));
+	}
 	vec3 c = texture(snap, uv).rgb;
 	c = mix(c, col * 1.2, clamp(glow, 0.0, 1.0) * 0.85);
 	COLOR = vec4(c, a * out_);

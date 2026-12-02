@@ -52,6 +52,7 @@ var landing_n := 0                       # rows this landing has cleared
 var spent := false                       # a smash's blast is on: the meter it spent stays empty
 var smashes := 0
 var blasts := 0
+var chain_max := CHAIN_MAX
 
 
 func _init(s: Settings = null) -> void:
@@ -364,7 +365,7 @@ func on_lock(cleared: int, rows: Array[int], spin: int, b2b: bool, combo: int, p
 			energy.clear(cleared, spin, b2b, combo, pc)
 	if cleared >= 4:
 		hitstop = CASCADE_STOP if landing else 230.0
-		if (game.mode == Rules.BAKETRIS or game.mode == Rules.ZEN) and chain < CHAIN_MAX:
+		if (game.mode == Rules.BAKETRIS or game.mode == Rules.ZEN) and chain < chain_max:
 			var cy := 0.0
 			for r in rows:
 				cy += (r + 0.5) / rows.size()

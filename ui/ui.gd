@@ -12,6 +12,8 @@ const DESC := {
 	"MARATHON": "150 lines, faster every ten.",
 	"SPRINT": "40 lines against the clock.",
 	"ULTRA": "Two minutes, as many points as you can.",
+	"VERSUS": "2 players, or you and a CPU. Blasts hit your neighbours.",
+	"SCORE ATTACK": "Side by side against the clock. Highest score wins.",
 	"SETTINGS": "", "CONTROLS": "", "QUIT": ""}
 const CONTROLS := [["D-PAD / LEFT STICK", "move (hold: DAS, then ARR)"], ["DOWN", "soft drop"], ["UP, R2", "hard drop"],
 	["A", "rotate clockwise"], ["B", "rotate counter-clockwise"], ["Y", "rotate half a turn"], ["X, L1, R1, L2", "hold"],
@@ -186,6 +188,9 @@ func _draw() -> void:
 		_settings()
 	elif st == M.CONTROLS:
 		_controls()
+	elif st == M.MULTI:
+		_pops()
+		main.multi.draw_hud(self)
 	else:
 		_hud()
 		_pops()
@@ -385,6 +390,7 @@ func _menu() -> void:
 		M.STEP_LEVEL: _step_level()
 		M.STEP_MUSIC: _step_music()
 		M.STEP_THEME: _step_theme()
+		M.STEP_PLAYERS: main.multi.draw_lobby(self)
 	if not M.cold.is_empty() and M.cold.size() < Themes.COUNT:
 		txt("preparing themes: %d of %d" % [Themes.COUNT - M.cold.size(), Themes.COUNT], size.x - 40, 776, 18, menu_col(), 2, SEMI, 6, menu_out())
 	var last: bool = M.steps()[-1] == M.step
@@ -418,7 +424,8 @@ func _crumbs(y: float) -> void:
 	for i in all.size():
 		var v := ""
 		match all[i]:
-			M.STEP_MODE: v = Rules.MODE_NAMES[M.mode]
+			M.STEP_MODE: v = M.mode_name(M.mode)
+			M.STEP_PLAYERS: v = "%d PLAYERS" % M.multi.players()
 			M.STEP_LEVEL: v = "LEVEL %d" % M.settings.start_level
 			M.STEP_MUSIC: v = Settings.song_label(M.settings.song) if M.settings.song != Settings.MUSIC_OFF else "NO MUSIC"
 			M.STEP_THEME: v = Themes.NAMES[M.rest_on if M.rest_on >= 0 else M.theme_to] + (" +" if M.settings.theme_cycle else "")
@@ -461,7 +468,7 @@ func _step_mode() -> void:
 		y += 54 if big else 38
 	if main.sel < main.MENU_MODE.size():
 		var m: int = main.MENU_MODE[main.sel]
-		var b: int = main.settings.bests[m]
+		var b: int = main.settings.bests[m] if m < main.settings.bests.size() else 0
 		if b:
 			txt("BEST", 480, y - 60, 18, menu_col(), 0, SEMI, 7, menu_out())
 			txt(ftime(b) if m == Rules.SPRINT else num(b), 480, y - 26, 32, col("accent"), 0, HEAVY, 8, menu_out())

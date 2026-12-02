@@ -36,6 +36,33 @@ func game(mode: int) -> void:
 	main.ui.fade = 0.0
 	await frames(3)
 
+## A table of n (all CPUs but the first), their wells filled a little, in play.
+func table(n: int) -> void:
+	var m: Multi = main.multi
+	m.slots = []
+	for i in n:
+		m.slots.append({"kind": Multi.HUMAN if i == 0 else Multi.CPU, "device": 0 if i == 0 else -1, "cpu": i % 4, "level": 1})
+	main.start_multi(Multi.M_VERSUS)
+	m.ready_t = 0
+	main.view.menu_k = 0.0
+	main.ui.fade = 0.0
+	await frames(3)
+	m.bots.clear()
+	for st in m.seats:
+		var r := RandomNumberGenerator.new()
+		r.seed = st.index * 7 + 3
+		st.game.grid.fill(0)
+		var rows := 4 + r.randi() % 8
+		for row in rows:
+			var hole := r.randi() % 10
+			for c in 10:
+				if c != hole and (row < rows - 3 or r.randf() < 0.65):
+					st.game.grid[row * 10 + c] = 1 + r.randi() % 7
+		st.game.hold = st.index % 7
+		st.game.cur = (st.index + 2) % 7
+		st.game.py = 17
+		st.running = false
+
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[2]
@@ -178,6 +205,30 @@ func _initialize() -> void:
 						main.ses.press("hard")
 						await frames(1)
 					await frames(32)
+				"mp2", "mp3", "mp4", "mp5", "mp6", "mp8":
+					await table(int(s.substr(2)))
+					await frames(40)
+				"mpblast", "mpblast2":                  # P1's 4-line blast, and its shock in the wells beside
+					await table(3 if s == "mpblast" else 6)
+					var st: Seat = main.multi.seats[1 if s == "mpblast" else 1]
+					st.running = true
+					for row in 4:
+						for c in 10:
+							st.game.grid[row * 10 + c] = 1 + (row + c) % 7
+					for row in range(4, 12):
+						for c in 10:
+							st.game.grid[row * 10 + c] = 1 + (row * 3 + c) % 7 if c != (row % 10) else 0
+					await frames(2)
+					main.multi.table.blast_from(st, Blast.BAKETRIS, Vector2(0, 2), PackedInt32Array(), 1)
+					while main.multi.table.blast.used == 0:
+						await frames(1)
+					await frames(16)
+				"lobby":
+					main.mode = Multi.M_VERSUS
+					main.go_menu()
+					main.view.menu_k = 1.0
+					main.go_step(main.STEP_PLAYERS)
+					await frames(40)
 				"pause":
 					await game(Rules.BAKETRIS)
 					fill(8, 2)

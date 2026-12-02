@@ -29,7 +29,17 @@ vec3 cell(sampler2D t, vec2 at, vec2 sz) {
 }
 // 1 in the well (and a little round it), 0 elsewhere
 uniform vec4 well = vec4(0.36, 0.05, 0.64, 0.97);
+uniform vec4 wells[8];                 // a table's wells (nwells of them): then these, not well
+uniform int nwells = 0;
 float in_well(vec2 uv, float soft) {
+	if (nwells > 0) {
+		float k = 0.0;
+		for (int i = 0; i < nwells; i++) {
+			vec2 d = max(wells[i].xy - uv, uv - wells[i].zw) * vec2(1.6, 1.0);
+			k = max(k, 1.0 - smoothstep(0.0, soft, max(d.x, d.y)));
+		}
+		return k;
+	}
 	vec2 d = max(well.xy - uv, uv - well.zw) * vec2(1.6, 1.0);
 	return 1.0 - smoothstep(0.0, soft, max(d.x, d.y));
 }

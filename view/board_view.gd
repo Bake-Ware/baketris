@@ -55,6 +55,13 @@ var beat := 0.0                     # set by main from the music
 var menu_k := 1.0                   # 1: the menu's camera, 0: the game's
 var menu_to := 1.0
 var backs_moved := false
+var at_off := Vector3.ZERO             # effects: where the well they are for is (a table's)
+var table_draw: RefCounted = null      # a table's wells, when there is one (TableDraw)
+var frame_c := Vector3(0, CAM_Y, 0)    # what the game's camera looks at, and from how far
+var frame_d := CAM_D
+var scene_k := 1.0                     # the surroundings, made bigger with a camera farther back
+var heat_over := -1                    # a table's: the hottest player's step (not ses's)
+var armed_over := false
 var show_ghost := true
 var show_piece := true
 var shake_m := 1.0
@@ -557,6 +564,8 @@ func set_theme(t: int, warm := false) -> void:
 	if built.has(theme):
 		built[theme].root.visible = false
 		built[theme].well.visible = false
+		if table_draw != null:
+			table_draw.call("hide", built[theme])
 	_wear(t)
 	screen.material = tdata.get("pass")
 	if post:
@@ -572,7 +581,9 @@ func _wear(t: int) -> void:
 	b.used = Engine.get_process_frames()
 	fx_now = b.fx
 	b.root.visible = true
-	b.well.visible = true
+	b.well.visible = table_draw == null
+	if table_draw != null:
+		table_draw.call("wear", b)
 	pal.clear()
 	pal_ui = Themes.palette(t)
 	for c in pal_ui:
@@ -629,8 +640,8 @@ func _morph_begin() -> void:
 	var old: Dictionary = built[theme]
 	old.root.visible = false
 	var g := ses.game
-	var c := Vector3(0, 10, 0)
-	if g.cur >= 0 and show_piece and menu_k < 0.5:
+	var c := Vector3(0, 10, 0) if table_draw == null else frame_c
+	if table_draw == null and g.cur >= 0 and show_piece and menu_k < 0.5:
 		c = Vector3(pvis.x + 2.0 - 5.0, pvis.y - 0.5, 0)
 	var at := on_screen(c) / get_viewport().get_visible_rect().size
 	RenderingServer.global_shader_parameter_set("morph_c", Vector4(c.x, c.y, at.x, at.y))
@@ -679,6 +690,12 @@ func _morph_step(dt: float) -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var p0 := on_screen(Vector3(-5.6, 20.9, 0.6))
 	var p1 := on_screen(Vector3(5.5, -0.6, 0.6))
+	if table_draw != null:
+		p0 = Vector2.ZERO
+		p1 = Vector2.ZERO
+		old_clip.visible = false
+	(veil.material as ShaderMaterial).set_shader_parameter("wells", table_draw.call("rects") if table_draw != null else [])
+	(veil.material as ShaderMaterial).set_shader_parameter("nwells", table_draw.call("count") if table_draw != null else 0)
 	(veil.material as ShaderMaterial).set_shader_parameter("well_rect", Vector4(p0.x / vs.x, p0.y / vs.y, p1.x / vs.x, p1.y / vs.y))
 	var r := Rect2(p0, p1 - p0)
 	if old_clip.visible:                       # the old theme's pass over the well, shrinking away from the piece
@@ -708,6 +725,8 @@ func _morph_end() -> void:
 	if built.has(morph_from) and morph_from != theme:
 		built[morph_from].well.visible = false
 		built[morph_from].root.visible = false
+		if table_draw != null:
+			table_draw.call("hide", built[morph_from])
 	for m: MultiMesh in twins:
 		twins[m].visible = false
 	RenderingServer.global_shader_parameter_set("morph_r", 1000.0)
@@ -810,22 +829,31 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 func update(dt: float, playing: bool) -> void:
 	time += dt
 	_pump(dt)
-	heat_s = lerpf(heat_s, float(ses.heat), 1.0 - exp(-dt * 4.0))
-	armed_s = move_toward(armed_s, 1.0 if ses.smash.armed and ses.smash_allowed() else 0.0, dt * 4.0)
+	heat_s = lerpf(heat_s, float(ses.heat if heat_over < 0 else heat_over), 1.0 - exp(-dt * 4.0))
+	var arm := ses.smash.armed and ses.smash_allowed() if heat_over < 0 else armed_over
+	armed_s = move_toward(armed_s, 1.0 if arm else 0.0, dt * 4.0)
 	RenderingServer.global_shader_parameter_set("heat", heat_s)
 	RenderingServer.global_shader_parameter_set("beat", beat)
 	RenderingServer.global_shader_parameter_set("armed", armed_s)
 	for f: Callable in tdata.tick:
 		f.call(time, heat_s, beat)
-	meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
+	if table_draw == null:
+		meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
 	for pn in panels:
-		pn.visible = menu_k < 0.5
+		pn.visible = menu_k < 0.5 and table_draw == null
 	if tdata.get("hist", 0.0) > 0.0:
 		hist_t -= dt
 		if hist_t <= 0.0:
 			hist_t = tdata.hist
 			hist.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if tdata.get("pass_well", false):           # the pass wants to know where the well is
+	if table_draw != null and tdata.get("pass"):
+		(tdata.pass as ShaderMaterial).set_shader_parameter("wells", table_draw.call("rects"))
+		(tdata.pass as ShaderMaterial).set_shader_parameter("hold_r", Vector4.ZERO)
+		(tdata.pass as ShaderMaterial).set_shader_parameter("next_r", Vector4.ZERO)
+		(tdata.pass as ShaderMaterial).set_shader_parameter("nwells", table_draw.call("count"))
+	elif tdata.get("pass") and (tdata.pass as ShaderMaterial).get_shader_parameter("nwells"):
+		(tdata.pass as ShaderMaterial).set_shader_parameter("nwells", 0)
+	if tdata.get("pass_well", false) and table_draw == null:           # the pass wants to know where the well is
 		var vs := get_viewport().get_visible_rect().size
 		var p0 := on_screen(Vector3(-5.05, 20.6, 0.5)) / vs
 		var p1 := on_screen(Vector3(5.05, 0.0, 0.5)) / vs
@@ -834,8 +862,11 @@ func update(dt: float, playing: bool) -> void:
 			var pr := panel_rect(k) if menu_k < 0.5 else Rect2()
 			(tdata.pass as ShaderMaterial).set_shader_parameter(["hold_r", "next_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y))
 	_effects(dt)
-	_stack(dt)
-	_piece(dt, playing)
+	if table_draw != null:
+		table_draw.call("draw", dt, playing)
+	else:
+		_stack(dt)
+		_piece(dt, playing)
 	_camera(dt)
 
 
@@ -1102,17 +1133,18 @@ func _camera(dt: float) -> void:
 	var m := trauma * trauma * shake_m
 	var sh := Vector3(_noise(1.0), _noise(2.0), _noise(3.0) * 0.6) * m * 0.75
 	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35) * (0.0 if tdata.get("still", false) else 1.0)
-	var game_pos := Vector3(0, CAM_Y + 0.35, CAM_D - heat_s * 0.14 - beat * heat_s * 0.05) + sway
+	var game_pos := frame_c + Vector3(0, 0.35, frame_d - heat_s * 0.14 - beat * heat_s * 0.05) + sway
 	var mpos := Vector3(-11.5 + sin(time * 0.2) * 1.2, 7.0 + sin(time * 0.13), 22.5)
 	var pos := game_pos.lerp(mpos, smoothstep(0.0, 1.0, menu_k))
-	var look := Vector3(0, CAM_Y, 0).lerp(Vector3(-4.6, 10.2, 0), smoothstep(0.0, 1.0, menu_k))
+	var look := frame_c.lerp(Vector3(-4.6, 10.2, 0), smoothstep(0.0, 1.0, menu_k))
 	cam.position = pos + sh + kick
 	cam.fov = FOV * (1.0 - punch)
 	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _noise(4.0) * m * 0.035 + sway_a.z)
 	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
 	cam.rotate_object_local(Vector3.UP, sway_a.y)
-	theme_root.position = lurch
+	theme_root.scale = Vector3.ONE * scene_k
+	theme_root.position = lurch + (frame_c - Vector3(0, CAM_Y, 0) * scene_k if scene_k != 1.0 else Vector3.ZERO)
 	if menu_k > 0.0 or backs_moved:                    # a picture behind everything turns to the menu's camera
 		backs_moved = menu_k > 0.0
 		var mk := smoothstep(0.0, 1.0, menu_k)
@@ -1128,13 +1160,13 @@ func _noise(k: float) -> float:
 
 
 func add_trauma(t: float) -> void:
-	trauma = minf(1.0, trauma + t * (1 + 0.25 * ses.heat) * (1.0 if shake_m > 0 else 0.0))
+	trauma = minf(1.0, trauma + t * (1 + 0.25 * (ses.heat if heat_over < 0 else heat_over)) * (1.0 if shake_m > 0 else 0.0))
 
 
 # -- effects ---------------------------------------------------------------------------------
 func _emit(p: GPUParticles3D, at: Vector3, vel: Vector3, size: float, life: float, c: Color) -> void:
 	var f := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM
-	p.emit_particle(Transform3D(Basis(), at), vel, c.srgb_to_linear(), Color(size, 0.0, life, rng.randf()), f)
+	p.emit_particle(Transform3D(Basis(), at + at_off), vel, c.srgb_to_linear(), Color(size, 0.0, life, rng.randf()), f)
 
 
 func _shatter(at: Vector3, c: Color, n: int, sp: int, speed: float, bias: Vector3) -> void:
@@ -1155,7 +1187,7 @@ func _ring(at: Vector3, size: float, dur: float, c: Color, flat := false) -> voi
 			r[1] = 0.0
 			r[2] = dur
 			r[3] = size
-			r[0].position = at
+			r[0].position = at + at_off
 			r[0].rotation = Vector3(0 if flat else PI / 2, 0, 0)
 			(r[0].material_override as ShaderMaterial).set_shader_parameter("col", c)
 			r[0].visible = true
@@ -1167,7 +1199,7 @@ func _bar(row: float, c: Color, dur: float) -> void:
 		if b[1] >= b[2]:
 			b[1] = 0.0
 			b[2] = dur
-			b[0].position = Vector3(0, row + 0.5, 0.62)
+			b[0].position = Vector3(0, row + 0.5, 0.62) + at_off
 			(b[0].material_override as ShaderMaterial).set_shader_parameter("col", c)
 			return
 
@@ -1190,7 +1222,7 @@ func _screen(at: Vector3) -> Vector2:
 func wave(at: Vector3, k: float) -> void:
 	wave_t = 0.0
 	wave_k = k
-	wave_at = _screen(at)
+	wave_at = _screen(at + at_off)
 
 
 func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
@@ -1222,7 +1254,7 @@ func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
 			tr[1] = 0.0
 			var node: MeshInstance3D = tr[0]
 			(node.mesh as QuadMesh).size = Vector2(0.96, maxf(0.1, top - bot))
-			node.position = Vector3(wx, (top + bot) * 0.5, 0.1)
+			node.position = Vector3(wx, (top + bot) * 0.5, 0.1) + at_off
 			(node.material_override as ShaderMaterial).set_shader_parameter("col", pal_ui[t])
 			node.visible = true
 
@@ -1275,7 +1307,7 @@ func _on_locked(i: Dictionary) -> void:
 	else:
 		add_trauma(0.2 * cleared + (0.35 if i.spin == 2 else 0.0))
 		kick_v += Vector3(0, -3.0 * cleared, -2.0 * cleared) * shake_m
-		light_pop.position = at + Vector3(0, 0, 4)
+		light_pop.position = at + Vector3(0, 0, 4) + at_off
 		light_pop.light_color = Color(fx_now.spark)
 		light_pop.light_energy = 2.0 * cleared
 		if i.spin == 2:
@@ -1312,7 +1344,7 @@ func kaboom(at: Vector3, power := 1.0) -> void:
 	_ring(at, 17.0 * power, 0.9, c)
 	_ring(at + Vector3(0, 0, 0.6), 12.0 * power, 1.1, Themes.ui(theme, "hot"))
 	_ring(Vector3(0, -0.6, 0), 26.0 * power, 1.0, c, true)
-	light_pop.position = at + Vector3(0, 1, 5)
+	light_pop.position = at + Vector3(0, 1, 5) + at_off
 	light_pop.light_color = c
 	light_pop.light_energy = 16.0 * power
 	for k in int(110 * power):
@@ -1356,7 +1388,7 @@ func _smash_impact() -> void:
 	_ring(at, 20.0, 0.6, Color("ffb050"))
 	_ring(at, 13.0, 0.9, Color("ff4a18"))
 	_ring(at + Vector3(0, -0.3, 0), 16.0, 0.7, Color("ff8a30"), true)
-	light_pop.position = at + Vector3(0, 2, 5)
+	light_pop.position = at + Vector3(0, 2, 5) + at_off
 	light_pop.light_color = Color("ff7a30")
 	light_pop.light_energy = 18.0
 	for k in 130:
@@ -1398,7 +1430,7 @@ func _on_landing_row(i: Dictionary) -> void:
 	_bar(r, Color.WHITE.lerp(Color(fx_now.spark), 0.5), 0.28)
 	add_trauma(0.16)
 	kick_v += Vector3(0, -5.0, -3.0) * shake_m
-	light_pop.position = Vector3(0, r + 0.5, 4)
+	light_pop.position = Vector3(0, r + 0.5, 4) + at_off
 	light_pop.light_color = Color(fx_now.spark)
 	light_pop.light_energy = maxf(light_pop.light_energy, 3.0 + i.n)
 

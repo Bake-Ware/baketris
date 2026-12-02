@@ -1,0 +1,304 @@
+class_name TableDraw
+extends RefCounted
+## A table's wells in the BoardView: each player's well (the theme's, copied), stack, piece,
+## ghost, hold and next, the blocks in the air between them, and the streak a blast sends from
+## one well to the next. The view's own theme, camera, effects and passes do the rest.
+
+const SPACING := 18.0              # wells apart
+const ROW_H := 26.0                # rows of wells apart
+const COLORS := ["ff4a5a", "3aa0ff", "ffd23a", "3ae07a", "c070ff", "ff8a2a", "3ae0e0", "ff6ad0"]
+const NEXT := 3                    # pieces shown coming
+
+var v: BoardView
+var table: Table
+var origins: Array[Vector3] = []   # each seat's well, in the view
+var pvis: Array[Vector2] = []
+var plast: Array[int] = []
+var streaks: Array = []            # [node, t, dur]
+var mp_shake := 0.45
+
+
+static func color(i: int) -> Color:
+	return Color(COLORS[i % COLORS.size()])
+
+
+## Where each seat's well goes: one row up to four, two rows (the first the longer) past that.
+static func places(n: int) -> Array:
+	var per := n if n <= 4 else ceili(n / 2.0)
+	var out := []
+	for i in n:
+		out.append([i % per, i / per])
+	return out
+
+
+## Each seat's well in the world (a row shorter than the first is centred under it).
+static func origins_of(n: int) -> Array[Vector3]:
+	var pl := places(n)
+	var per := {}
+	for p: Array in pl:
+		per[p[1]] = per.get(p[1], 0) + 1
+	var out: Array[Vector3] = []
+	for p: Array in pl:
+		var k: int = per[p[1]]
+		out.append(Vector3((p[0] - (k - 1) * 0.5) * SPACING - 2.6, -p[1] * ROW_H, 0))
+	return out
+
+
+func _init(view: BoardView, t: Table) -> void:
+	v = view
+	table = t
+	origins = origins_of(t.seats.size())
+	for o in origins:
+		pvis.append(Vector2.ZERO)
+		plast.append(-2)
+	for k in 8:
+		var q := QuadMesh.new()
+		q.size = Vector2(1, 0.7)
+		var n := MeshInstance3D.new()
+		n.mesh = q
+		n.material_override = Themes.shader_mat("glow", {"shape": 0, "beat_k": 0.0, "heat_k": 0.0})
+		n.visible = false
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		v.add_child(n)
+		streaks.append([n, 9.0, 1.0])
+	# the camera sees them all, the surroundings as big as the camera is far
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for o in origins:
+		lo = lo.min(Vector2(o.x - 6.6, o.y - 3.2))
+		hi = hi.max(Vector2(o.x + 11.2, o.y + 23.2))
+	var c := (lo + hi) * 0.5
+	var size := hi - lo
+	var vs := v.get_viewport().get_visible_rect().size
+	var aspect := vs.x / vs.y
+	var fit := 2.0 * tan(deg_to_rad(BoardView.FOV * 0.5))
+	var d := maxf(size.y / fit, size.x / (fit * aspect))
+	v.frame_c = Vector3(c.x, c.y, 0)
+	v.frame_d = d
+	v.scene_k = d / BoardView.CAM_D
+	for k in [v.stack_mm, v.piece_mm, v.mini_mm, v.ghost_mm]:
+		var m: MultiMeshInstance3D = k
+		var want: int = {v.stack_mm: 2400, v.piece_mm: 64, v.mini_mm: 32 * (NEXT + 1) * 4, v.ghost_mm: 64}[m]
+		for mm: MultiMesh in [m.multimesh] + ([v.twins[m.multimesh].multimesh] if v.twins.has(m.multimesh) else []):
+			mm.visible_instance_count = 0
+			mm.instance_count = want
+		m.custom_aabb = AABB(Vector3(-200, -200, -50), Vector3(400, 400, 100))
+		if v.twins.has(m.multimesh):
+			v.twins[m.multimesh].custom_aabb = m.custom_aabb
+	if v.built.has(v.theme):
+		v.built[v.theme].well.visible = false
+		wear(v.built[v.theme])
+	for s in t.seats:
+		_listen(s)
+	t.blasted.connect(_on_table_blast)
+
+
+## Back to one well.
+func leave() -> void:
+	for b: Dictionary in v.built.values():
+		hide(b)
+		for w: Node3D in b.get("mp_wells", []):
+			if is_instance_valid(w):
+				w.queue_free()
+		b.erase("mp_wells")
+	for s: Array in streaks:
+		s[0].queue_free()
+	v.frame_c = Vector3(0, BoardView.CAM_Y, 0)
+	v.frame_d = BoardView.CAM_D
+	v.scene_k = 1.0
+	v.at_off = Vector3.ZERO
+	for k in [[v.stack_mm, BoardView.MAX_BLOCKS], [v.piece_mm, 16], [v.mini_mm, 40], [v.ghost_mm, 8]]:
+		var m: MultiMeshInstance3D = k[0]
+		for mm: MultiMesh in [m.multimesh] + ([v.twins[m.multimesh].multimesh] if v.twins.has(m.multimesh) else []):
+			mm.visible_instance_count = 0
+			mm.instance_count = k[1]
+		m.custom_aabb = AABB(Vector3(-25, -8, -12), Vector3(50, 60, 40))
+	if v.built.has(v.theme):
+		v.built[v.theme].well.visible = true
+	v.dirty = true
+
+
+## A theme's well for every seat: copies, the hold and next panels moved to the right of each,
+## a meter of its own for each.
+func wear(b: Dictionary) -> void:
+	if not b.has("mp_wells"):
+		var ws := []
+		for i in origins.size():
+			var w: Node3D = b.well.duplicate()
+			w.position = origins[i]
+			var meter: MeshInstance3D = null
+			var k := 0
+			for c in w.get_children():
+				if c is MeshInstance3D and c.material_override == b.meter:
+					meter = c
+					c.material_override = (b.meter as ShaderMaterial).duplicate()
+				elif c is MeshInstance3D and c.mesh is QuadMesh and (c.mesh as QuadMesh).size.x > 5.0 and absf(c.position.x) > 8.0:
+					c.mesh = (c.mesh as QuadMesh).duplicate()
+					(c.mesh as QuadMesh).size = Vector2(4.4, 4.0) if k == 0 else Vector2(4.4, 10.6)
+					c.position = Vector3(8.15, 18.4, -1.0) if k == 0 else Vector3(8.15, 9.7, -1.0)
+					k += 1
+			w.set_meta("meter", meter)
+			(b.well.get_parent() as Node).add_child(w)
+			ws.append(w)
+		b.mp_wells = ws
+	for w: Node3D in b.mp_wells:
+		w.visible = true
+
+
+func hide(b: Dictionary) -> void:
+	for w: Node3D in b.get("mp_wells", []):
+		if is_instance_valid(w):
+			w.visible = false
+
+
+## The wells on the screen (for the passes and the morph: they leave them be).
+func rects() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var vs := v.get_viewport().get_visible_rect().size
+	for o in origins:
+		var a := v.on_screen(o + Vector3(-5.1, 20.7, 0.5)) / vs
+		var b := v.on_screen(o + Vector3(10.5, -0.1, 0.5)) / vs
+		out.append(Vector4(a.x, a.y, b.x, b.y))
+	while out.size() < 8:
+		out.append(Vector4(-1, -1, -1, -1))
+	return out
+
+
+func count() -> int:
+	return origins.size()
+
+
+# -- each frame -------------------------------------------------------------------------------
+func draw(dt: float, _playing: bool) -> void:
+	var mm := v.stack_mm.multimesh
+	var n := 0
+	var lim := mm.instance_count
+	for s in table.seats:
+		var o := origins[s.index]
+		var g := s.game
+		var dim := 0.35 if s.out else 1.0
+		for i in g.grid.size():
+			var c := g.grid[i]
+			if c == 0 or n >= lim:
+				continue
+			v._put(mm, n, Transform3D(Basis(), o + Blast.cell_pos(i)), v.pal[c - 1] * dim, fmod(i * 0.377, 1.0))
+			n += 1
+		var meter: MeshInstance3D = _well_of(s.index).get_meta("meter") if _well_of(s.index) else null
+		if meter:
+			(meter.material_override as ShaderMaterial).set_shader_parameter("fill", s.energy.e if s.settings.energy else 0.0)
+	var bl := table.blast
+	for k in bl.used:
+		if bl.state[k] != TableBlast.FLY or n >= lim:
+			continue
+		var x := bl.xf(k)                      # the physics world: rows of wells far apart in z
+		var row := roundi(x.origin.z / TableBlast.ROW_Z)
+		x.origin += Vector3(0, -row * ROW_H, -row * TableBlast.ROW_Z)
+		v._put(mm, n, x, v.pal[bl.colors[k] - 1], fmod(k * 0.377, 1.0))
+		n += 1
+	v._count(mm, n)
+	_pieces(dt)
+	for st: Array in streaks:
+		if st[1] < st[2]:
+			st[1] += dt
+			var f: float = st[1] / st[2]
+			st[0].visible = f < 1.0
+			(st[0].material_override as ShaderMaterial).set_shader_parameter("power", 2.2 * pow(1.0 - f, 1.6))
+
+
+func _well_of(i: int) -> Node3D:
+	if not v.built.has(v.theme):
+		return null
+	var ws: Array = v.built[v.theme].get("mp_wells", [])
+	return ws[i] if i < ws.size() else null
+
+
+func _pieces(dt: float) -> void:
+	var pm := v.piece_mm.multimesh
+	var gm := v.ghost_mm.multimesh
+	var mm := v.mini_mm.multimesh
+	var np := 0
+	var ng := 0
+	var nm := 0
+	for s in table.seats:
+		var o := origins[s.index]
+		var g := s.game
+		if not s.out and g.cur >= 0 and not g.over and not g.topped and not s.waiting:
+			var want := Vector2(g.px, g.py)
+			var id := g.pieces * 8 + g.cur
+			if plast[s.index] != id:
+				plast[s.index] = id
+				pvis[s.index] = want
+			pvis[s.index] = pvis[s.index].lerp(want, 1.0 - exp(-dt * 45.0))
+			if pvis[s.index].distance_to(want) > 3.0:
+				pvis[s.index] = want
+			var pv := pvis[s.index]
+			np = v._cells(pm, np, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, 0), 1.0)
+			if v.show_ghost:
+				var gy := g.floor_y() if s.smash.armed and s.smash_allowed() else g.ghost_y()
+				if gy != g.py:
+					ng = v._cells(gm, ng, g.cur, g.rot, o + Vector3(g.px + 0.5 - 5.0, gy + 0.5, 0), 1.0)
+		if not s.out:
+			if g.hold >= 0:
+				nm = v._mini(mm, nm, g.hold, o + Vector3(8.15, 18.1, 0), 0.62, 0.35 if g.hold_used else 1.0)
+			for k in mini(NEXT, g.queue.size()):
+				nm = v._mini(mm, nm, g.queue[k], o + Vector3(8.15, 13.4 - k * 3.1, 0), 0.62 if k == 0 else 0.5)
+	v._count(pm, np)
+	gm.visible_instance_count = ng
+	v._count(mm, nm)
+
+
+# -- what happens at each well ------------------------------------------------------------------
+func _at(s: Seat, f: Callable) -> void:
+	v.at_off = origins[s.index]
+	var sm := v.shake_m
+	v.shake_m *= mp_shake
+	f.call()
+	v.shake_m = sm
+	v.at_off = Vector3.ZERO
+
+
+func _listen(s: Seat) -> void:
+	s.hard_dropped.connect(func(t: int, r: int, x: int, a: int, b: int) -> void: _at(s, func() -> void: v._on_hard(t, r, x, a, b)))
+	s.locked.connect(func(i: Dictionary) -> void: _at(s, func() -> void: v._on_locked(i)))
+	s.blast_started.connect(func(k: int, ch: int, c: Vector2) -> void: _at(s, func() -> void: v._on_blast(k, ch, c)))
+	s.landing_row.connect(func(i: Dictionary) -> void: _at(s, func() -> void: v._on_landing_row(i)))
+	s.blast_landed.connect(func(c: int, r: int) -> void: _at(s, func() -> void: v._on_landed(c, r)))
+	s.smashed.connect(func(i: Dictionary) -> void: _at(s, func() -> void: _smash(s, i)))
+	s.overdrive_entered.connect(func(_a: bool) -> void: _at(s, func() -> void: v._ring(Vector3(0, 10, 0), 16.0, 0.7, Color("ff5c3c"))))
+	s.knocked_out.connect(func() -> void: _at(s, func() -> void:
+		v._ring(Vector3(0, 10, 0), 22.0, 1.0, color(s.index))
+		for k in 60:
+			v._emit(v.sparks, Vector3(v.rng.randf_range(-5, 5), v.rng.randf_range(0, 20), 0), Vector3((v.rng.randf() - 0.5) * 8, 4 + v.rng.randf() * 10, v.rng.randf() * 6), 0.15, 0.9, color(s.index))))
+
+
+func _smash(s: Seat, i: Dictionary) -> void:
+	var was := v.dive
+	v.dive = {"x": i.x, "type": i.type}
+	v._smash_impact()
+	v.dive = was
+	for h: Array in i.hit:
+		v._shatter(Blast.cell_pos(h[0]), v.pal_ui[h[1] - 1], 6, 4, 16.0, Vector3(0, 4, 6))
+
+
+## A streak from the well that blew to each it hit, in its player's colour.
+func _on_table_blast(origin: Seat, _kind: int, hits: Array, _sent: Dictionary, _chain: int) -> void:
+	var a := origins[origin.index] + Vector3(0, 10, 0.8)
+	var c := color(origin.index)
+	for h: Array in hits:
+		var s: Seat = h[0]
+		var b := origins[s.index] + Vector3(0, 10, 0.8)
+		for st: Array in streaks:
+			if st[1] >= st[2]:
+				var n: MeshInstance3D = st[0]
+				var d := b - a
+				n.position = (a + b) * 0.5
+				n.rotation = Vector3(0, 0, atan2(d.y, d.x))
+				n.scale = Vector3(d.length(), 1.6 if h[1] >= Table.STRONG else 0.8, 1)
+				(n.material_override as ShaderMaterial).set_shader_parameter("col", c)
+				n.visible = true
+				st[1] = 0.0
+				st[2] = 0.7
+				break
+		v.at_off = origins[s.index]
+		v._ring(Vector3(0, 10, 0), 18.0 if h[1] >= Table.STRONG else 11.0, 0.7, c)
+		v.at_off = Vector3.ZERO

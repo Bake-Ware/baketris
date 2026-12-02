@@ -62,6 +62,7 @@ var score := 0
 var lines := 0
 var level := 1
 var start_level := 1               # Marathon's: where its levels start
+var own_level := false             # a table's player: every mode starts at start_level
 var combo := -1
 var pieces := 0
 var b2b := false
@@ -69,6 +70,7 @@ var time_ms := 0.0
 var over := false
 var won := false
 var topped := false                # ZEN: topped out, waiting for zen_restack()
+var endless := false               # topping out is ZEN's in any mode (a table's SCORE ATTACK)
 
 
 static func _make_cells() -> Array:
@@ -118,7 +120,7 @@ func reset(mode_: int, seed_: int) -> void:
 	hold_used = false
 	score = 0
 	lines = 0
-	level = start_level if mode == MARATHON else 1
+	level = start_level if mode == MARATHON or own_level else 1
 	combo = -1
 	pieces = 0
 	b2b = false
@@ -453,7 +455,7 @@ func _lock() -> void:
 	if over:
 		return
 	if all_above:
-		cur = -1 if mode == ZEN else cur
+		cur = -1 if mode == ZEN or endless else cur
 		_finish(false)
 		return
 	next_piece()
@@ -483,7 +485,7 @@ func _award(cleared: int, rows: Array[int], base: int, difficult: bool, spin: in
 		score += p * level
 	lines += cleared
 	if mode == MARATHON or mode == BAKETRIS:
-		level = mini(maxi(lines / 10 + 1, start_level if mode == MARATHON else 1), 20)
+		level = mini(maxi(lines / 10 + 1, start_level if mode == MARATHON or own_level else 1), 20)
 	if listener:
 		listener.on_lock(cleared, rows, spin, b2b_bonus, combo, pc, hard)
 	if mode == SPRINT and lines >= SPRINT_LINES:
@@ -565,7 +567,7 @@ func zen_restack() -> void:
 func _finish(win: bool) -> void:
 	if over or topped:
 		return
-	if mode == ZEN and not win:
+	if (mode == ZEN or endless) and not win:
 		topped = true
 		if listener:
 			listener.on_topout()

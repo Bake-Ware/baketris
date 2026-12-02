@@ -1,13 +1,13 @@
 extends Node
 ## Baketris: the game's states, the pad, and what each event sounds and shows like.
 
-enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER }
-const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "SETTINGS", "CONTROLS", "QUIT"]
-const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]
+enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI }       # MULTI: a table (multi.gd has it)
+const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SETTINGS", "CONTROLS", "QUIT"]
+const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS]
 const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
-enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME }       # the start-game wizard (state MENU)
-const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME"]
+enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the start-game wizard (state MENU)
+const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME", "PLAYERS"]
 const TAB_ALL := 1
 const CYCLE_ROWS := ["CHANGE", "FROM", "ORDER"]
 const REST := 0.14                     # s the cursor rests on a theme before it is loaded
@@ -59,6 +59,8 @@ var trig_r := false
 var nav_hold := ""
 var nav_t := 0.0
 var pad_dev := 0
+var last_dev := 0                     # the pad (or the keyboard) last used: the first player's on the join screen
+var multi: Multi
 var moved_snd := false
 var demo := false
 var fresh_game := false
@@ -83,6 +85,9 @@ func _ready() -> void:
 	add_child(ses)
 	view = BoardView.new()
 	add_child(view)
+	multi = Multi.new()
+	multi.main = self
+	add_child(multi)
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -237,6 +242,8 @@ func _on_time() -> bool:
 
 # -- states ----------------------------------------------------------------------------------
 func go_menu() -> void:
+	if multi.table:
+		multi.leave()
 	state = MENU
 	view.menu_to = 1.0
 	demo = true
@@ -253,6 +260,8 @@ func go_menu() -> void:
 # -- the wizard: MODE, its options, MUSIC, THEME, play ----------------------------------------
 ## The steps the picked mode has.
 func steps() -> Array:
+	if multi_mode(mode):
+		return [STEP_MODE, STEP_PLAYERS, STEP_MUSIC, STEP_THEME]
 	return [STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME] if mode == Rules.MARATHON else [STEP_MODE, STEP_MUSIC, STEP_THEME]
 
 
@@ -264,6 +273,9 @@ func go_step(s: int) -> void:
 			audio.stop_music()
 		STEP_LEVEL:
 			sel = settings.start_level - 1
+		STEP_PLAYERS:
+			_clear_axes()
+			multi.open_lobby(last_dev)
 		STEP_MUSIC:
 			sel = maxi(0, Settings.song_choices().find(settings.song))
 			_preview_song()
@@ -395,7 +407,18 @@ func _restore_theme() -> void:
 		ask_theme(settings.theme)
 
 
+static func multi_mode(m: int) -> bool:
+	return m == Multi.M_VERSUS or m == Multi.M_SCORE
+
+
+static func mode_name(m: int) -> String:
+	return "VERSUS" if m == Multi.M_VERSUS else "SCORE ATTACK" if m == Multi.M_SCORE else Rules.MODE_NAMES[m]
+
+
 func start_game(m: int) -> void:
+	if multi_mode(m):
+		start_multi(m)
+		return
 	mode = m
 	demo = false
 	next_theme = -1
@@ -428,6 +451,35 @@ func start_game(m: int) -> void:
 	ui.clear()
 	_start_music()
 	audio.play("tick", 0.6)
+
+
+## A table: the players from the join screen (the first player and a CPU if it was skipped).
+func start_multi(m: int) -> void:
+	mode = m
+	demo = false
+	next_theme = -1
+	cycle.use(settings.pool())
+	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle, picked)
+	picked = false
+	rest_on = -1
+	theme_entry = -1
+	if th != theme_now or theme_to != theme_now:
+		ask_theme(th)
+	settings.mode = m
+	settings.save()
+	if multi.players() < 2:
+		multi.open_lobby(last_dev)
+	ses.running = false
+	ses.start(Rules.ZEN, 1)
+	ses.game.grid.fill(0)
+	state = MULTI
+	view.menu_to = 0.0
+	_clear_axes()
+	audio.hush()
+	audio.said_at.clear()
+	ui.clear()
+	_start_music()
+	multi.begin(m)
 
 
 func _start_music() -> void:
@@ -469,6 +521,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if is_inside_tree() and (state == PLAY or state == READY) and not OS.get_cmdline_user_args().has("--nofocus"):
 			pause_game()
+		elif is_inside_tree() and state == MULTI and multi.state in [Multi.READY, Multi.PLAY] and not OS.get_cmdline_user_args().has("--nofocus"):
+			multi.pause(multi.first_human())
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
 
@@ -512,6 +566,8 @@ func _process(delta: float) -> void:
 			_watch(dt)
 		OVER:
 			over_t += dt
+		MULTI:
+			multi.tick(dt)
 		MENU, SETTINGS, CONTROLS:
 			if demo:
 				bot.tick(ses, ms, 420.0)
@@ -522,8 +578,8 @@ func _process(delta: float) -> void:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
 	view.beat = audio.beat
-	view.calm = state != PLAY
-	view.update(dt, state == PLAY or demo)
+	view.calm = state != PLAY and (state != MULTI or multi.calm())
+	view.update(dt, state == PLAY or demo or state == MULTI)
 	ui.tick(dt)
 
 
@@ -741,6 +797,13 @@ func in_game() -> bool:
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventJoypadMotion and absf(e.axis_value) < 0.3) and not e is InputEventMouseMotion:
 		idle_t = 0.0
+	if e is InputEventKey:
+		last_dev = Multi.KEYBOARD
+	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		last_dev = e.device
+	if state == MULTI or (state == MENU and step == STEP_PLAYERS):
+		if multi.event(e):
+			return
 	if e is InputEventJoypadButton:
 		pad_dev = e.device
 		pad_button(e.button_index, e.pressed)
