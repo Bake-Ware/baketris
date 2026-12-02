@@ -23,6 +23,10 @@ var draw: TableDraw
 var slots: Array = []                   # {kind, device, cpu, level}
 var seats: Array[Seat] = []
 var bots := {}                          # seat -> Cpu
+var pens := {}                          # seat -> [t, cost]: SCORE ATTACK, it topped out
+var clock := 0.0                        # s since this began (t is the state's)
+var called: Array = []                  # what was asked for later (the tests read it: headless, a line never ends)
+var says: Array = []                    # [when (s, t of the match), line]: the announcer, a moment later
 var pads := {}                          # device -> {x, y, tl, tr}
 var state := LOBBY
 var mode := M_VERSUS
@@ -37,6 +41,7 @@ var lost: Seat = null                   # the seat whose pad went
 var was_state := PLAY
 var seed_ := 0
 var speed_t := 9.0                      # since the last one (the HUD shows it a while)
+var left_ms := 0.0                      # SCORE ATTACK: time left
 
 
 func _ready() -> void:
@@ -71,6 +76,24 @@ func slot_of(device: int) -> int:
 	return -1
 
 
+## The match's options, under the places: [name, value shown].
+func options() -> Array:
+	var st: Settings = main.settings
+	var reach: String = ["NEIGHBOURS", "EVERYONE", "OFF"][st.mp_reach]
+	if main.mode == M_SCORE:
+		return [["TIME", "%d:00" % st.mp_minutes], ["BLAST REACH", reach]]
+	return [["ROUNDS TO WIN", str(st.mp_rounds)], ["BLAST REACH", reach]]
+
+
+func _option(name: String, d: int) -> void:
+	var st: Settings = main.settings
+	match name:
+		"TIME": st.mp_minutes = clampi(st.mp_minutes + d, 1, 10)
+		"ROUNDS TO WIN": st.mp_rounds = clampi(st.mp_rounds + d, 1, 9)
+		"BLAST REACH": st.mp_reach = posmod(st.mp_reach + d, 3)
+	main.audio.play("tick", 0.5)
+
+
 ## A button on the join screen. True if it was the join screen's.
 func lobby_button(device: int, b: String) -> bool:
 	var at := slot_of(device)
@@ -94,14 +117,16 @@ func lobby_button(device: int, b: String) -> bool:
 	match b:
 		"left", "right":
 			var d := 1 if b == "right" else -1
-			if at == 0 and cursor > 0:
+			if at == 0 and cursor >= slots.size():
+				_option(options()[cursor - slots.size()][0], d)
+			elif at == 0 and cursor > 0:
 				_turn(cursor, d)
 			else:
 				s.level = clampi(s.level + d, 1, 20)
 				main.audio.play("move", 0.5)
 		"up", "down":
 			if at == 0:
-				cursor = posmod(cursor + (1 if b == "down" else -1), slots.size())
+				cursor = posmod(cursor + (1 if b == "down" else -1), slots.size() + options().size())
 				main.audio.play("move", 0.5)
 		"a", "start":
 			if at == 0:
@@ -176,6 +201,8 @@ func begin(m: int) -> void:
 
 func _round() -> void:
 	round_n += 1
+	left_ms = main.settings.mp_minutes * 60000.0
+	pens = {}
 
 	round_winner = null
 	seed_ = int(Time.get_unix_time_from_system() * 1000.0) + round_n
@@ -208,6 +235,7 @@ func leave() -> void:
 		table = null
 	seats = []
 	bots = {}
+	pens = {}
 
 
 func _physics(on: bool) -> void:
@@ -220,8 +248,18 @@ func active() -> bool:
 	return table != null and state != LOBBY
 
 
+## A line said a little later (after the one that is being said for the same moment).
+func say_later(line: String, after: float) -> void:
+	says.append([clock + after, line])
+	called.append(line)
+
+
 func tick(dt: float) -> void:
 	t += dt
+	clock += dt
+	for k in range(says.size() - 1, -1, -1):          # (a line still being said: it waits for it, a little)
+		if clock >= says[k][0] and (main.audio.say(says[k][1]) or clock > says[k][0] + 3.0):
+			says.remove_at(k)
 	var ms := dt * 1000.0
 	match state:
 		READY:
@@ -235,13 +273,28 @@ func tick(dt: float) -> void:
 					if not s.out:
 						s.go()
 				main.audio.pause_music(false)
-				if round_n == 1 and table.round_t == 0.0:
-					main.audio.say("start")
+				if table.round_t == 0.0:
+					if table.kind == Table.VERSUS and main.settings.mp_rounds > 1 and round_n <= 9:
+						main.audio.say("round%d" % round_n)
+					elif round_n == 1:
+						main.audio.say("start")
 		PLAY:
 			speed_t += dt
+			if table.kind == Table.SCORE_ATTACK:
+				var was := left_ms
+				left_ms -= ms
+				for d: Array in [[30000.0, "thirty"], [10000.0, "ten"]]:
+					if was > d[0] and left_ms <= d[0]:
+						main.audio.say(d[1])
+				if left_ms <= 0.0:
+					left_ms = 0.0
+					_finish()
+					return
+			_cycle()
 			if table.advance(dt):
 				speed_t = 0.0
 				main.audio.play("level", 0.6)
+				main.audio.say("speedup")
 			for s in seats:
 				if s.out:
 					continue
@@ -271,6 +324,15 @@ func tick(dt: float) -> void:
 	main.audio.want_layers = hot
 
 
+## THEME CYCLE every ten lines: the lines of whoever has the most.
+func _cycle() -> void:
+	var most := 0
+	for s in seats:
+		most = maxi(most, s.game.lines)
+	if main.cycle.lines(main.settings.theme_cycle, most):
+		main.next_theme = main.upcoming if main.upcoming >= 0 else main.cycle.next(main.theme_now, main.settings.theme_shuffle)
+
+
 func _watch() -> void:
 	if table.kind == Table.VERSUS:
 		var alive := table.alive()
@@ -281,6 +343,10 @@ func _watch() -> void:
 			state = ROUND_OVER
 			t = 0.0
 			main.audio.play("win", 0.9)
+			if round_winner == null:
+				main.audio.say("draw")
+			elif not _match_won():
+				main.audio.say("round_%d" % (round_winner.index + 1))
 
 
 func _match_won() -> bool:
@@ -298,6 +364,10 @@ func _finish() -> void:
 		s.running = false
 	main.audio.stop_music()
 	main.audio.play("win", 1.0)
+	says.clear()
+	main.audio.say("match_%d" % (winner().index + 1) if table.kind == Table.VERSUS else "time")
+	if table.kind == Table.SCORE_ATTACK:
+		say_later("match_%d" % (winner().index + 1), 1.3)
 
 
 func ranking() -> Array[Seat]:
@@ -316,44 +386,64 @@ func winner() -> Seat:
 # -- what each well does, heard ----------------------------------------------------------------
 func _listen(s: Seat) -> void:
 	var a: AudioDirector = main.audio
-	s.rotated.connect(func() -> void: a.play("rot", 0.35))
-	s.held.connect(func() -> void: a.play("hold", 0.45))
-	s.moved.connect(func() -> void: if s.cpu < 0: a.play("move", 0.3))
+	s.rotated.connect(func() -> void: a.play("rot", 0.35, 1.0, pan(s)))
+	s.held.connect(func() -> void: a.play("hold", 0.45, 1.0, pan(s)))
+	s.moved.connect(func() -> void: if s.cpu < 0: a.play("move", 0.3, 1.0, pan(s)))
 	s.hard_dropped.connect(func(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
-		a.play("hard", 0.7, 0.95 + randf() * 0.1)
+		a.play("hard", 0.7, 0.95 + randf() * 0.1, pan(s))
 		_buzz(s, 1))
 	s.locked.connect(func(i: Dictionary) -> void:
 		if i.cleared > 0:
-			a.play("c%d" % mini(i.cleared, 4), 0.6))
+			a.play("c%d" % mini(i.cleared, 4), 0.6, 1.0, pan(s)))
 	s.blast_started.connect(func(k: int, ch: int, _c: Vector2) -> void:
 		if k == Blast.SOFT:
-			a.play("zen", 0.8)
+			a.play("zen", 0.8, 1.0, pan(s))
 			return
-		a.play("blast", 1.0, 1.0 - 0.05 * mini(ch - 1, 4))
-		a.play("quake", 0.8)
+		a.play("blast", 1.0, 1.0 - 0.05 * mini(ch - 1, 4), pan(s))
+		a.play("quake", 0.8, 1.0, pan(s))
 		a.boom(1.0 + 0.3 * ch)
 		_buzz(s, 4)
 		if k == Blast.BAKETRIS:
 			a.say("baketris"))
 	s.smashed.connect(func(_i: Dictionary) -> void:
-		a.play("smash", 0.9)
+		a.play("smash", 0.9, 1.0, pan(s))
 		a.boom(1.2)
 		_buzz(s, 5))
 	s.overdrive_entered.connect(func(_armed: bool) -> void:
-		a.play("armed", 0.8)
+		a.play("armed", 0.8, 1.0, pan(s))
 		_buzz(s, 3))
-	s.landing_row.connect(func(i: Dictionary) -> void: a.play("c%d" % mini(i.n, 4), 0.5, 1.0 + 0.06 * mini(i.n, 10)))
+	s.landing_row.connect(func(i: Dictionary) -> void: a.play("c%d" % mini(i.n, 4), 0.5, 1.0 + 0.06 * mini(i.n, 10), pan(s)))
 	s.blast_landed.connect(func(c: int, _r: int) -> void:
 		if c:
-			a.play("land", 0.7))
+			a.play("land", 0.7, 1.0, pan(s)))
 	s.knocked_out.connect(func() -> void:
-		a.play("over", 0.9)
-		_buzz(s, 4))
+		a.play("over", 0.9, 1.0, pan(s))
+		_buzz(s, 4)
+		var left := table.alive().size()
+		if left >= 2:                            # (the last one out: the round's call says it)
+			a.say("ko_%d" % (s.index + 1))
+			if left == 2 and seats.size() >= 3:
+				say_later("lasttwo", 2.2))
+	s.soft_cleared.connect(func() -> void:
+		pens[s] = [0.0, s.last_cost]
+		a.say("toppedout")
+		_buzz(s, 2))
 
 
-func _on_blasted(_o: Seat, _k: int, hits: Array, _sent: Dictionary, _ch: int) -> void:
+func _on_blasted(o: Seat, k: int, hits: Array, _sent: Dictionary, _ch: int) -> void:
 	for h: Array in hits:
 		_buzz(h[0], 3 if h[1] >= Table.STRONG else 1)
+		main.audio.play("quake", 0.55 if h[1] >= Table.STRONG else 0.3, 1.1, pan(h[0]))
+	if not hits.is_empty() and k == Blast.BAKETRIS:      # who set it off: after its BAKETRIS call
+		say_later("from_%d" % (o.index + 1), 0.95)
+
+
+## Where a seat's well is, left to right, for its sounds (-0.8 .. 0.8).
+func pan(s: Seat) -> float:
+	if draw == null or seats.size() < 2:
+		return 0.0
+	var x: float = main.view.on_screen(draw.origins[s.index] + Vector3(0, 10, 0)).x / main.view.get_viewport().get_visible_rect().size.x
+	return clampf((x - 0.5) * 1.8, -0.8, 0.8)
 
 
 func _buzz(s: Seat, kind: int) -> void:
@@ -655,6 +745,18 @@ func draw_hud(u: GameUI) -> void:
 		if state == ROUND_OVER and s == round_winner:
 			u._extrude("WINS", mid.x, mid.y, int(90 * k), c, 5)
 	var cx := u.size.x * 0.5
+	for s: Seat in pens:
+		var p: Array = pens[s]
+		p[0] += u.get_process_delta_time()
+		if p[0] < 2.0:
+			var mid := v.on_screen(draw.origins[s.index] + Vector3(0, 12, 0))
+			u._extrude("TOPPED OUT", mid.x, mid.y, int(46 * k), u.col("hot", clampf((2.0 - p[0]) * 2.0, 0, 1)), 4)
+			u.txt("-" + u.num(p[1]), mid.x, mid.y + 44 * k, int(36 * k), Color(1, 0.4, 0.3, clampf((2.0 - p[0]) * 2.0, 0, 1)), 1, GameUI.HEAVY, 7)
+	if table.kind == Table.SCORE_ATTACK and state != OVER:
+		var tl := GameUI.ftime(left_ms).substr(0, GameUI.ftime(left_ms).length() - 3)
+		var w := GameUI.HEAVY.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 40
+		u.slab(Rect2(cx - w * 0.5, 2, w, 46), Color(0, 0, 0, 0.6), 8)
+		u.txt(tl, cx, 40, 40, u.col("hot") if left_ms < 10000 else u.hud_text(), 1, GameUI.HEAVY)
 	match state:
 		PLAY:
 			if speed_t < 1.6:
@@ -705,7 +807,7 @@ func draw_lobby(u: GameUI) -> void:
 	u.txt("PLAYERS", 84, 162, 40, u.col("accent"), 0, GameUI.HEAVY)
 	u.txt("A on a controller to join  ·  B to leave", 300, 160, 20, u.col("text", 0.85), 0, GameUI.SEMI)
 	var y := 222.0
-	var step := minf(64.0, 430.0 / slots.size())
+	var step := minf(58.0, 420.0 / (slots.size() + options().size()))
 	var k := step / 64.0
 	for i in slots.size():
 		var s: Dictionary = slots[i]
@@ -721,6 +823,16 @@ func draw_lobby(u: GameUI) -> void:
 		if s.kind != OFF:
 			u.txt("LEVEL %d" % s.level, 700, y, int(24 * k), tc, 2, GameUI.SEMI)
 		y += step
+	var i := slots.size()
+	for o: Array in options():
+		var on := i == cursor
+		if on:
+			u.slab(Rect2(160, y - 36 * k, 560, 50 * k), u.col("accent", 0.95), 8)
+		var tc := u.on_accent() if on else u.col("text")
+		u.txt(o[0], 180, y, int(24 * k), tc, 0, GameUI.HEAVY)
+		u.txt(("◂  %s  ▸" % o[1]) if on else o[1], 700, y, int(24 * k), tc, 2, GameUI.SEMI)
+		y += step
+		i += 1
 	u.txt("P1: up / down a place, left / right: nobody or a CPU and its level", 84, 660, 19, u.col("text", 0.8), 0, GameUI.SEMI)
 	u.txt("each player: left / right on their own place is their start level", 84, 686, 19, u.col("text", 0.8), 0, GameUI.SEMI)
 

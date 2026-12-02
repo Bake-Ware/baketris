@@ -17,6 +17,7 @@ var rounds := 0
 var place := 0                           # where it finished the round (1 the winner)
 var soft_t := -1.0
 var penalties := 0
+var last_cost := 0                        # what the last top-out cost (SCORE ATTACK)
 var base_level := 1                      # the level it starts each round at
 var landed_colors := []                  # the rows its landing has cleared, their colours (the next blast throws them)
 
@@ -82,7 +83,8 @@ func _start_blast() -> void:
 	if kind == Blast.SOFT:
 		soft_t = 0.0
 		penalties += 1
-		var cost := maxi(game.score / 5, 1000)
+		var cost := mini(game.score, maxi(game.score / 5, 1000))
+		last_cost = cost
 		game.score = maxi(0, game.score - cost)
 		game.grid.fill(0)
 		blast_started.emit(kind, 1, centre)
@@ -94,6 +96,7 @@ func _start_blast() -> void:
 	blasts += 1
 	if settings.energy and not spent:
 		energy.blast()
+	blast_started.emit(kind, chain, centre)
 	table.blast_from(self, kind, centre, fixed, chain, cleared)
 
 

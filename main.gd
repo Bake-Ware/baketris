@@ -2,8 +2,8 @@ extends Node
 ## Baketris: the game's states, the pad, and what each event sounds and shows like.
 
 enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI }       # MULTI: a table (multi.gd has it)
-const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SETTINGS", "CONTROLS", "QUIT"]
-const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS]
+const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SCORE ATTACK", "SETTINGS", "CONTROLS", "QUIT"]
+const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS, Multi.M_SCORE]
 const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the start-game wizard (state MENU)
@@ -225,7 +225,8 @@ func _themes_tick(dt: float) -> void:
 			rest_on = -1
 	if theme_to != theme_now and view.ready_to_show(theme_to):
 		set_theme_now(theme_to, QUICK)
-	if next_theme >= 0 and state == PLAY and not ses.busy() and not view.morphing():
+	var playing := (state == PLAY and not ses.busy()) or (state == MULTI and multi.state == Multi.PLAY)
+	if next_theme >= 0 and playing and not view.morphing():
 		if not view.ready_to_show(next_theme):
 			view.want(next_theme)
 		elif _on_time():

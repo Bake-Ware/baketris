@@ -455,7 +455,7 @@ func _hints(list: Array) -> void:
 
 
 func _step_mode() -> void:
-	var y := 300.0
+	var y := 290.0
 	for i in main.MENU_ITEMS.size():
 		var on: bool = i == main.sel
 		var it: String = main.MENU_ITEMS[i]
@@ -463,12 +463,15 @@ func _step_mode() -> void:
 		if i == main.MENU_MODE.size():
 			y += 12
 		if on:
-			slab(Rect2(74, y - (36 if big else 27), 570 if big else 240, 46 if big else 36), col("accent", 0.95))
+			var w := 240.0
+			if big:
+				w = HEAVY.get_string_size(it, HORIZONTAL_ALIGNMENT_LEFT, -1, 37).x + SEMI.get_string_size(DESC[it], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 70
+			slab(Rect2(74, y - (34 if big else 26), w, 44 if big else 35), col("accent", 0.95))
 		var c := on_accent() if on else menu_col()
-		txt(it, 92, y, 40 if big else 28, c, 0, HEAVY, 0 if on else 8, menu_out())
+		txt(it, 92, y, 37 if big else 27, c, 0, HEAVY, 0 if on else 8, menu_out())
 		if big and on:
-			txt(DESC[it], 278, y - 3, 19, c, 0, SEMI)
-		y += 54 if big else 38
+			txt(DESC[it], 92 + HEAVY.get_string_size(it, HORIZONTAL_ALIGNMENT_LEFT, -1, 37).x + 22, y - 3, 18, c, 0, SEMI)
+		y += 48 if big else 36
 	if main.sel < main.MENU_MODE.size():
 		var m: int = main.MENU_MODE[main.sel]
 		var b: int = main.settings.bests[m] if m < main.settings.bests.size() else 0

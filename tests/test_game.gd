@@ -615,7 +615,7 @@ func music() -> void:
 	TestLib.eq(a.layer_on, [true, false, false, false], "and out on a line, not cut")
 	TestLib.ok(AudioServer.get_bus_index("Voice") > 0 and a.mouths[0].bus == "Voice", "the announcer has its own bus")
 	TestLib.ok(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) >= 3.0, "hotter by default")
-	for v: String in a.LINES:
+	for v: String in a.lines:                   # (the table's numbered ones too)
 		for k: AudioStream in a.voices[v]:
 			TestLib.ok(k != null, "voice " + v)
 	for n: String in a.SHARED:

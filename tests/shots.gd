@@ -37,12 +37,13 @@ func game(mode: int) -> void:
 	await frames(3)
 
 ## A table of n (all CPUs but the first), their wells filled a little, in play.
-func table(n: int) -> void:
+func table(n: int, mode := Multi.M_VERSUS) -> void:
 	var m: Multi = main.multi
 	m.slots = []
 	for i in n:
 		m.slots.append({"kind": Multi.HUMAN if i == 0 else Multi.CPU, "device": 0 if i == 0 else -1, "cpu": i % 4, "level": 1})
-	main.start_multi(Multi.M_VERSUS)
+	main.mode = mode
+	main.start_multi(mode)
 	m.ready_t = 0
 	main.view.menu_k = 0.0
 	main.ui.fade = 0.0
@@ -62,6 +63,15 @@ func table(n: int) -> void:
 		st.game.cur = (st.index + 2) % 7
 		st.game.py = 17
 		st.running = false
+
+func m_top(st: Seat) -> void:
+	st.running = true
+	st.game.score = 12000
+	for i in Rules.W * 22:
+		st.game.grid[i] = 1 + i % 7 if i % Rules.W != 0 else 0
+	st.game.cur = -1
+	st.stash = []
+	st.game.next_piece()
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -223,7 +233,21 @@ func _initialize() -> void:
 					while main.multi.table.blast.used == 0:
 						await frames(1)
 					await frames(16)
-				"lobby":
+				"mpsa":                                 # SCORE ATTACK, three, one just topped out
+					main.settings.mp_minutes = 3
+					await table(3, Multi.M_SCORE)
+					await frames(20)
+					m_top(main.multi.seats[1])
+					await frames(30)
+				"lobby", "lobbysa":
+					if s == "lobbysa":
+						main.mode = Multi.M_SCORE
+						main.go_menu()
+						main.view.menu_k = 1.0
+						main.go_step(main.STEP_PLAYERS)
+						await frames(40)
+						await shot("%d_%s" % [t, s])
+						continue
 					main.mode = Multi.M_VERSUS
 					main.go_menu()
 					main.view.menu_k = 1.0

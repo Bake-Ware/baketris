@@ -17,8 +17,13 @@ const LINES := {
 	"smash": [90, 3, 0.0], "baketris": [88, 1, 0.0], "allclear": [86, 2, 0.0], "hundred": [80, 1, 0.0], "thirty": [78, 1, 0.0], "ten": [78, 1, 0.0],
 	"tenlines": [76, 1, 0.0], "danger": [72, 3, 15.0], "backtoback": [64, 1, 0.0], "tspin": [62, 2, 0.0], "megacombo": [60, 1, 4.0],
 	"triple": [54, 2, 0.0], "levelup": [50, 2, 0.0], "almost": [48, 3, 14.0], "surging": [44, 3, 14.0], "combo": [40, 2, 3.0],
-	"double": [36, 2, 0.0], "charged": [32, 3, 14.0], "single": [20, 2, 0.0]}
+	"double": [36, 2, 0.0], "charged": [32, 3, 14.0], "single": [20, 2, 0.0],
+	# a table's: the match and its rounds over all; who is out, who blew whom
+	"draw": [99, 1, 0.0], "time": [100, 1, 0.0], "lasttwo": [87, 2, 0.0], "toppedout": [80, 2, 4.0], "speedup": [74, 2, 8.0],
+	"shock": [71, 3, 5.0]}
+const TABLE_LINES := {"match_": [101, 1, 0.0], "round_": [99, 1, 0.0], "ko_": [85, 1, 0.0], "from_": [72, 1, 4.0]}
 const CUT := 0.03                        # s: the fade of a line that is cut
+const PANS := [-0.75, -0.4, 0.4, 0.75]   # the panned sfx buses (0: the Sfx bus itself)
 const TAIL := 0.35                       # s: this near its end a line no longer holds the floor
 const STEMS := Songs.STEMS
 const XFADE := 0.30                      # s: one style into another, from the bar line
@@ -32,6 +37,7 @@ const DUCK_SFX := 0.72
 const DUCK_BOOM := 0.30
 
 var settings: Settings
+var lines := {}                          # LINES, and the table's numbered ones (match_1, round3...)
 var sfx := {}
 var sfx_sets := {}                       # theme -> its ten; a few kept
 var sfx_order: Array = []
@@ -85,6 +91,16 @@ func _ready() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	for k in PANS.size():                    # a table's: each player's sounds from where its well is
+		var b := "Pan%d" % k
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Sfx")
+			var pn := AudioEffectPanner.new()
+			pn.pan = PANS[k]
+			AudioServer.add_bus_effect(i, pn)
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.5
@@ -110,15 +126,21 @@ func _ready() -> void:
 			add_child(m)
 			four.append(m)
 		decks.append(four)
-	for v: String in LINES:
+	lines = LINES.duplicate()
+	for k: String in TABLE_LINES:
+		for i in range(1, 9):
+			lines[k + str(i)] = TABLE_LINES[k]
+	for i in range(1, 10):
+		lines["round%d" % i] = [96, 1, 0.0]
+	for v: String in lines:
 		var takes := []
 		if v == "baketris":
 			for k in ["a", "b", "c"]:
 				takes.append(_load("res://assets/voice/baketris_%s.ogg" % k))
-		elif LINES[v][1] == 1:
+		elif lines[v][1] == 1:
 			takes.append(_load("res://assets/voice/%s.ogg" % v))
 		else:
-			for k in int(LINES[v][1]):
+			for k in int(lines[v][1]):
 				takes.append(_load("res://assets/voice/%s_%d.ogg" % [v, k + 1]))
 		voices[v] = takes
 	for n: String in SHARED:
@@ -181,7 +203,7 @@ func apply() -> void:
 	_music_level()
 
 
-func play(n: String, vol := 1.0, pitch := 1.0) -> void:
+func play(n: String, vol := 1.0, pitch := 1.0, pan := 0.0) -> void:
 	if muted:
 		return
 	log_.append(n)
@@ -193,6 +215,13 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 	var p := players[next_p]
 	next_p = (next_p + 1) % players.size()
 	p.stream = s
+	p.bus = "Sfx"
+	if absf(pan) > 0.15:
+		var best := 0
+		for k in PANS.size():
+			if absf(PANS[k] - pan) < absf(PANS[best] - pan):
+				best = k
+		p.bus = "Pan%d" % best
 	p.volume_db = linear_to_db(maxf(0.001, vol))
 	p.pitch_scale = pitch
 	p.play()
@@ -212,13 +241,13 @@ func left() -> float:
 ## Says a line now, or not at all: it cuts in on the one being said, unless that is a big one
 ## and this is less; nothing waits. True if it is said.
 func say(line: String, force := false) -> bool:
-	if muted or not (settings.announcer or force) or not LINES.has(line):
+	if muted or not (settings.announcer or force) or not lines.has(line):
 		return false
-	var p: int = LINES[line][0]
+	var p: int = lines[line][0]
 	if not force:
-		if voice_t - said_at.get(line, -1000.0) < LINES[line][2]:
+		if voice_t - said_at.get(line, -1000.0) < lines[line][2]:
 			return false
-		if speaking() and saying != "" and LINES[saying][0] >= BIG and p < LINES[saying][0] and left() > TAIL:
+		if speaking() and saying != "" and lines[saying][0] >= BIG and p < lines[saying][0] and left() > TAIL:
 			return false
 	var takes: Array = voices[line]
 	var k := 0
@@ -247,10 +276,10 @@ func say(line: String, force := false) -> bool:
 
 
 ## The most important of these.
-func say_best(lines: Array) -> bool:
+func say_best(these: Array) -> bool:
 	var best := ""
-	for l: Variant in lines:
-		if l != null and (best == "" or LINES[l][0] > LINES[best][0]):
+	for l: Variant in these:
+		if l != null and (best == "" or lines[l][0] > lines[best][0]):
 			best = l
 	return best != "" and say(best)
 

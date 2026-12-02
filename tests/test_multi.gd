@@ -60,6 +60,7 @@ func _initialize() -> void:
 	await blast()
 	await four()
 	await eight()
+	await score_attack()
 	await soak()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("multi"))
@@ -221,6 +222,7 @@ func rounds() -> void:
 	top_out(p1)
 	TestLib.ok(await until(func() -> bool: return m.state == Multi.ROUND_OVER), "P1 tops out: the round is over")
 	TestLib.eq([p1.out, m.round_winner, p2.rounds, p1.rounds], [true, p2, 1, 0], "P2 wins it")
+	TestLib.ok(main.audio.log_.has("say:round_2"), "\"Player two takes the round!\"")
 	TestLib.ok(await until(func() -> bool: return m.state == Multi.PLAY), "the next round")
 	TestLib.eq([p1.out, p1.game.blocks(), m.round_n], [false, 0, 2], "everyone back, the wells empty")
 	TestLib.eq(p1.game.queue.slice(0, 5), p2.game.queue.slice(0, 5), "the same pieces for both")
@@ -231,6 +233,7 @@ func rounds() -> void:
 	top_out(p2)
 	TestLib.ok(await until(func() -> bool: return m.state == Multi.OVER, 12.0), "two rounds: the match is over")
 	TestLib.eq(m.winner(), p1, "P1 has it")
+	TestLib.ok(main.audio.log_.has("say:match_1"), "\"Player one wins the match!\"")
 	await frames(50)
 	await btn(1, JOY_BUTTON_A)
 	TestLib.eq(m.state, Multi.OVER, "a CPU's old pad cannot pick")
@@ -241,6 +244,7 @@ func rounds() -> void:
 func blast() -> void:
 	await until(func() -> bool: return m.state == Multi.PLAY)
 	m.bots.clear()
+	main.audio.hush()                      # (the match's call from before is still being said)
 	var p1 := m.seats[0]
 	var p2 := m.seats[1]
 	await frames(5)
@@ -274,6 +278,9 @@ func blast() -> void:
 	TestLib.ok(await until(func() -> bool: return not m.table.blast.done, 3.0), "four lines: the table's blast")
 	TestLib.ok(hits.has(p2), "P2's well is hit")
 	TestLib.ok(p2.waiting, "P2's piece waits while blocks are in the air")
+	var buses: Array = main.audio.players.map(func(p: AudioStreamPlayer) -> String: return p.bus)
+	TestLib.ok(buses.has("Pan0") or buses.has("Pan1"), "P1's sounds from the left")
+	TestLib.ok(buses.has("Pan2") or buses.has("Pan3"), "P2's from the right")
 	TestLib.ok(not sent.is_empty() and sent[0].get(1, 0) >= 40, "and the four rows it cleared go over to P2, and some more (%s)" % [sent])
 	var most := 0
 	while not m.table.blast.done:
@@ -289,6 +296,7 @@ func blast() -> void:
 	var left: int = m.table.blocks()
 	TestLib.ok(left <= total and (total - left) % Rules.W == 0, "every block kept but whole rows cleared (%d of %d)" % [left, total])
 	TestLib.ok(not p2.waiting and (p2.game.cur >= 0 or p2.out), "P2 plays on")
+	TestLib.ok(main.audio.said_at.has("baketris") and m.called.has("from_1"), "BAKETRIS!, then the call says who set it off")
 
 ## Four at a table: three pads and the keyboard, each to its own well; a blast from the second
 ## well hits the first and third hard and the fourth lightly.
@@ -361,6 +369,48 @@ func eight() -> void:
 	TestLib.ok(o.x > 0 and o.x < vs.x and o.y > 0 and o.y < vs.y, "P8's well on the screen")
 	m.leave()
 	TestLib.eq(Engine.physics_ticks_per_second, Multi.PHYSICS_HZ, "and back to 120 after")
+
+## SCORE ATTACK: the options on the join screen, a timed game, a top-out that costs points
+## and goes on, the highest score first.
+func score_attack() -> void:
+	m.leave()
+	main.go_menu()
+	await frames(3)
+	main.sel = main.MENU_MODE.find(Multi.M_SCORE)
+	await btn(0, JOY_BUTTON_DPAD_DOWN)
+	await btn(0, JOY_BUTTON_DPAD_UP)
+	TestLib.eq(main.mode, Multi.M_SCORE, "SCORE ATTACK on the menu")
+	await btn(0, JOY_BUTTON_A)
+	TestLib.eq(main.step, main.STEP_PLAYERS, "its join screen")
+	for i in range(1, m.slots.size()):
+		m.slots[i] = {"kind": Multi.OFF, "device": -1, "cpu": 1, "level": 1}
+	m.slots[1] = {"kind": Multi.CPU, "device": -1, "cpu": Cpu.HARD, "level": 1}
+	TestLib.eq(m.options().map(func(o: Array) -> String: return o[0]), ["TIME", "BLAST REACH"], "its options: time and reach")
+	m.cursor = m.slots.size()
+	main.settings.mp_minutes = 3
+	await btn(0, JOY_BUTTON_DPAD_LEFT)
+	await btn(0, JOY_BUTTON_DPAD_LEFT)
+	TestLib.eq(main.settings.mp_minutes, 1, "P1's left: a minute less")
+	await btn(0, JOY_BUTTON_DPAD_DOWN)
+	await btn(0, JOY_BUTTON_DPAD_RIGHT)
+	TestLib.eq(main.settings.mp_reach, Table.EVERYONE, "BLAST REACH: EVERYONE")
+	await btn(0, JOY_BUTTON_DPAD_LEFT)
+	await btn(1, JOY_BUTTON_DPAD_LEFT)
+	TestLib.eq(main.settings.mp_reach, Table.NEIGHBOURS, "back; nobody else's pad changes it")
+	await btn(0, JOY_BUTTON_START)
+	TestLib.ok(await until(func() -> bool: return m.state == Multi.PLAY), "SCORE ATTACK plays")
+	TestLib.eq([m.table.kind, m.seats[0].game.endless], [Table.SCORE_ATTACK, true], "nobody is knocked out")
+	var p1 := m.seats[0]
+	p1.game.score = 20000
+	top_out(p1)
+	await frames(30)
+	TestLib.ok(not p1.out and p1.penalties == 1 and p1.game.score == 16000, "a top-out costs a fifth (%d) and play goes on" % p1.game.score)
+	TestLib.ok(await until(func() -> bool: return p1.game.cur >= 0 and p1.game.blocks() < 30, 5.0), "with the stack cleared away")
+	TestLib.ok(await until(func() -> bool: return m.state == Multi.OVER, 70.0), "a minute, and it is over")
+	TestLib.ok(m.seats.all(func(s: Seat) -> bool: return not s.out), "nobody out")
+	var r := m.ranking()
+	TestLib.ok(r[0].game.score >= r[1].game.score, "the highest score first (%d, %d)" % [r[0].game.score, r[1].game.score])
+	main.settings.mp_minutes = 3
 
 ## Two CPUs, left to play matches, as fast as they go.
 func soak() -> void:
