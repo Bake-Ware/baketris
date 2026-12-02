@@ -53,7 +53,7 @@ var xf := 1.0                            # how far the playing deck has come in 
 var loaded := {}                         # [song, style] -> its four streams
 var order: Array = []                    # ... oldest first
 var keep: Array = []
-var asked: Array = []                    # the [song, style] being loaded off the main thread
+var asked: Array = []                    # the [song, style]s being loaded off the main thread
 var next_style := -1                     # a style to cross to: at the next bar line once it is loaded
 var at_once := false                     # ... or as soon as it is loaded
 var style := 0
@@ -284,27 +284,45 @@ func stream_of(s: int, st: int) -> Array:
 	return four
 
 
-## Asks for a song in a style to be read off the main thread.
+## Asks for a song in a style to be read off the main thread. Several may be on their way at
+## once (the style to cross to, and a cycle's next one behind it): each is its own request.
+const ASKS_KEPT := 4
 func ask(s: int, st: int) -> void:
-	if loaded.has([s, st]) or asked == [s, st]:
+	var key := [s, st]
+	if loaded.has(key) or asked.has(key):
 		return
-	asked = [s, st]
+	asked.append(key)
 	for k in STEMS.size():
 		ResourceLoader.load_threaded_request(Songs.path(s, st, k))
+	while asked.size() > ASKS_KEPT:                # an old one nobody took up: let it go once it is read
+		var old: Array = asked[0]
+		if not _arrived(old):
+			break
+		asked.pop_front()
+		for k in STEMS.size():
+			ResourceLoader.load_threaded_get(Songs.path(old[0], old[1], k))
 
 
+func _arrived(key: Array) -> bool:
+	for k in STEMS.size():
+		if ResourceLoader.load_threaded_get_status(Songs.path(key[0], key[1], k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	return true
+
+
+## In memory yet? Asks for it if nobody has.
 func ready_(s: int, st: int) -> bool:
-	if loaded.has([s, st]):
+	var key := [s, st]
+	if loaded.has(key):
 		return true
-	if asked != [s, st]:
+	if not asked.has(key):
+		ask(s, st)
+		return false
+	if not _arrived(key):
 		return false
 	for k in STEMS.size():
-		var r := ResourceLoader.load_threaded_get_status(Songs.path(s, st, k))
-		if r == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return false
-	for k in STEMS.size():
 		keep.append(ResourceLoader.load_threaded_get(Songs.path(s, st, k)))      # held until stream_of takes them up
-	asked = []
+	asked.erase(key)
 	stream_of(s, st)
 	keep.clear()
 	return true
@@ -420,9 +438,10 @@ func _exit_tree() -> void:
 		for p: AudioStreamPlayer in d:
 			p.stream = null
 	loaded.clear()
-	for k in STEMS.size():                     # a load still running: let it finish
-		if not asked.is_empty():
-			ResourceLoader.load_threaded_get(Songs.path(asked[0], asked[1], k))
+	for key: Array in asked:                   # a load still running: let it finish
+		for k in STEMS.size():
+			ResourceLoader.load_threaded_get(Songs.path(key[0], key[1], k))
+	asked.clear()
 
 
 func pause_music(on: bool) -> void:

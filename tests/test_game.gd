@@ -25,6 +25,7 @@ func _initialize() -> void:
 	main.settings.bests = [0, 0, 0, 0, 0]
 	await menus()
 	await wizard()
+	await picker()
 	await pad()
 	await overdrive()
 	music()
@@ -132,7 +133,10 @@ func wizard() -> void:
 	TestLib.ok(await themed(3), "and shown")
 	await send(B)
 	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
+	TestLib.eq([s.theme, main.theme_to], [0, 0], "B on THEME: the theme picked before it is back")
 	TestLib.eq(main.sel, 2, "to what was picked")
+	s.theme = 3                                     # (picked as it was, for what follows)
+	main.set_theme_now(3)
 	await send(B)
 	await send(B)
 	TestLib.eq([main.step, main.items()[main.sel]], [main.STEP_MODE, "MARATHON"], "all the way")
@@ -180,7 +184,7 @@ func wizard() -> void:
 	TestLib.eq(all_, range(Themes.COUNT), "every theme is in one group")
 	for k in 12:
 		await frames(1)
-	TestLib.eq([s.theme, main.theme_to], [3, 3], "going through the tabs picks nothing")
+	TestLib.eq([s.theme, main.theme_to], [main.tab_list(main.tab)[main.sel], main.tab_list(main.tab)[main.sel]], "each tab shows the theme its cursor lands on")
 	await send(R1)
 	TestLib.ok(main.on_cycle(), "then the cycle")
 	await send(JOY_BUTTON_DPAD_RIGHT)
@@ -334,6 +338,145 @@ func themed(t: int) -> bool:
 			return false
 		await frames(1)
 	return false
+
+## The theme shown and the style sounding, once the change has settled (the music crosses on a
+## bar line, real time).
+func heard(t: int, secs := 6.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < secs * 1000.0:
+		var a: AudioDirector = main.audio
+		if main.theme_now == t and main.view.theme == t and not main.view.morphing() and a.style == t and a.next_style < 0 and a.xf >= 1.0 and a.playing():
+			return true
+		await frames(1)
+	return false
+
+
+func sounding() -> String:
+	var a: AudioDirector = main.audio
+	return "cursor %s, shown %d (view %d), style %d, next %d, playing %s, xf %.2f, picked %d, paused %s" % [main.tab_list(main.tab)[main.sel] if main.state == main.MENU and main.step == main.STEP_THEME and not main.tab_list(main.tab).is_empty() and not main.on_cycle() else "-", main.theme_now, main.view.theme, a.style, a.next_style, a.playing(), a.xf, main.settings.theme, a.paused]
+
+
+## The cursor's theme.
+func under() -> int:
+	return main.tab_list(main.tab)[main.sel]
+
+
+## The THEME step and the settings' THEME row, driven by pad events: after every move and every
+## tab the picture AND the music are the theme under the cursor.
+func picker() -> void:
+	var s: Settings = main.settings
+	var A := JOY_BUTTON_A
+	var B := JOY_BUTTON_B
+	var R1 := JOY_BUTTON_RIGHT_SHOULDER
+	var L1 := JOY_BUTTON_LEFT_SHOULDER
+	var RIGHT := JOY_BUTTON_DPAD_RIGHT
+	var DOWN := JOY_BUTTON_DPAD_DOWN
+	s.song = 1
+	s.favs = []
+	main.mode = Rules.BAKETRIS
+	main.set_theme_now(0)
+	s.theme = 0
+	for cyc in [ThemeCycle.OFF, ThemeCycle.EVERY_10, ThemeCycle.EACH_GAME]:
+		s.theme_cycle = cyc
+		main.go_menu()
+		await frames(2)
+		await send(A)
+		await send(A)
+		TestLib.eq(main.step, main.STEP_THEME, "the THEME step")
+		TestLib.ok(await heard(main.theme_now), "on it, its music (%s)" % sounding())
+		var entry: int = s.theme
+		for b in [RIGHT, RIGHT, DOWN, RIGHT, DOWN]:
+			await send(b)
+			TestLib.ok(await heard(under()), "cycle %d: a move, shown and heard (%s)" % [cyc, sounding()])
+		for k in 4:
+			await send(R1)
+			if main.on_cycle():
+				continue
+			TestLib.ok(await heard(under()), "cycle %d: a tab, its theme shown and heard at once (%s)" % [cyc, sounding()])
+		await send(B)
+		TestLib.eq([main.step, s.theme], [main.STEP_MUSIC, entry], "cycle %d: B puts the picked theme back" % cyc)
+		TestLib.ok(await heard(entry), "and its music (%s)" % sounding())
+	s.theme_cycle = ThemeCycle.OFF
+	# tabs remember where they were
+	main.go_menu()
+	await send(A)
+	await send(A)
+	await send(R1)                                   # the first group
+	await send(RIGHT)
+	await send(RIGHT)
+	var there := under()
+	await send(R1)
+	TestLib.ok(await heard(under()), "the next group shown (%s)" % sounding())
+	await send(L1)
+	TestLib.eq(under(), there, "back on a tab: where its cursor was")
+	TestLib.ok(await heard(there), "and that theme shown and heard (%s)" % sounding())
+	# the favourites
+	await send(JOY_BUTTON_X)
+	for k in 2:
+		await send(RIGHT)
+	await send(JOY_BUTTON_X)
+	var favs: Array = s.favs.duplicate()
+	TestLib.eq(favs.size(), 2, "two favourites")
+	while main.tab != 0:
+		await send(L1)
+	TestLib.ok(await heard(under()) and favs.has(under()), "the favourites: one of them shown and heard (%s)" % sounding())
+	var gone := under()
+	await send(JOY_BUTTON_X)
+	TestLib.ok(not s.favs.has(gone) and s.favs.size() == 1, "X takes it off")
+	TestLib.ok(await heard(s.favs[0]), "and the one left is shown and heard (%s)" % sounding())
+	await send(JOY_BUTTON_X)
+	TestLib.eq(s.favs, [], "none left")
+	var before: int = main.theme_now
+	await send(R1)
+	await send(L1)
+	await frames(30)
+	TestLib.eq([main.items(), main.theme_now], [[], before], "an empty favourites tab changes nothing")
+	# the cycle tab keeps what is shown
+	while not main.on_cycle():
+		await send(L1)
+	before = main.theme_now
+	await frames(30)
+	TestLib.ok(await heard(before), "on the cycle tab the theme stays (%s)" % sounding())
+	# fast, in the middle of a morph: only where it stops counts
+	while main.tab != main.TAB_ALL:
+		await send(R1)
+	for k in 9:
+		await send(RIGHT)
+		await frames(2 + k % 3 * 9)
+	TestLib.ok(await heard(under()), "fast moves through morphs: the last one shown and heard (%s)" % sounding())
+	# the settings' THEME row, from the wizard and from a game
+	await send(JOY_BUTTON_Y)
+	TestLib.eq([main.state, main.ROWS[main.sel]], [main.SETTINGS, "THEME"], "Y: the settings, on THEME")
+	for k in 3:
+		await send(RIGHT)
+		TestLib.ok(await heard(s.theme), "settings from the wizard: THEME shown and heard (%s)" % sounding())
+	await send(B)
+	TestLib.ok(main.step == main.STEP_THEME and under() == s.theme, "back on the step, on that theme")
+	TestLib.ok(await heard(s.theme), "still heard (%s)" % sounding())
+	await play(Rules.ZEN)
+	await frames(60)
+	main.pause_game()
+	main.sel = 2
+	await send(A)
+	TestLib.eq([main.state, main.ROWS[main.sel]], [main.SETTINGS, "THEME"], "settings from the pause")
+	for k in 2:
+		await send(JOY_BUTTON_DPAD_LEFT)
+	await frames(60)
+	TestLib.eq([main.theme_now, main.view.theme, main.audio.style], [s.theme, s.theme, s.theme], "paused: the theme and the style changed")
+	await send(B)
+	TestLib.eq(main.state, main.PAUSE, "B: back to the pause")
+	await send(JOY_BUTTON_DPAD_UP)
+	await send(JOY_BUTTON_DPAD_UP)
+	await send(A)
+	await frames(60)
+	TestLib.eq(main.state, main.PLAY, "RESUME")
+	TestLib.ok(await heard(s.theme), "and playing on, heard (%s)" % sounding())
+	main.go_menu()
+	main.set_theme_now(0)
+	s.theme = 0
+	s.song = 0
+	await frames(3)
+
 
 func fill_meter() -> void:
 	main.ses.energy.reset()
@@ -503,6 +646,7 @@ func cycling() -> void:
 		await play(Rules.SPRINT)
 		await themed(want)
 		TestLib.eq([main.theme_now, main.view.theme, main.audio.theme, s.theme_at], [want, want, want, want], "EACH GAME")
+		TestLib.ok(await heard(want), "EACH GAME: and its music, in the cycle (%s)" % sounding())
 		TestLib.ok(main.state == main.READY or main.state == main.PLAY, "the game waited for it at most")
 	for mode in 5:
 		main.set_theme_now(Themes.COUNT - 2)
@@ -526,6 +670,8 @@ func cycling() -> void:
 			TestLib.ok(g.cur >= 0 and main.state == main.PLAY, "play goes on while it is loaded")
 			await themed(Themes.COUNT - 1 if k == 0 else 0)
 			TestLib.eq(main.view.theme, Themes.COUNT - 1 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
+			if k == 0 and mode == 0:
+				TestLib.ok(await heard(Themes.COUNT - 1), "EVERY 10: and its music (%s)" % sounding())
 			TestLib.ok(g.cur >= 0 and main.view.piece_mm.multimesh.visible_instance_count >= 4, "the piece is still drawn")
 			TestLib.ok(main.state == main.PLAY and not main.ses.busy(), "and play has not stopped")
 			await frames(40)

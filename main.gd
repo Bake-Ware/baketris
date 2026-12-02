@@ -36,6 +36,8 @@ var tab_t := 9.0                      # since it changed
 var picked := false                   # a theme was picked by hand since the last game began
 var rest_t := 0.0
 var rest_on := -1                     # the theme the cursor is resting on
+var tab_mem := {}                     # tab -> where its cursor was
+var theme_entry := -1                 # the picked theme when the THEME step was come to: B puts it back
 var theme_to := 0                     # the theme asked for (theme_now until it is loaded)
 var upcoming := -1                    # a cycle's next one
 var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
@@ -152,7 +154,7 @@ func set_theme_now(t: int, how := AT_ONCE) -> void:
 	theme_now = t
 	theme_to = t
 	settings.theme_at = t
-	audio.use_theme(t, how == GENTLY)
+	audio.use_theme(t, how != AT_ONCE)               # the style crosses on the bar line
 	if how == AT_ONCE:
 		view.set_theme(t)
 	else:
@@ -238,6 +240,7 @@ func go_menu() -> void:
 	state = MENU
 	view.menu_to = 1.0
 	demo = true
+	theme_entry = -1
 	audio.stop_music()
 	audio.want_layers = 0
 	ses.start(Rules.ZEN, int(Time.get_unix_time_from_system()))
@@ -265,8 +268,10 @@ func go_step(s: int) -> void:
 			sel = maxi(0, Settings.song_choices().find(settings.song))
 			_preview_song()
 		STEP_THEME:
+			if theme_entry < 0:
+				theme_entry = settings.theme
 			var l := tab_list(tab)
-			if not l.has(theme_to):
+			if on_cycle() or not l.has(_shown()):
 				tab = TAB_ALL
 			_to_theme()
 
@@ -288,17 +293,32 @@ func on_cycle() -> bool:
 	return tab == tabs().size() - 1
 
 
+## The theme the picture is on or going to: the cursor's, once it rests.
+func _shown() -> int:
+	return rest_on if rest_on >= 0 else theme_to
+
+
+## To another tab: the cursor lands where it was in it last (or on the theme that is shown, or the
+## first), and that theme is shown and heard at once.
 func change_tab(d: int) -> void:
+	if not on_cycle():
+		tab_mem[tab] = sel
 	tab = posmod(tab + d, tabs().size())
 	tab_t = 0.0
 	audio.play("tick", 0.5)
-	_to_theme()
+	var l := tab_list(tab)
+	if on_cycle() or l.is_empty():
+		sel = 0
+		return
+	var at := l.find(_shown())
+	sel = at if at >= 0 else clampi(tab_mem.get(tab, 0), 0, l.size() - 1)
+	take_choice()
 
 
-## The cursor on the theme that is on (or the list's first).
+## The cursor on the theme that is shown (or the list's first).
 func _to_theme() -> void:
 	var l := tab_list(tab)
-	sel = maxi(0, l.find(settings.theme if rest_on >= 0 else theme_to)) if l else 0
+	sel = maxi(0, l.find(_shown())) if l else 0
 
 
 func mark_favourite() -> void:
@@ -307,8 +327,10 @@ func mark_favourite() -> void:
 		return
 	var on := settings.favourite(l[sel])
 	audio.play("level" if on else "tick", 0.4)
-	if tab == 0:
+	if tab == 0:                               # taken off the list: the cursor is on another, shown
 		sel = clampi(sel, 0, maxi(0, settings.favs.size() - 1))
+		if not settings.favs.is_empty():
+			take_choice()
 	settings.save()
 
 
@@ -355,8 +377,22 @@ func step_on() -> void:
 func step_back() -> void:
 	var all := steps()
 	var i := all.find(step)
+	if step == STEP_THEME:
+		_restore_theme()
 	if i > 0:
 		go_step(all[i - 1])
+
+
+## B on the THEME step: the theme that was picked before it, shown and heard again.
+func _restore_theme() -> void:
+	if theme_entry < 0:
+		return
+	settings.theme = theme_entry
+	theme_entry = -1
+	rest_on = -1
+	picked = false
+	if theme_to != settings.theme or theme_now != settings.theme:
+		ask_theme(settings.theme)
 
 
 func start_game(m: int) -> void:
@@ -367,6 +403,7 @@ func start_game(m: int) -> void:
 	var th := cycle.start(settings.theme_cycle, settings.theme, theme_now, settings.theme_shuffle, picked)
 	picked = false
 	rest_on = -1
+	theme_entry = -1
 	if th != theme_now or theme_to != theme_now:
 		ask_theme(th)
 	state = READY
