@@ -292,9 +292,9 @@ func _listen(s: Seat) -> void:
 	s.landing_row.connect(func(i: Dictionary) -> void: _at(s, func() -> void: v._on_landing_row(i)))
 	s.blast_landed.connect(func(c: int, r: int) -> void: _at(s, func() -> void: v._on_landed(c, r)))
 	s.smashed.connect(func(i: Dictionary) -> void: _at(s, func() -> void: _smash(s, i)))
-	s.overdrive_entered.connect(func(_a: bool) -> void: _at(s, func() -> void: v._ring(Vector3(0, 10, 0), 16.0, 0.7, Color("ff5c3c"))))
+	s.overdrive_entered.connect(func(_a: bool) -> void: _at(s, func() -> void: v._ring(Vector3(0, 10, 0), 11.0, 0.7, Color("ff5c3c"))))
 	s.knocked_out.connect(func() -> void: _at(s, func() -> void:
-		v._ring(Vector3(0, 10, 0), 22.0, 1.0, color(s.index))
+		v._ring(Vector3(0, 10, 0), 13.0, 1.0, color(s.index))
 		for k in 60:
 			v._emit(v.sparks, Vector3(v.rng.randf_range(-5, 5), v.rng.randf_range(0, 20), 0), Vector3((v.rng.randf() - 0.5) * 8, 4 + v.rng.randf() * 10, v.rng.randf() * 6), 0.15, 0.9, color(s.index))))
 

@@ -12,6 +12,8 @@ It is the Baketris from the Rook Deck app, on its own and in 3D.
 | **MARATHON** | 150 lines, faster every ten. |
 | **SPRINT** | 40 lines against the clock. |
 | **ULTRA** | Two minutes. |
+| **VERSUS** | 2 to 8 players, people and CPUs, a well each. Last one standing takes the round; ROUNDS TO WIN takes the match. |
+| **SCORE ATTACK** | 2 to 8, side by side for a set TIME (1 to 10 minutes). Nobody is knocked out: topping out clears your stack and costs a fifth of your score. Highest score wins. |
 
 **Energy.** Every piece adds to the tube by the well, quicker pieces and forced drops a little more, clears by their
 kind; it fills more slowly the higher it is, and drains only after a pause of 1.5 s. CHARGED, SURGING, and full:
@@ -25,6 +27,36 @@ it in the others (without it, that drop just lets the meter drain).
 
 **Starting a game.** MODE, its options (Marathon: start level), MUSIC, THEME, play. What the cursor is on is picked,
 heard and shown; A goes on, B goes back, START plays at once with what is picked, Y opens the settings. It remembers.
+
+## Players at one table
+
+VERSUS and SCORE ATTACK go MODE, PLAYERS, MUSIC, THEME. On PLAYERS the controller that got there is P1 (on the Deck,
+its own controls); every other controller joins with A and leaves with B (the keyboard can stand in for one). P1 moves
+up and down the places: left and right make an empty place a CPU (EASY, NORMAL, HARD, BRUTAL) or empty again, and change
+the match's options under them (ROUNDS TO WIN, BLAST REACH, TIME). On their own place each player's left and right set
+their start level. A goes on, START plays at once: VS CPU is MODE VERSUS, A, START.
+
+Up to four wells stand in a row, five to eight in two rows. Each has its hold, next, meter and score; one theme (a cycle
+too: every ten lines of whoever has the most), one picture, one track whose layers follow the hottest meter, and one
+announcer, who calls the rounds, the match, who is out, the last two and who set a blast off. Each player's sounds come
+from where the well is.
+
+**The blast between wells.** A 4-line clear (or a landing that clears four) is a shockwave: the wells next to it have the
+top six rows of their stacks thrown hard, the ones after that the top two lightly (BLAST REACH: NEIGHBOURS; EVERYONE hits
+every well; OFF none). In VERSUS the four rows it cleared, and some of its own stack, fly over the walls into the wells
+beside it in its row: that is the attack, there is no other garbage. Everything lands again, in cells of a well, colours
+and count kept across the table; a hit player's piece waits until their well has settled (two seconds or so at most) and
+is lifted clear if blocks land where it was; rows that fill as it lands clear for that well's owner, and four set off its
+own blast, four in a row at most across the whole table. A streak in the blaster's colour runs to every well it hits.
+An OVERDRIVE smash shakes the neighbours lightly. Past 90 seconds a VERSUS round speeds everyone up a level every ten
+seconds, and past level 20 shortens the time to place a piece, so that every round ends.
+
+**CPUs.** They play with a person's presses: EASY is slow, makes mistakes and never hard-drops; NORMAL is steady and tries
+for 4-line clears; HARD is quicker and holds for the I; BRUTAL is fast, exact, holds its smash until it is worth it and aims
+it. Measured head to head (20 VERSUS rounds each): NORMAL beat EASY 16 times, HARD beat NORMAL 18, BRUTAL beat HARD 17.
+
+A controller that goes during a match pauses it: A on any controller not playing takes that place, Y lets a CPU play on.
+START pauses (the controller that paused has the menu).
 
 ## Controls
 
@@ -65,7 +97,7 @@ A new install compiles each theme's shaders the first time; the menu does that b
 
 ## Install on the Deck
 
-    tar xf baketris-deck-1.3.0.tar.gz && baketris/install.sh
+    tar xf baketris-deck-1.4.0.tar.gz && baketris/install.sh
 
 It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
 so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
@@ -88,15 +120,20 @@ Tests (headless, no display):
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
     godot --headless --path . -s tests/test_stems.gd                     # the stems: lengths, loops
     godot --headless --path . -s tests/test_music.gd                     # styles crossing, in real time
+    godot --headless --path . -s tests/test_table.gd                     # the blast across 2-8 wells
+    godot --headless --fixed-fps 60 --path . -s tests/test_multi.gd      # join screen, pads, rounds, SCORE ATTACK
+    godot --headless --fixed-fps 60 --path . -s tests/test_cpu.gd        # the CPU levels, head to head, eight for 10 min
 
-`tests/shots.gd`, `tests/perf.gd`, `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
+`tests/shots.gd`, `tests/perf.gd`, `tests/perf_mp.gd` (tables, all wells blasting at once), `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
 display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
 
 ## How it is put together
 
 - `core/`: `rules.gd` (rules.py, itself Game.java, in GDScript), `energy.gd`, `smash.gd`, `theme_cycle.gd`, `songs.gd`, `blast.gd` (Jolt bodies on the
-  physics server), `session.gd` (a game in play, no drawing), `settings.gd`, `bot.gd` (plays behind the menu and in the soak test)
-- `view/`: `board_view.gd`, `themes.gd` (the table), `themes_more.gd`, `themes_new.gd`, `themes_b1.gd` to `themes_b9.gd` (five each), `kit.gd`, `block_mesh.gd`,
+  physics server), `session.gd` (a game in play, no drawing), `settings.gd`, `bot.gd` (plays behind the menu and in the soak test);
+  for tables `seat.gd` (a player), `table.gd` (the match's wells and the blasts between them), `table_blast.gd` (their
+  physics, all wells in one space), `cpu.gd` (the CPU levels). `multi.gd`: the join screen, the match, the pads, the HUD.
+- `view/`: `board_view.gd`, `table_draw.gd` (a table's wells), `themes.gd` (the table), `themes_more.gd`, `themes_new.gd`, `themes_b1.gd` to `themes_b9.gd` (five each), `kit.gd`, `block_mesh.gd`,
   the shaders (`block_*`, `back_*`, `pass_*`; `morph.gdshader`). `ui/`: the HUD and menus. `audio/`: sound.
 - Renderer: Godot's Mobile (Vulkan), 2x MSAA, one shadowed sun, glow.
 
