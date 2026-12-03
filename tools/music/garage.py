@@ -18,13 +18,7 @@ STEMS = ["base", "bass2", "gtr2", "lead"]
 # root. Guitar: x a stab, m a muted chug.
 PATTERNS = {
     ("korobeiniki", "bass2"): ["r.rrorrfr.rrofaa", "r.rrr.orf.rrorra"],
-    ("mountain_king", "bass2"): ["rrorrrorrrorrroa", "r.rrorrrr.rrforr"],
-    ("minuet", "bass2"): ["r.rrf.o.rrfa", "r.orr.f.r.oa"],
-    ("ode_to_joy", "bass2"): ["rr.rr.rrof.rr.oa", "r.rrorr.r.rrofaa"],
     ("korobeiniki", "gtr2"): ["..x.m.x...xmm.x.", "..x.m.x..x.xm.xx"],
-    ("mountain_king", "gtr2"): ["x..x..x.x..x..x.", "x..xmmx.x..xmmxx"],
-    ("minuet", "gtr2"): ["..x.m.x.m.x.", "x..xm.x..xmx"],
-    ("ode_to_joy", "gtr2"): ["..xm..xm..xm..xx", "x..x..xmx..x.mx."],
 }
 
 DEFAULT = {

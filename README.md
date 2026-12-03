@@ -141,7 +141,7 @@ display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
 
 Everything is synthesised here; nothing is taken from any game.
 
-- **Music** (`tools/make_music.py`, `tools/music/`; numpy, ffmpeg): twelve melodies, each arranged and synthesised in
+- **Music** (`tools/make_music.py`, `tools/music/`; numpy, ffmpeg): the songs, each arranged and synthesised in
   sixty-five styles, one a theme: its own instruments, kit, playing and room (`styles.py`, `styles_more.py`; GARAGE, the
   grunge, is `garage.py`). Each of those is four stems, the base the same length in every style of a song, the others that
   long or exactly half of it: `base` always plays; CHARGED adds `bass2`, SURGING `gtr2`, OVERDRIVE `lead`, on bar lines with a 120 ms fade, sample-locked
@@ -154,23 +154,9 @@ Everything is synthesised here; nothing is taken from any game.
 
 ### The songs
 
-All in the public domain: traditional, or published before 1929 by composers who died before 1929. The notes were
-written out here by hand (`tools/music/songs.py`); no MIDI, sheet-music files or recordings were used.
-
-| Song | Composer | First published | Why it is free |
-|---|---|---|---|
-| Korobeiniki | Russian folk song | 19th century (words: N. Nekrasov, 1861) | traditional |
-| In the Hall of the Mountain King | Edvard Grieg (d. 1907) | 1875 (Peer Gynt; published 1888) | composer died 1907 |
-| Minuet in G | Christian Petzold (d. 1733) | c. 1725 | composer died 1733 |
-| Ode to Joy | Ludwig van Beethoven (d. 1827) | 1824 | composer died 1827 |
-| Drunken Sailor | sea shanty | sung by the 1830s | traditional |
-| Can-can (Infernal Galop) | Jacques Offenbach (d. 1880) | 1858 | composer died 1880 |
-| Rondo alla Turca | W. A. Mozart (d. 1791) | 1784 | composer died 1791 |
-| Für Elise | Ludwig van Beethoven (d. 1827) | 1867 (written 1810) | composer died 1827 |
-| Swan Lake, scene | P. I. Tchaikovsky (d. 1893) | 1877 | composer died 1893 |
-| The Entertainer | Scott Joplin (d. 1917) | 1902 | published before 1929, composer died 1917 |
-| Greensleeves | English ballad | registered 1580 | traditional |
-| The Irish Washerwoman | Irish jig | in print by the 1790s | traditional |
+KOROBEINIKI, a Russian folk song of the 19th century (words: N. Nekrasov, 1861), in the public domain. The notes
+were written out here by hand (`tools/music/songs.py`); no MIDI, sheet-music files or recordings were used. (Until 1.5
+there were eleven more, all public domain; they went to make the game smaller.)
 
 ## Licences
 

@@ -108,20 +108,21 @@ func wizard() -> void:
 	await send(A)
 	TestLib.eq(main.step, main.STEP_MUSIC, "then the music")
 	TestLib.ok(main.audio.playing() and main.audio.song == 0, "the song under the cursor plays")
+	TestLib.eq(Settings.song_choices(), range(Songs.count()) + [Settings.CYCLE, Settings.MUSIC_OFF], "the songs, CYCLE and OFF")
+	for i in range(1, Songs.count()):
+		await send(DOWN)
+		TestLib.ok(main.audio.playing() and main.audio.song == i and s.song == i, "and the next as it moves")
 	await send(DOWN)
-	TestLib.ok(main.audio.playing() and main.audio.song == 1 and s.song == 1, "and the next as it moves")
-	main.sel = Settings.song_choices().size() - 2
+	TestLib.ok(s.song == Settings.CYCLE and main.audio.playing(), "CYCLE plays one of them")
 	await send(DOWN)
 	TestLib.ok(s.song == Settings.MUSIC_OFF and not main.audio.playing(), "OFF is silent")
 	await send(JOY_BUTTON_DPAD_UP)
-	TestLib.ok(s.song == Settings.SHUFFLE and main.audio.playing(), "SHUFFLE plays one of them")
-	await send(JOY_BUTTON_DPAD_UP)
 	TestLib.eq(s.song, Settings.CYCLE, "CYCLE")
-	main.sel = 2
+	main.sel = Songs.count() - 1
 	main.take_choice()
 	await send(A)
 	TestLib.eq(main.step, main.STEP_THEME, "then the theme")
-	TestLib.ok(main.audio.playing() and main.audio.song == 2, "the music plays on")
+	TestLib.ok(main.audio.playing() and main.audio.song == Songs.count() - 1, "the music plays on")
 	main.tab = main.TAB_ALL
 	main.sel = 0
 	await send(DOWN)
@@ -134,7 +135,7 @@ func wizard() -> void:
 	await send(B)
 	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
 	TestLib.eq([s.theme, main.theme_to], [0, 0], "B on THEME: the theme picked before it is back")
-	TestLib.eq(main.sel, 2, "to what was picked")
+	TestLib.eq(main.sel, Songs.count() - 1, "to what was picked")
 	s.theme = 3                                     # (picked as it was, for what follows)
 	main.set_theme_now(3)
 	await send(B)
@@ -148,12 +149,12 @@ func wizard() -> void:
 	for k in 4:
 		await send(A)
 	await themed(3)
-	TestLib.eq([main.state, main.ses.game.mode, main.ses.game.level, main.view.theme, main.audio.song], [main.READY, Rules.MARATHON, 9, 3, 2], "A, A, A, A: again, as it was")
+	TestLib.eq([main.state, main.ses.game.mode, main.ses.game.level, main.view.theme, main.audio.song], [main.READY, Rules.MARATHON, 9, 3, Songs.count() - 1], "A, A, A, A: again, as it was")
 	TestLib.ok(absf(main.ses.game.gravity_ms() - 1000.0 * pow(0.8 - 8 * 0.007, 8)) < 0.001, "at level 9's speed")
 	var f := Settings.new()
 	f.path = s.path
 	f.load_file()
-	TestLib.eq([f.mode, f.start_level, f.song, f.theme], [Rules.MARATHON, 9, 2, 3], "remembered on disk")
+	TestLib.eq([f.mode, f.start_level, f.song, f.theme], [Rules.MARATHON, 9, Songs.count() - 1, 3], "remembered on disk")
 	main.go_menu()
 	await send(A)
 	await send(A)
@@ -371,7 +372,7 @@ func picker() -> void:
 	var L1 := JOY_BUTTON_LEFT_SHOULDER
 	var RIGHT := JOY_BUTTON_DPAD_RIGHT
 	var DOWN := JOY_BUTTON_DPAD_DOWN
-	s.song = 1
+	s.song = mini(1, Songs.count() - 1)
 	s.favs = []
 	main.mode = Rules.BAKETRIS
 	main.set_theme_now(0)

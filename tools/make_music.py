@@ -1,4 +1,4 @@
-"""Baketris's music. Twelve public-domain melodies (tools/music/songs.py), each arranged and
+"""Baketris's music. The melodies (tools/music/songs.py), each arranged and
 synthesised in sixty-five styles, one a theme (styles.py, styles_more.py; GARAGE's is garage.py),
 and each of those in four loop-aligned stems, the added three going once through the song:
 
@@ -7,7 +7,7 @@ and each of those in four loop-aligned stems, the added three going once through
 
     python3 tools/make_music.py [styles|all] [songs|all]      # needs numpy and ffmpeg; JOBS=8
     python3 tools/make_music.py measure [styles|all] [songs|all]   # measures what is there
-    python3 tools/make_music.py garage/minuet,neon/rondo       # just these
+    python3 tools/make_music.py garage/korobeiniki,neon/korobeiniki       # just these
 
 Writes assets/music/<style>/<song>_<stem>.ogg and assets/music/report.json."""
 

@@ -515,7 +515,7 @@ func _process(dt: float) -> void:
 		var pos := place() + AudioServer.get_time_since_last_mix()
 		if pos < last_pos - 1.0:
 			loops += 1
-			if cycle and loops >= 2:
+			if cycle and loops >= 2 and Songs.count() > 1:
 				start_song((song + 1) % Songs.count())
 				return
 		last_pos = pos

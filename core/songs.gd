@@ -4,17 +4,6 @@ extends RefCounted
 
 const LIST := [
 	["korobeiniki", "KOROBEINIKI", 16, 4],
-	["mountain_king", "MOUNTAIN KING", 16, 4],
-	["minuet", "MINUET IN G", 32, 3],
-	["ode_to_joy", "ODE TO JOY", 32, 4],
-	["drunken_sailor", "DRUNKEN SAILOR", 16, 4],
-	["can_can", "CAN-CAN", 16, 4],
-	["rondo", "RONDO ALLA TURCA", 16, 4],
-	["fur_elise", "FÜR ELISE", 16, 3],
-	["swan_lake", "SWAN LAKE", 16, 4],
-	["entertainer", "THE ENTERTAINER", 16, 4],
-	["greensleeves", "GREENSLEEVES", 16, 2],
-	["washerwoman", "IRISH WASHERWOMAN", 16, 2],
 ]
 const STEMS := ["base", "bass2", "gtr2", "lead"]
 ## The themes' music styles, by theme (directories of assets/music).

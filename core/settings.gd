@@ -5,7 +5,7 @@ extends RefCounted
 const PATH := "user://baketris.json"
 const ARRS := [0, 8, 16, 25, 33, 50, 66, 83, 100]
 const SDFS := [5, 10, 20, 40, 41]
-const SHUFFLE := 100               # a song setting past the songs: these
+const SHUFFLE := 100               # a song setting past the songs: these (SHUFFLE no longer offered: a saved one is CYCLE)
 const CYCLE := 101
 const MUSIC_OFF := 102
 
@@ -48,7 +48,7 @@ static var RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake
 
 static func song_choices() -> Array:
 	var a := range(Songs.count())
-	a.append_array([CYCLE, SHUFFLE, MUSIC_OFF])
+	a.append_array([CYCLE, MUSIC_OFF])
 	return a
 
 static func song_label(i: int) -> String:
@@ -93,8 +93,10 @@ func load_file() -> void:
 		song = [SHUFFLE, CYCLE, MUSIC_OFF][clampi(int(d.song) - 4, 0, 2)]
 	if not d.has("ver") or d.ver < 3:                      # before 1.3 the shake's top was 2
 		shake = [0, 1, 3][clampi(shake, 0, 2)]
-	if song >= Songs.count() and song < SHUFFLE:
+	if song >= Songs.count() and song < SHUFFLE:          # a song that has gone (1.5 kept one of twelve)
 		song = 0
+	if song == SHUFFLE:
+		song = CYCLE
 	favs = []
 	if d.get("favs") is Array:
 		for v: Variant in d.favs:

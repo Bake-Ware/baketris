@@ -69,7 +69,7 @@ func styles() -> void:
 	a.use_theme(5, true)
 	await wait(0.2)
 	TestLib.ok(not a.playing(), "a theme change does not start stopped music")
-	a.start_song(1)
+	a.start_song(Songs.count() - 1)
 	TestLib.eq(a.style, 5, "the next song starts in the new style")
 	a.stop_music()
 
