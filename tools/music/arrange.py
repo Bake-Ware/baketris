@@ -54,7 +54,7 @@ class Ctx:
     def bars(self):
         n = self.s.passes * self.s.nbars
         for i in range(n):
-            yield i, i % self.s.nbars, 0 if i < n / 2 else 1
+            yield i, i % self.s.nbars, self.s.sec(i)
 
     def wants(self, p, i, sec):
         w = p.get("when", "all")
@@ -173,13 +173,12 @@ def bass(c, p, ch, bar, frac, chord, scale, low):
 def melody(c, p):
     s = c.s
     out = []
-    half = s.passes * s.nbars / 2
     for ps in range(s.passes):
         t8 = 0
         for m, ln in s.mel:
             bar = int(t8 // s.bar8)
             i = ps * s.nbars + bar
-            sec = 0 if i < half else 1
+            sec = s.sec(i)
             if m and c.wants(p, i, sec):
                 pos = (ps * s.nbars * s.bar8 + t8) * 2
                 frac = (t8 % s.bar8) / s.bar8
@@ -240,7 +239,8 @@ def play(c, p):
     n = c.s.n
     buf = np.zeros(n)
     insts = p["inst"] if isinstance(p["inst"], tuple) else (p["inst"],)
-    for a, ln, m, v, *_ in events(c, p):
+    for a, ln, m, v, bar, *_ in events(c, p):
+        v *= c.s.dyn[bar % c.s.nbars]                         # a verse quieter than its chorus
         for inst in insts:
             S.add(buf, a, S.note(inst, m, ln, int(round(np.clip(v, 0.1, 1) * 8))))
     return buf / S.rms_on(buf) * 0.1
@@ -289,7 +289,9 @@ def drums(c, d):
     pats = d.get({34: "p34", 68: "p68"}.get(s.meter, "p44"), None) or {k: (adapt(v[0], s),) + tuple(v[1:]) for k, v in d["p44"].items()}
     fills = d.get("fill", {})
     for i in range(tot):
-        thin = i < tot // 8 + 1 and s.passes * s.nbars >= 12
+        thin = i < tot // 8 + 1 and s.passes * s.nbars >= 12 and not s.sections
+        thin = thin or (s.sections and s.sec(i) == 0)          # a verse: the kit's lighter parts rest
+        dyn = s.dyn[i % s.nbars]
         last = (i + 1) % 4 == 0
         use = dict(pats)
         if last and fills:
@@ -305,10 +307,11 @@ def drums(c, d):
                     continue
                 at = c.at(i, j)
                 buf = l.setdefault((name, pn, gain), np.zeros(n))
-                S.add(buf, at, S.drum(name) * VEL.get(ch, 0.75))
+                S.add(buf, at, S.drum(name) * VEL.get(ch, 0.75) * dyn)
                 if name in d.get("ducks", ("kick", "kick808", "kick909", "boomkick")):
                     c.kicks.append(at)
-        if d.get("crash") and (i == 0 or i == tot // 2):
+        into = s.sections and s.sec(i) == 1 and s.sec(i - 1) == 0      # into a chorus
+        if d.get("crash") and ((i == 0 or i == tot // 2) if not s.sections else into):
             buf = l.setdefault((d["crash"], 0.3, -15), np.zeros(n))
             S.add(buf, c.at(i, 0), S.drum(d["crash"]))
     dry = np.zeros((n, 2))

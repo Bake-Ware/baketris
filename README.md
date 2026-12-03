@@ -154,9 +154,20 @@ Everything is synthesised here; nothing is taken from any game.
 
 ### The songs
 
-KOROBEINIKI, a Russian folk song of the 19th century (words: N. Nekrasov, 1861), in the public domain. The notes
-were written out here by hand (`tools/music/songs.py`); no MIDI, sheet-music files or recordings were used. (Until 1.5
-there were eleven more, all public domain; they went to make the game smaller.)
+Three, each in all sixty-five styles (the MUSIC step and the SONG setting: the three, CYCLE, OFF):
+
+| Song | | Key, metre, tempo | Form (one loop) |
+|---|---|---|---|
+| KOROBEINIKI | Russian folk song, 19th century (words: N. Nekrasov, 1861); public domain | A minor, 4/4, 138 | 8 bars, twice: 28 s |
+| VICTORY LAP | an original composition written for this game (2026) | D major, 6/8, dotted crotchet 64 | verse 8 bars, chorus 8, chorus again higher 8: 45 s |
+| UNDERTOW | an original composition written for this game (2026) | D minor, 4/4, 72 | verse 8 bars, chorus 8: 53 s |
+
+VICTORY LAP is a slow stadium anthem: a verse on keys that climbs, then a big plain chorus in long notes, its harmony
+line (the OVERDRIVE layer) the stacked guitars. UNDERTOW is slow and heavy: drowsy verses on a wobbling clean guitar over
+a creeping bass, chords a little wrong for the key, then a thick distorted chorus. Their melodies and chords are new,
+written here (`tools/music/songs.py`); they take a kind of music, not anybody's song. KOROBEINIKI's notes were written out
+here by hand; no MIDI, sheet-music files or recordings were used. (Until 1.5 there were eleven more public-domain songs;
+they went to make the game smaller.)
 
 ## Licences
 

@@ -1,9 +1,12 @@
 class_name Songs
 extends RefCounted
 ## The songs (tools/music/songs.py made them): file, title, bars in the loop, beats a bar.
+## KOROBEINIKI (folk); VICTORY LAP and UNDERTOW were written for the game (1.5).
 
 const LIST := [
 	["korobeiniki", "KOROBEINIKI", 16, 4],
+	["victory_lap", "VICTORY LAP", 24, 2],
+	["undertow", "UNDERTOW", 16, 4],
 ]
 const STEMS := ["base", "bass2", "gtr2", "lead"]
 ## The themes' music styles, by theme (directories of assets/music).

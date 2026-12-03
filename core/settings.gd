@@ -95,6 +95,8 @@ func load_file() -> void:
 		shake = [0, 1, 3][clampi(shake, 0, 2)]
 	if song >= Songs.count() and song < SHUFFLE:          # a song that has gone (1.5 kept one of twelve)
 		song = 0
+	if d.get("ver", 0) < 4 and song >= 1 and song < SHUFFLE:          # before 1.5 these were other songs, now gone
+		song = 0
 	if song == SHUFFLE:
 		song = CYCLE
 	favs = []
@@ -109,7 +111,7 @@ func load_file() -> void:
 				bests[i] = maxi(0, int(d.bests[i]))
 
 func save() -> bool:
-	var d := {"ver": 3, "bests": bests, "favs": favs}
+	var d := {"ver": 4, "bests": bests, "favs": favs}
 	for k: String in KEYS:
 		d[k] = get(k)
 	var tmp := path + ".tmp"

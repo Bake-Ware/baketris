@@ -188,6 +188,8 @@ def root_at(s, bar, frac):
 
 
 def base_stem(s, rng):
+    if s.sections:
+        return base_sections(s, rng)
     n, e8 = s.n, s.e8
     nb = len(s.roots)
     intro = min(4, nb // 2) if s.passes > 1 else 0
@@ -245,6 +247,123 @@ def base_stem(s, rng):
     mix += pan(ldn, 0.0) * 0.150 + pan(np.roll(ldn, e), -0.6) * 0.030 + pan(np.roll(ldn, 2 * e), 0.6) * 0.017
     mix += room(ldn, rng, 0.5, 4000) * 0.014
     mix += pan(norm(bassx), 0.0) * 0.150
+    dr = pan(kick, 0) * 0.62 + pan(snr, 0.05) * 0.40 + pan(hat, 0.45) * 0.14
+    dr += np.stack([crash, np.roll(crash, 300)], 1) * 0.12
+    dr += room(snr + kick * 0.12, rng, 0.34, 5000) * 0.085
+    mix += dr
+    return mix, kicks
+
+
+def wobble(m, n):
+    """A clean string with a slow, wide waver: the verse guitar of a song played drowsy."""
+    key = ("wob", m, n)
+    if key not in _notes:
+        t = np.arange(n) / SR
+        f = mtof(m) * (1 + 0.011 * np.sin(2 * np.pi * 1.6 * t - 1.2))
+        y = saw(f, n) * 0.5 + saw(f * 1.0021, n) * 0.35 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.6
+        _notes[key] = eq(y, [(20, -40), (90, -6), (200, 0), (1800, -2), (3500, -14), (8000, -40), (24000, -80)]) * env(n, 0.006, n * 0.9, 0.05, 1.1, 0.25)
+    return _notes[key]
+
+
+def base_sections(s, rng):
+    """A song in verses and choruses (1.5's): the chorus is GARAGE as it always was (ringing power
+    chords, chugs between, eighths on the bass, the melody on a driven lead); the verse is quieter
+    and its own: keys (the melody on piano over broken chords, the guitars out), or a wobble (the
+    melody on a gentler guitar, chords picked one string at a time with a slow waver, the bass
+    creeping into the next bar)."""
+    n, e8 = s.n, s.e8
+    nb = s.nbars
+    keys, wob_ = s.verse == "keys", s.verse == "wobble"
+    lead, lead2, leadv, pno, arp, bass, kick, snr, hat, crash = (np.zeros(n) for _ in range(10))
+    gl, gr = np.zeros(n), np.zeros(n)
+    t8 = 0
+    for m, ln in s.mel:
+        b = int(t8 // s.bar8)
+        if m:
+            at = int(round(t8 * e8))
+            d = s.dyn[b]
+            if s.sec(b) == 1:
+                add(lead, at, ring(m, int(ln * e8), 0.0025, 0.92, 1.3, 0.007 if ln >= 3 else 0.0) * d)
+                add(lead2, at, ring(m - 12, int(ln * e8), 0.003, 0.92, 1.3) * d)
+            elif keys:
+                add(pno, at, S_.note("piano", m, int(ln * e8 * 1.15), 7) * d)
+            else:
+                add(leadv, at, ring(m, int(ln * e8), 0.0018, 0.95, 0.9, 0.012) * d)
+        t8 += ln
+    kicks = []
+    k_s = kick_sound(rng)
+    s_s = [snare_sound(rng) for _ in range(3)]
+    h_s = [hat_sound(rng, 0.05) for _ in range(4)]
+    for b in range(nb):
+        bs = b * s.bar8 * e8
+        chorus = s.sec(b) == 1
+        d = s.dyn[b]
+        if chorus and s.sec(b - 1) == 0:
+            add(crash, bs, crash_sound(rng))
+        chord, scale, low = s.harmony(b, 0)
+        for k in range(s.bar8):
+            at = bs + k * e8
+            root = root_at(s, b, k / s.bar8)
+            low_k = s.harmony(b, k / s.bar8)[2]
+            if chorus:
+                if k in s.rings or s.chug[k]:
+                    nxt = next((j for j in range(k + 1, s.bar8) if j in s.rings or s.chug[j]), s.bar8)
+                    for buf, det, off in ((gl, 0.0020, 0), (gr, -0.0024, int(0.009 * SR))):
+                        for iv, g in ((0, 1.0), (7, 0.8), (12, 0.55)):
+                            x = ring(root + iv, e8 * (nxt - k), det, 0.95, 1.0) if k in s.rings else muted(root + iv, e8) * 1.25
+                            add(buf, at + off + int(rng.integers(0, 90)), x * g)
+                add(bass, at, (ring(root, e8, 0.001, 0.86, 2.0) * 0.6 + np.sin(2 * np.pi * mtof(root) * np.arange(e8) / SR) * env(e8, 0.003, e8 * 0.86, 0.012, 2.0, 0.5) * 0.8))
+            else:
+                # the verse's chords: one note at a time, the bar's tones up and down
+                tones = sorted(nearest(pc, 57) for pc in low_k)
+                tones = tones + [tones[0] + 12]
+                order = [0, 1, 2, 3, 2, 1, 2, 1][k % 8] if s.bar8 == 8 else [0, 1, 2, 3, 2, 1][k % 6]
+                m = tones[order % len(tones)]
+                if keys:
+                    add(pno, at, S_.note("piano", m - (12 if k == 0 else 0), int(e8 * (3 if k == 0 else 1.6)), 5 if k else 6) * 0.55 * d)
+                else:
+                    add(arp, at, wobble(m + 12 if order == 3 else m, int(e8 * 1.8)) * d)
+                # the bass: the root held, and (a wobble) creeping a step into the next bar
+                if k == 0:
+                    add(bass, at, (np.sin(2 * np.pi * mtof(root) * np.arange(e8 * 3) / SR) * env(e8 * 3, 0.006, e8 * 2.7, 0.05, 1.2, 0.4)) * 0.9 * d)
+                elif wob_ and k >= s.bar8 - 2:
+                    nr = s.roots[(b + 1) % nb]
+                    step = [q for q in range(nr - 2, nr + 3) if q != nr and (q % 12 in scale or k == s.bar8 - 1)]
+                    q = min(step, key=lambda q: abs(q - (root if k == s.bar8 - 2 else nr))) if step else root
+                    add(bass, at, np.sin(2 * np.pi * mtof(q) * np.arange(e8) / SR) * env(e8, 0.006, e8 * 0.8, 0.03, 1.5, 0.5) * 0.8 * d)
+            kk, ss = k in s.kicks, k in s.snares
+            if not chorus and keys:
+                kk, ss = k == 0 and b % 2 == 1, False           # the verse: a heartbeat, no snare
+            if kk:
+                add(kick, at, k_s * (0.75 + 0.25 * d))
+                kicks.append(at)
+            if ss:
+                add(snr, at, s_s[int(rng.integers(0, 3))] * (0.92 + 0.08 * rng.random()) * (0.6 if not chorus else 1.0))
+            if chorus or wob_:
+                add(hat, at, h_s[int(rng.integers(0, 4))] * (0.9 if k % 2 else 0.55) * (0.6 if not chorus else 1.0))
+                if chorus and s.bar8 == 8:                       # double time over a slow beat
+                    add(hat, at + e8 // 2, h_s[int(rng.integers(0, 4))] * 0.35)
+    dk = duck(kicks, n, 0.45, 0.11)
+    g1, g2 = amp(gl, 9.0), amp(gr, 8.2)
+    ld = amp(lead, 4.0) + 0.55 * amp(lead2 + lead * 0.0001, 4.0)
+    ld = eq(ld, [(20, -40), (180, -10), (300, 0), (24000, 0)])
+    e = int(SR * 60 / s.bpm * 0.75)
+    bassx = eq(drive(bass * 0.6, 2.2), [(20, -30), (36, -6), (50, 0), (140, 1), (500, -2), (900, 0), (1800, -8), (4000, -30), (24000, -80)]) * dk
+    on = lambda x: x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * np.sqrt(np.mean(np.abs(x) > np.max(np.abs(x)) * 0.02))
+    mix = pan(on(g1), -0.75) * 0.125 + pan(on(g2), 0.75) * 0.125
+    ldn = on(ld)
+    mix += pan(ldn, 0.0) * 0.150 + pan(np.roll(ldn, e), -0.6) * 0.030 + pan(np.roll(ldn, 2 * e), 0.6) * 0.017
+    mix += room(ldn, rng, 0.5, 4000) * 0.014
+    if keys:
+        pn = eq(pno, [(20, -40), (70, -6), (150, 0), (3000, 0), (9000, -6), (24000, -30)])
+        pn = on(pn)
+        mix += pan(pn, -0.1) * 0.150 + room(pn, rng, 1.2, 6000) * 0.035
+    else:
+        lv = on(eq(amp(leadv, 2.2), [(20, -40), (180, -10), (300, 0), (24000, 0)]))
+        mix += S_.chorus(lv, 0.004, 0.7) * 0.105 + room(lv, rng, 1.0, 4500) * 0.03
+        ar = on(amp(arp, 1.6))
+        mix += S_.chorus(ar, 0.006, 0.9) * 0.085 + room(ar, rng, 1.4, 4000) * 0.035
+    mix += pan(on(bassx), 0.0) * 0.150
     dr = pan(kick, 0) * 0.62 + pan(snr, 0.05) * 0.40 + pan(hat, 0.45) * 0.14
     dr += np.stack([crash, np.roll(crash, 300)], 1) * 0.12
     dr += room(snr + kick * 0.12, rng, 0.34, 5000) * 0.085
@@ -439,4 +558,11 @@ def stems(s):
     base, kicks = base_stem(s, rng)
     one = s.once()
     kicks = [bs + k * s.e8 for _, _, bs in slots(one) for k in s.kicks]
-    return arrange.finish({"base": base, "bass2": bass2_stem(one, rng, kicks), "gtr2": gtr2_stem(one, rng), "lead": lead_stem(one, rng)})
+    out = {"base": base, "bass2": bass2_stem(one, rng, kicks), "gtr2": gtr2_stem(one, rng), "lead": lead_stem(one, rng)}
+    if s.sections:                                        # the added parts too: softer in a verse
+        g = np.repeat(np.array(s.dyn, float), s.bar8 * s.e8)[:one.n]
+        k = int(0.08 * SR)
+        g = np.convolve(np.concatenate([g[-k:], g, g[:k]]), np.ones(k) / k, "same")[k:-k]
+        for kk in ("bass2", "gtr2", "lead"):
+            out[kk] = out[kk] * g[:, None]
+    return arrange.finish(out)

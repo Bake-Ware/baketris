@@ -627,7 +627,7 @@ func test_settings() -> void:
 	b.path = a.path
 	b.load_file()
 	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 19 and b.smash_all and b.cycle_from == 3 and b.favs == [4, 5] and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
-	for old: Array in [[2, mini(2, Songs.count()) if Songs.count() > 2 else 0], [4, Settings.CYCLE], [5, Settings.CYCLE], [6, Settings.MUSIC_OFF]]:
+	for old: Array in [[2, 0], [4, Settings.CYCLE], [5, Settings.CYCLE], [6, Settings.MUSIC_OFF]]:
 		var of := FileAccess.open(a.path, FileAccess.WRITE)
 		of.store_string('{"song": %d}' % old[0])
 		of.close()
@@ -635,7 +635,7 @@ func test_settings() -> void:
 		o.path = a.path
 		o.load_file()
 		TestLib.eq(o.song, old[1], "a 1.1 file's song")
-	for old: Array in [[11, 0], [5, 0 if Songs.count() <= 5 else 5], [Settings.SHUFFLE, Settings.CYCLE], [Settings.CYCLE, Settings.CYCLE], [Settings.MUSIC_OFF, Settings.MUSIC_OFF]]:
+	for old: Array in [[11, 0], [1, 0], [2, 0], [Settings.SHUFFLE, Settings.CYCLE], [Settings.CYCLE, Settings.CYCLE], [Settings.MUSIC_OFF, Settings.MUSIC_OFF]]:
 		var of := FileAccess.open(a.path, FileAccess.WRITE)
 		of.store_string('{"ver": 3, "song": %d}' % old[0])
 		of.close()
@@ -643,6 +643,14 @@ func test_settings() -> void:
 		o.path = a.path
 		o.load_file()
 		TestLib.eq(o.song, old[1], "a 1.4 file's song %d: a song that has gone is KOROBEINIKI, SHUFFLE is CYCLE" % old[0])
+	for k in Songs.count():                              # a 1.5 file's songs stay what they are
+		var nf := FileAccess.open(a.path, FileAccess.WRITE)
+		nf.store_string('{"ver": 4, "song": %d}' % k)
+		nf.close()
+		var o := Settings.new()
+		o.path = a.path
+		o.load_file()
+		TestLib.eq(o.song, k, "a 1.5 file's song " + Songs.title(k))
 	var f := FileAccess.open(a.path, FileAccess.WRITE)
 	f.store_string('{"das": 99999, "theme": "x", "bests": [1, "y"], "ghost": 3, "favs": [2, 2, -1, "q", 9999, 7]}')
 	f.close()
