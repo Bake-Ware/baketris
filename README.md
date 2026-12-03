@@ -97,7 +97,7 @@ A new install compiles each theme's shaders the first time; the menu does that b
 
 ## Install on the Deck
 
-    tar xf baketris-deck-1.4.0.tar.gz && baketris/install.sh
+    tar xf baketris-deck-1.5.0.tar.gz && baketris/install.sh
 
 It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
 so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
