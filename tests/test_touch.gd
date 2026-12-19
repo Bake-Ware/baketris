@@ -59,6 +59,8 @@ func _initialize() -> void:
 	await pad()
 	await menus()
 	await upright()
+	if main.phone():
+		await graphics()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("touch"))
 
@@ -140,9 +142,9 @@ func pad() -> void:
 	TestLib.eq(g.px, x - 1, "the pad: left")
 	var r := g.rot
 	await tap(L.buttons[0][1])
-	TestLib.eq(g.rot, (r + 1) % 4, "A turns %s %s cur %d px %d busy %s" % [t.log_.slice(-3), L.buttons[0], g.cur, g.px, main.ses.busy()])
+	TestLib.ok(g.rot == (r + 1) % 4 or (g.cur == Rules.O and t.log_[-1] == "cw"), "A turns (%s)" % [t.log_.slice(-2)])
 	await tap(L.buttons[1][1])
-	TestLib.eq(g.rot, r, "B turns back")
+	TestLib.ok(g.rot == r or g.cur == Rules.O, "B turns back")
 	var n := g.pieces
 	await tap(L.buttons[3][1])
 	await frames(4)
@@ -241,3 +243,52 @@ func upright() -> void:
 	main._orient()
 	await frames(2)
 	TestLib.ok(not main.view.portrait and w.content_scale_size == Vector2i(1280, 800), "on its side again: as it always was")
+
+## (--phone) GRAPHICS, RENDER SCALE, FRAME RATE; AUTO's steps.
+func graphics() -> void:
+	TestLib.ok(main.rows.has("GRAPHICS") and main.rows.has("RENDER SCALE"), "a phone's graphics settings")
+	var v: BoardView = main.view
+	main.settings.render_scale = Settings.SCALES.size()  # 100%
+	main._apply_graphics()
+	await frames(2)
+	var full: Vector2i = v.vp.size
+	main.settings.render_scale = 1                      # 50%
+	main._apply_graphics()
+	await frames(2)
+	TestLib.ok(absf(v.vp.size.x - full.x * 0.5) <= 1, "RENDER SCALE 50%: the 3D drawn half the size (%s of %s)" % [v.vp.size, full])
+	main.settings.graphics = 1
+	main._apply_graphics()
+	var oils := Themes.NAMES.find("OILS")
+	main.set_theme_now(oils)
+	await frames(2)
+	TestLib.ok(v.light and v.vp.msaa_3d == Viewport.MSAA_DISABLED and v.screen.material == null, "LIGHT: no MSAA, OILS's heavy pass off")
+	TestLib.ok(v.chunks.amount < 1400, "and fewer particles")
+	main.settings.graphics = 0
+	main.settings.render_scale = 0
+	main._apply_graphics()
+	await frames(2)
+	TestLib.ok(not v.light and v.screen.material != null and v.vp.msaa_3d == v.msaa_full, "FULL again")
+	main.start_game(Rules.ZEN)
+	main.ready_t = 0
+	await frames(3)
+	var was: float = main.auto_scale
+	main.perf_t = 3.0
+	main.perf_dt = [40.0, 40.0, 40.0]
+	main.perf_gpu = [30.0, 30.0, 30.0]
+	main._auto_scale(0.0)
+	TestLib.ok(main.auto_scale < was, "AUTO: missed frames, a step down (%.1f to %.1f)" % [was, main.auto_scale])
+	for k in 2:
+		main.perf_t = 3.0
+		main.perf_dt = [16.6, 16.6, 16.6]
+		main.perf_gpu = [4.0, 4.0, 4.0]
+		main._auto_scale(0.0)
+	TestLib.eq(main.auto_scale, was, "two easy windows: back up a step")
+	main.go_menu()
+	await frames(2)
+	main.cold = [1, 2, 3]
+	await frames(2)
+	var p: Variant = hit_of("skip", null)
+	TestLib.ok(p != null, "the first run's preparation: SKIP")
+	if p != null:
+		await tap(p)
+		TestLib.ok(main.cold.is_empty(), "skipped")

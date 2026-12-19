@@ -96,6 +96,8 @@ func _ready() -> void:
 	add_child(touch)
 	if Touch.available():
 		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if OS.get_name() == "Android" else []) + ["BACK"]
+	if phone():
+		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + ["BACK"]
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -143,6 +145,10 @@ func _ready() -> void:
 	get_window().size_changed.connect(_orient)
 	_orient()
 	_apply_screen()
+	if phone():
+		for v: RID in [get_viewport().get_viewport_rid(), view.vp.get_viewport_rid()]:
+			RenderingServer.viewport_set_measure_render_time(v, true)
+		_apply_graphics()
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 60:                                       # something on its materials while they warm
@@ -589,6 +595,7 @@ func _process(delta: float) -> void:
 				ses.tick(ms)
 	if state != BOOT:
 		_themes_tick(dt)
+	_auto_scale(dt)
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
@@ -815,6 +822,69 @@ func _orient() -> void:
 	ui.portrait = tall
 
 
+## A phone (Android; --phone tries it on a desk): its own graphics settings, and AUTO render scale.
+static func phone() -> bool:
+	return OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
+
+
+## The frame rates the screen offers.
+static func rates() -> Array:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	return Settings.RATES.filter(func(r: int) -> bool: return r == 60 or hz >= r - 1.5)
+
+
+var auto_scale := 0.8                     # RENDER SCALE AUTO's pick, by what frames take
+var perf_t := 0.0
+var perf_gpu: Array = []
+var perf_dt: Array = []
+var perf_good := 0
+
+
+func _apply_graphics() -> void:
+	if not phone():
+		return
+	var sc: float = auto_scale if settings.render_scale == 0 else Settings.SCALES[settings.render_scale - 1]
+	view.set_graphics(sc, settings.graphics == 1)
+	var r: int = Settings.RATES[settings.fps]
+	Engine.max_fps = r if rates().has(r) else 60
+
+
+## RENDER SCALE AUTO: every few seconds of play, down a step if frames are missed or the GPU is
+## near the budget; up one after two windows well inside it.
+func _auto_scale(dt: float) -> void:
+	if not phone() or settings.render_scale != 0:
+		return
+	var on := state == PLAY or (state == MULTI and multi.state == Multi.PLAY)
+	if not on:
+		return
+	perf_t += dt
+	perf_dt.append(dt * 1000.0)
+	perf_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(view.vp.get_viewport_rid()))
+	if perf_t < 2.5:
+		return
+	perf_dt.sort()
+	perf_gpu.sort()
+	var budget := 1000.0 / maxf(Engine.max_fps if Engine.max_fps > 0 else 60, 30)
+	var f: float = perf_dt[perf_dt.size() / 2]
+	var g: float = perf_gpu[perf_gpu.size() / 2]
+	var i := Settings.SCALES.find(auto_scale)
+	if (f > budget * 1.12 or g > budget * 0.9) and i > 0:
+		auto_scale = Settings.SCALES[i - 1]
+		perf_good = 0
+	elif g < budget * 0.5 and f <= budget * 1.05 and i < Settings.SCALES.size() - 1:
+		perf_good += 1
+		if perf_good >= 2:
+			auto_scale = Settings.SCALES[i + 1]
+			perf_good = 0
+	else:
+		perf_good = 0
+	if Settings.SCALES[i] != auto_scale:
+		_apply_graphics()
+	perf_t = 0.0
+	perf_dt.clear()
+	perf_gpu.clear()
+
+
 ## SCREEN (Android): which way up the game is.
 func _apply_screen() -> void:
 	if OS.get_name() != "Android":
@@ -867,6 +937,9 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 			if b >= 0:
 				pad_button(b, true)
 				pad_button(b, false)
+		"skip":                                       # the first run's shader preparation: not now
+			cold.clear()
+			audio.play("tick", 0.5)
 		"crumb":
 			var all := steps()
 			if state == MENU and all.find(arg) >= 0 and all.find(arg) < all.find(step):
@@ -1275,6 +1348,9 @@ func value(row: String) -> String:
 		"RUMBLE": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
 		"SCREEN": return ["PORTRAIT", "LANDSCAPE", "AUTO"][settings.screen]
+		"GRAPHICS": return ["FULL", "LIGHT"][settings.graphics]
+		"RENDER SCALE": return "AUTO (%d%%)" % roundi(auto_scale * 100) if settings.render_scale == 0 else "%d%%" % roundi(Settings.SCALES[settings.render_scale - 1] * 100)
+		"FRAME RATE": return "%d" % Settings.RATES[settings.fps]
 		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
 	return ""
 
@@ -1365,6 +1441,16 @@ func adjust(d: int) -> void:
 		"SCREEN":
 			s.screen = posmod(s.screen + d, 3)
 			_apply_screen()
+		"GRAPHICS":
+			s.graphics = 1 - s.graphics
+			_apply_graphics()
+		"RENDER SCALE":
+			s.render_scale = clampi(s.render_scale + d, 0, Settings.SCALES.size())
+			_apply_graphics()
+		"FRAME RATE":
+			var rs := rates()
+			s.fps = Settings.RATES.find(rs[posmod(rs.find(Settings.RATES[s.fps]) + d, rs.size())])
+			_apply_graphics()
 		"DRAG SPEED": s.drag_speed = clampi(s.drag_speed + d, 5, 20)
 		_: return
 	audio.apply()

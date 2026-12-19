@@ -182,7 +182,7 @@ func begin(m: int) -> void:
 			bots[s] = Cpu.new(sl.cpu)
 	# five and more: the throws' physics at 60 a second (two rows of wells all blasting is a
 	# thousand bodies; at 120 the Deck would drop frames)
-	Engine.physics_ticks_per_second = PHYSICS_BIG if seats.size() >= 5 else PHYSICS_HZ
+	Engine.physics_ticks_per_second = PHYSICS_BIG if seats.size() >= 5 or main.view.light else PHYSICS_HZ
 	var xs := []
 	for o in TableDraw.origins_of(seats.size()):
 		xs.append(o.x)

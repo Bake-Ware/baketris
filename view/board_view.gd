@@ -14,6 +14,9 @@ const DIVE := 0.12                  # s the smash takes to the floor
 ## Portrait: the hold and the next above the well, side by side; what is framed (x, y extents).
 const PORTRAIT_PANELS := [[Vector3(-3.95, 23.15, -1.0), Vector2(3.3, 2.9)], [Vector3(1.95, 23.15, -1.0), Vector2(7.5, 2.9)]]
 const PORTRAIT_FRAME := Rect2(-6.25, -0.9, 12.5, 28.6)
+## The full-screen passes LIGHT turns off: each 0.9 ms or more at a phone's 1080x2400 on this PC's
+## GPU (tests/perf_phone.gd); the rest cost a quarter of a millisecond or less.
+const LIGHT_PASSES := ["OILS", "WITCHCRAFT", "CHRISTMAS", "ALIEN WORLD", "KAIJU", "CATHEDRAL", "BAKERY", "HALLOWEEN", "TOYBOX"]
 const TABLE_FRONT := 7.0            # how far in front of the well the surroundings come (a table pushes them behind)
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
@@ -64,6 +67,10 @@ var table_draw: RefCounted = null      # a table's wells, when there is one (Tab
 var frame_c := Vector3(0, CAM_Y, 0)    # what the game's camera looks at, and from how far
 var frame_d := CAM_D
 var scene_k := 1.0                     # the surroundings, made bigger with a camera farther back
+var render_scale := 1.0                # the 3D drawn at this much of the screen's size (a phone's RENDER SCALE)
+var light := false                     # GRAPHICS LIGHT: no shadows, no MSAA, half the particles, the heaviest passes off
+var light_passes: Array = LIGHT_PASSES.map(func(n: String) -> int: return Themes.NAMES.find(n))
+var msaa_full := Viewport.MSAA_2X
 var portrait := false                  # a tall screen (a phone held upright): the well fills the height
 var safe_px := Rect2()                 # the part of the screen out of the notch and the gesture bar (0..1)
 var heat_over := -1                    # a table's: the hottest player's step (not ses's)
@@ -196,6 +203,7 @@ func _screen_setup() -> void:
 	var main_vp := get_viewport()
 	vp = SubViewport.new()
 	vp.msaa_3d = main_vp.msaa_3d
+	msaa_full = main_vp.msaa_3d
 	vp.positional_shadow_atlas_size = main_vp.positional_shadow_atlas_size
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.gui_disable_input = true
@@ -255,7 +263,10 @@ func _resize() -> void:
 	var ui := get_viewport().get_visible_rect().size
 	if px.x < 16 or px.y < 16:
 		px = Vector2i(ui)
+	var full := px
+	px = Vector2i(maxi(16, roundi(px.x * render_scale)), maxi(16, roundi(px.y * render_scale)))
 	vp.size = px
+	px = full
 	snap.size = px
 	snap_pic.size = px
 	for c: Control in [screen, old_pass, veil]:
@@ -573,7 +584,7 @@ func set_theme(t: int, warm := false) -> void:
 		if table_draw != null:
 			table_draw.call("hide", built[theme])
 	_wear(t)
-	screen.material = tdata.get("pass")
+	screen.material = _pass()
 	if post:
 		post.set_shader_parameter("crt", tdata.post)
 		post.set_shader_parameter("vignette", tdata.vignette)
@@ -612,6 +623,7 @@ func _wear(t: int) -> void:
 	sparks.material_override = b.spark_m
 	panels = b.panels
 	meter_mat = b.meter
+	_light_theme(b)
 	dirty = true
 
 
@@ -658,7 +670,7 @@ func _morph_begin() -> void:
 		tw.visible = true
 	old_pass.material = screen.material
 	_wear(t)
-	screen.material = tdata.get("pass")
+	screen.material = _pass()
 	for b: Array in [[old, -1.0], [built[t], 1.0]]:
 		for m: ShaderMaterial in b[0].mats:
 			m.set_shader_parameter("role", b[1])
@@ -1128,6 +1140,43 @@ func _dive(dt: float) -> void:
 
 
 # -- the camera ------------------------------------------------------------------------------
+## RENDER SCALE and GRAPHICS (a phone's): how big the 3D is drawn, and FULL or LIGHT.
+func set_graphics(scale: float, light_: bool) -> void:
+	render_scale = clampf(scale, 0.3, 1.0)
+	_resize()
+	if light_ == light:
+		return
+	light = light_
+	vp.msaa_3d = Viewport.MSAA_DISABLED if light else msaa_full
+	for p: GPUParticles3D in [chunks, sparks]:
+		p.amount = 600 if light else 1400
+	for b: Dictionary in built.values():
+		_light_theme(b)
+	if built.has(theme):
+		screen.material = _pass()
+
+
+## A theme's lights: their shadows off in LIGHT.
+func _light_theme(b: Dictionary) -> void:
+	if not b.has("lights"):
+		var ls: Array = []
+		for root_: Node in [b.root, b.well]:
+			for n: Node in root_.find_children("*", "Light3D", true, false):
+				n.set_meta("shadow", (n as Light3D).shadow_enabled)
+				ls.append(n)
+		b.lights = ls
+	for l: Light3D in b.lights:
+		if is_instance_valid(l):
+			l.shadow_enabled = l.get_meta("shadow", false) and not light
+
+
+## The full-screen pass that is on: the theme's, unless LIGHT has it off.
+func _pass() -> Material:
+	if light and light_passes.has(theme):
+		return null
+	return tdata.get("pass")
+
+
 ## Upright or on its side: where the well's parts go and what the camera frames.
 func set_portrait(on: bool, safe := Rect2(0, 0, 1, 1)) -> void:
 	portrait = on
