@@ -32,6 +32,7 @@ window/size/viewport_height=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/size/mode.template=3
+window/handheld/orientation=1
 
 [physics]
 
@@ -42,6 +43,8 @@ common/physics_jitter_fix=0.0
 [rendering]
 
 renderer/rendering_method="mobile"
+rendering_device/fallback_to_opengl3=true
+textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
 anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.02, 0.02, 0.03, 1)
