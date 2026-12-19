@@ -35,6 +35,7 @@ var cracks := []                    # [where, polylines, t]
 var air_n := 0
 var air_chain := 1
 var air_t := 9.0
+var hits: Array = []                # what a finger can tap, as drawn this frame: [rect (on the screen), kind, arg]
 
 
 func clear() -> void:
@@ -176,7 +177,16 @@ func panel(r: Rect2, a := 1.0, fill := true) -> void:
 	draw_style_box(sb, r)
 
 
+## A tappable place, in the drawing's own coordinates (the current draw transform applied).
+func hit(r: Rect2, kind: String, arg: Variant = null) -> void:
+	hits.append([xf * r, kind, arg])
+
+
+var xf := Transform2D()                # the transform drawing is done with (a portrait screen moves menus)
+
+
 func _draw() -> void:
+	hits.clear()
 	cx = size.x * 0.5
 	var st: int = main.state
 	var M := main
@@ -201,6 +211,8 @@ func _draw() -> void:
 			_list_screen("PAUSED", M.PAUSE_ITEMS, 330)
 		elif st == M.OVER:
 			_over()
+	if main.touch and main.settings.touch_pad and main.touch.playing():
+		_touch_pad()
 	for c: Array in cracks:
 		var a := pow(1.0 - c[2] / 1.6, 1.3)
 		draw_set_transform(c[0], 0.0, Vector2.ONE * minf(1.0, 0.55 + c[2] * 9.0))
@@ -209,6 +221,28 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	if fade > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
+
+
+## The on-screen pad (TOUCH PAD): a d-pad, and A, B, HOLD, DROP.
+func _touch_pad() -> void:
+	var L: Dictionary = main.touch.pad_layout()
+	var dc: Vector2 = L.dpad[0]
+	var r: float = L.dpad[1]
+	var held: Array = main.touch.pad_dir.values() + main.touch.pad.values()
+	draw_circle(dc, r, Color(0, 0, 0, 0.28))
+	draw_arc(dc, r, 0, TAU, 48, Color(1, 1, 1, 0.35), 3)
+	for d: Array in [["left", Vector2(-1, 0)], ["right", Vector2(1, 0)], ["soft", Vector2(0, 1)], ["hard", Vector2(0, -1)]]:
+		var at: Vector2 = dc + d[1] * r * 0.62
+		var on: bool = held.has(d[0])
+		var tip: Vector2 = d[1] * r * 0.2
+		var side := Vector2(-tip.y, tip.x)
+		draw_colored_polygon(PackedVector2Array([at + tip, at - tip * 0.6 + side, at - tip * 0.6 - side]), col("accent") if on else Color(1, 1, 1, 0.6))
+	for b: Array in L.buttons:
+		var on: bool = held.has(b[3])
+		draw_circle(b[1], b[2], col("accent", 0.85) if on else Color(0, 0, 0, 0.32))
+		draw_arc(b[1], b[2], 0, TAU, 40, Color(1, 1, 1, 0.45), 3)
+		var fs := int(b[2] * (0.7 if b[0].length() == 1 else 0.42))
+		txt(b[0], b[1].x, b[1].y + fs * 0.36, fs, on_accent() if on else Color(1, 1, 1, 0.85), 1, HEAVY)
 
 
 func num(v: int) -> String:
@@ -351,6 +385,8 @@ func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -
 	for i in list.size():
 		var on: bool = i == main.sel
 		var s: String = list[i]
+		var tw := HEAVY.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz + 8).x
+		hit(Rect2((x - 30) if align == 0 else (x - tw * 0.5 - 40), y + i * step - sz * 1.1, tw + 80, step), "item", i)
 		if on:
 			var w := HEAVY.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz + 8).x
 			var x0 := x - 22 if align == 0 else x - w * 0.5 - 22
@@ -434,6 +470,7 @@ func _crumbs(y: float) -> void:
 			M.STEP_THEME: v = Themes.NAMES[M.rest_on if M.rest_on >= 0 else M.theme_to] + (" +" if M.settings.theme_cycle else "")
 		var w := (640.0 - 8.0 * (all.size() - 1)) / all.size()
 		var on := i == at
+		hit(Rect2(x, y, w - 6, 46), "crumb", all[i])
 		slab(Rect2(x, y, w - 14, 46), col("accent", 0.95) if on else col("out", 0.75) if inked() else Color(0.02, 0.02, 0.03, 0.62), 8)
 		var dark := on_accent()
 		txt(M.STEP_NAMES[all[i]], x + w * 0.5 - 7, y + 18, 15, dark if on else col("text", 0.6), 1)
@@ -449,6 +486,7 @@ func _hints(list: Array) -> void:
 	for h: Array in list:
 		var w := SEMI.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18
 		slab(Rect2(x, 758, w, 27), col("accent", 0.9), 4)
+		hit(Rect2(x - 10, 748, w + 24 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, 46), "key", h[0])
 		txt(h[0], x + w * 0.5, 778, 19, on_accent(), 1)
 		txt(h[1], x + w + 12, 778, 20, menu_col(), 0, SEMI, 7, menu_out())
 		x += w + 30 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
@@ -462,6 +500,7 @@ func _step_mode() -> void:
 		var big: bool = i < main.MENU_MODE.size()
 		if i == main.MENU_MODE.size():
 			y += 12
+		hit(Rect2(74, y - (36 if big else 28), 560 if big else 300, 48 if big else 36), "item", i)
 		if on:
 			var w := 240.0
 			if big:
@@ -489,6 +528,7 @@ func _step_level() -> void:
 		var h := 24.0 + i * 5.6
 		var r := Rect2(84 + i * 28.6, 566 - h, 21, h)
 		var on: bool = i == main.sel
+		hit(Rect2(r.position.x - 4, 420, 28.6, 190), "item", i)
 		draw_rect(r, col("hot") if on else col("accent", 0.85) if i < main.sel else col("line", 0.45))
 		txt(str(i + 1), r.position.x + 10.5, 590, 15, col("text") if on else col("dim"), 1)
 	var ms := 1000.0 * pow(0.8 - (lv - 1) * 0.007, lv - 1)
@@ -506,6 +546,7 @@ func _step_music() -> void:
 		var i: int = top + k
 		var y := 212.0 + k * step_
 		var on: bool = i == main.sel
+		hit(Rect2(74, y - 30, 580, step_), "item", i)
 		if on:
 			slab(Rect2(74, y - 28, 580, 37), col("accent", 0.95))
 		var c := on_accent() if on else col("text")
@@ -546,6 +587,7 @@ func _step_theme() -> void:
 		var k: int = posmod(M.tab + s, tabs.size())
 		txt("FAVOURITES" if k == 0 else tabs[k], tx + s * 204, 147, 18, col("text", 0.75), 1)
 		slab(Rect2(tx + s * 290 - 20, 124, 40, 30), col("text", 0.22), 5)
+		hit(Rect2(tx + s * 250 - (110 if s < 0 else 0), 110, 150, 60), "tab", s)
 		txt("L1" if s < 0 else "R1", tx + s * 290, 146, 19, col("text"), 1, HEAVY)
 	for k in tabs.size():                                    # where it is among them
 		var dx := tx + (k - (tabs.size() - 1) * 0.5) * 20.0
@@ -571,6 +613,7 @@ func _step_theme() -> void:
 			var x := 74.0 + c * 308.0
 			var y := 216.0 + r * step_
 			var on: bool = i == M.sel
+			hit(Rect2(x - 4, y - 28, 300, step_), "item", i)
 			if on:
 				slab(Rect2(x - 4, y - 26, 292, 34), col("accent", 0.95), 8)
 			var pal := Themes.PALETTES[t] as Array
@@ -599,6 +642,9 @@ func _tab_cycle() -> void:
 	for i in 3:
 		var y := 276.0 + i * 84.0
 		var on: bool = i == M.sel
+		hit(Rect2(74, y - 48, 380, 70), "item", i)
+		hit(Rect2(454, y - 48, 104, 70), "adj", [i, -1])
+		hit(Rect2(558, y - 48, 104, 70), "adj", [i, 1])
 		if on:
 			slab(Rect2(74, y - 46, 588, 66), col("accent", 0.28), 8)
 		txt(M.CYCLE_ROWS[i], 96, y, 30, col("text") if on else col("text", 0.8), 0, HEAVY)
@@ -614,9 +660,17 @@ func _settings() -> void:
 	panel(Rect2(48, 30, 640, 744))
 	txt("SETTINGS", 80, 84, 46, col("accent"), 0, HEAVY)
 	var y := 118.0
-	for i in main.ROWS.size():
+	var all: Array = main.rows
+	var show_ := mini(all.size(), 22)
+	var top: int = clampi(main.sel - show_ / 2, 0, all.size() - show_)
+	for k in show_:
+		var i := top + k
 		var on: bool = i == main.sel
-		var row: String = main.ROWS[i]
+		var row: String = all[i]
+		hit(Rect2(60, y - 25, 400, 29.6), "item", i)
+		if row != "BACK" and row != "TEST VOICE":
+			hit(Rect2(460, y - 25, 108, 29.6), "adj", [i, -1])
+			hit(Rect2(568, y - 25, 108, 29.6), "adj", [i, 1])
 		if on:
 			draw_rect(Rect2(60, y - 23, 616, 31), col("accent", 0.28))
 			draw_rect(Rect2(60, y - 23, 6, 31), col("accent"))
@@ -625,7 +679,12 @@ func _settings() -> void:
 		if v != "":
 			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
 		y += 29.6
+	if top > 0:
+		txt("▲", 668, 100, 16, col("dim"), 1)
+	if top + show_ < all.size():
+		txt("▼", 668, 770, 16, col("dim"), 1)
 	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
+	hit(Rect2(size.x - 160, 750, 150, 40), "key", "B")
 
 
 func _controls() -> void:
@@ -637,6 +696,7 @@ func _controls() -> void:
 		txt(c[1], 330, y, 24, col("text"))
 		y += 41
 	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
+	hit(Rect2(0, 0, size.x, size.y), "key", "B")
 
 
 func _list_screen(title: String, list: Array, y: float) -> void:

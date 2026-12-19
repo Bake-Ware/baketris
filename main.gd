@@ -10,6 +10,7 @@ enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the
 const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME", "PLAYERS"]
 const TAB_ALL := 1
 const CYCLE_ROWS := ["CHANGE", "FROM", "ORDER"]
+const TOUCH_ROWS := ["TOUCH PAD", "DRAG SPEED"]       # a touch screen's own settings
 const REST := 0.14                     # s the cursor rests on a theme before it is loaded
 const PAUSE_ITEMS := ["RESUME", "RESTART", "SETTINGS", "MENU"]
 const OVER_ITEMS := ["AGAIN", "MENU"]
@@ -24,6 +25,8 @@ const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
 
 var settings := Settings.new()
+var rows: Array = ROWS                   # the settings' rows: ROWS, and on a touch screen its own too
+var touch: Touch
 var ses: Session
 var view: BoardView
 var ui: GameUI
@@ -88,6 +91,11 @@ func _ready() -> void:
 	multi = Multi.new()
 	multi.main = self
 	add_child(multi)
+	touch = Touch.new()
+	touch.main = self
+	add_child(touch)
+	if Touch.available():
+		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + ["BACK"]
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -500,6 +508,7 @@ func pause_game() -> void:
 	state = PAUSE
 	sel = 0
 	ses.running = false
+	touch.clear()
 	ses.clear_inputs()
 	_clear_axes()
 	audio.pause_music(true)
@@ -526,6 +535,8 @@ func _notification(what: int) -> void:
 			multi.pause(multi.first_human())
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:          # the phone's back: B (in play, a pause)
+		go_back()
 
 
 ## Everything quiet first: the mixer lets go of the music before its files are freed.
@@ -783,6 +794,101 @@ func _on_end(win: bool) -> void:
 	buzz(2 if win else 4)
 
 
+## The back gesture or button.
+func go_back() -> void:
+	if state == MULTI:
+		if multi.state in [Multi.READY, Multi.PLAY, Multi.ROUND_OVER]:
+			multi.pause(Touch.DEVICE if multi.seat_of(Touch.DEVICE) else multi.first_human())
+		elif multi.state == Multi.PAUSE:
+			multi.resume()
+		elif multi.state == Multi.OVER:
+			multi.leave()
+			go_menu()
+		return
+	if in_game():
+		pause_game()
+	elif state == MENU and step == STEP_MODE:
+		quit_game()
+	else:
+		back()
+
+
+## The screen a finger can use: inside the notch, the corners and the gesture bar (in UI units).
+func safe_rect() -> Rect2:
+	var vis := get_viewport().get_visible_rect().size
+	var win := Vector2(get_window().size)
+	var sa := DisplayServer.get_display_safe_area()
+	if sa.size.x <= 0 or win.x <= 0 or OS.get_name() != "Android":
+		return Rect2(Vector2.ZERO, vis)
+	var k := vis / win
+	return Rect2(Vector2(sa.position) * k, Vector2(sa.size) * k)
+
+
+func touch_pause() -> void:
+	if state == MULTI:
+		multi.pause(Touch.DEVICE)
+	else:
+		pause_game()
+
+
+## A tap on something the UI drew.
+func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
+	match kind:
+		"key":
+			var b: int = {"A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "START": JOY_BUTTON_START, "Y": JOY_BUTTON_Y, "X": JOY_BUTTON_X}.get(arg, -1)
+			if b >= 0:
+				pad_button(b, true)
+				pad_button(b, false)
+		"crumb":
+			var all := steps()
+			if state == MENU and all.find(arg) >= 0 and all.find(arg) < all.find(step):
+				while step != arg:
+					step_back()
+		"tab":
+			if state == MENU and step == STEP_THEME:
+				change_tab(arg)
+		"adj":
+			if state == SETTINGS:
+				sel = arg[0]
+				adjust(arg[1])
+			elif state == MENU and step == STEP_THEME and on_cycle():
+				sel = arg[0]
+				_adjust_cycle(CYCLE_ROWS[sel], arg[1])
+				audio.play("tick", 0.4)
+		"item":
+			var i: int = arg
+			match state:
+				MENU:
+					var again := i == sel
+					sel = i
+					if step == STEP_MODE or (again and step != STEP_LEVEL):
+						activate()
+					else:
+						take_choice()
+						audio.play("move", 0.6)
+				SETTINGS:
+					if i == sel:
+						activate()
+					else:
+						sel = i
+						audio.play("move", 0.6)
+				PAUSE, OVER:
+					sel = i
+					activate()
+
+
+## A drag through a list: one row on.
+func touch_scroll(d: int) -> void:
+	if state in [MENU, SETTINGS]:
+		nav("down" if d > 0 else "up")
+
+
+## A swipe sideways: the next or the last theme tab.
+func touch_swipe(d: int) -> void:
+	if state == MENU and step == STEP_THEME:
+		change_tab(d)
+
+
 func buzz(kind: int) -> void:
 	if not settings.haptics or demo:
 		return
@@ -802,6 +908,13 @@ func _input(e: InputEvent) -> void:
 		last_dev = Multi.KEYBOARD
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
 		last_dev = e.device
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		idle_t = 0.0
+		last_dev = Touch.DEVICE
+		touch.event(e)
+		return
+	if e is InputEventMouseButton and Touch.available():
+		return                                          # (a touch screen's taps come as mice too)
 	if state == MULTI or (state == MENU and step == STEP_PLAYERS):
 		if multi.event(e):
 			return
@@ -977,7 +1090,7 @@ func items() -> Array:
 				STEP_LEVEL: return range(1, 21)
 				STEP_MUSIC: return Settings.song_choices().map(func(i: int) -> String: return Settings.song_label(i))
 			return CYCLE_ROWS if on_cycle() else tab_list(tab).map(func(t: int) -> String: return Themes.NAMES[t])
-		SETTINGS: return ROWS
+		SETTINGS: return rows
 		PAUSE: return PAUSE_ITEMS
 		OVER: return OVER_ITEMS
 	return ["BACK"]
@@ -1052,7 +1165,7 @@ func activate() -> void:
 			take_choice()
 			step_on()
 		SETTINGS:
-			if ROWS[sel] == "BACK":
+			if rows[sel] == "BACK":
 				back()
 			else:
 				adjust(1)
@@ -1132,6 +1245,8 @@ func value(row: String) -> String:
 		"D-PAD / STICK UP": return "HARD DROP" if settings.up_drop else "OFF"
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
 		"RUMBLE": return on.call(settings.haptics)
+		"TOUCH PAD": return on.call(settings.touch_pad)
+		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
 	return ""
 
 
@@ -1156,7 +1271,7 @@ func _adjust_cycle(row: String, d: int) -> void:
 
 func adjust(d: int) -> void:
 	var s := settings
-	match ROWS[sel]:
+	match rows[sel]:
 		"THEME":
 			s.theme = posmod((rest_on if rest_on >= 0 else theme_to) + d, Themes.COUNT)
 			picked = true
@@ -1215,6 +1330,8 @@ func adjust(d: int) -> void:
 		"RUMBLE":
 			s.haptics = not s.haptics
 			buzz(1)
+		"TOUCH PAD": s.touch_pad = not s.touch_pad
+		"DRAG SPEED": s.drag_speed = clampi(s.drag_speed + d, 5, 20)
 		_: return
 	audio.apply()
 	audio.play("tick", 0.4)

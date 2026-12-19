@@ -1,0 +1,212 @@
+extends SceneTree
+## Touch, through the engine's own touch events: in play the piece follows the finger, a tap
+## turns it, a quick swipe down drops and up holds, a slow drag down does nothing, a flick
+## straight after a sideways move does not drop; a tap over the well pauses; the on-screen pad;
+## the menus by tapping what is drawn, swiping the theme tabs, dragging a list; the back gesture.
+##   godot --headless --fixed-fps 60 --path . -s tests/test_touch.gd -- --touch
+
+var main: Node
+var t: Touch
+
+func frames(n: int) -> void:
+	for k in n:
+		await process_frame
+
+## (The engine takes a touch's place on the window to the UI's units: given here in UI units.)
+func win(p: Vector2) -> Vector2:
+	return p * Vector2(root.get_window().size) / root.get_visible_rect().size
+
+func touch(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = win(p)
+	e.pressed = down
+	Input.parse_input_event(e)
+	await frames(1)
+
+func drag(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = win(p)
+	Input.parse_input_event(e)
+	await frames(1)
+
+## A finger from a to b in n steps, taking ms (real time: the swipe's speed is measured in it).
+func stroke(a: Vector2, b: Vector2, n: int, ms: int, lift := true) -> void:
+	await touch(0, a, true)
+	for k in n:
+		OS.delay_msec(ms / n)
+		await drag(0, a.lerp(b, (k + 1.0) / n))
+	if lift:
+		await touch(0, b, false)
+
+func tap(p: Vector2) -> void:
+	await touch(0, p, true)
+	await touch(0, p, false)
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	while main.state == main.BOOT or main.state == null:
+		await process_frame
+	await frames(3)
+	main.settings.path = "user://test_touch.json"
+	main.settings.song = Settings.MUSIC_OFF
+	t = main.touch
+	TestLib.ok(Touch.available(), "a touch screen (--touch)")
+	TestLib.ok(main.rows.has("TOUCH PAD") and main.rows.has("DRAG SPEED"), "its settings")
+	await play()
+	await pad()
+	await menus()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
+	quit(TestLib.done("touch"))
+
+func centre() -> Vector2:
+	return main.view.on_screen(Vector3(0, 8, 0))
+
+func cell() -> float:
+	return t._cell()
+
+func play() -> void:
+	main.start_game(Rules.BAKETRIS)
+	main.ready_t = 0
+	main.view.menu_k = 0.0
+	main.view.menu_to = 0.0
+	await frames(4)
+	TestLib.eq(main.state, main.PLAY, "in play")
+	var g: Rules = main.ses.game
+	await frames(2)
+	var x := g.px
+	var c := centre()
+	await stroke(c, c + Vector2(cell() * 3.0 + t.DEAD_DP * t.dp, 0), 6, 120)
+	TestLib.eq(g.px, x + 3, "three blocks to the right: three columns")
+	x = g.px
+	await stroke(c, c - Vector2(cell() * 2.0 + t.DEAD_DP * t.dp, 0), 6, 120)
+	TestLib.eq(g.px, x - 2, "two to the left")
+	x = g.px
+	await stroke(c, c + Vector2(cell() * 0.3, 0), 2, 20)
+	TestLib.eq(g.px, x, "a little wobble moves nothing")
+	var r := g.rot
+	await tap(c)
+	TestLib.eq(g.rot, (r + 1) % 4, "a tap turns it")
+	var n := g.pieces
+	await stroke(c, c + Vector2(0, 220 * t.dp), 6, 1400)
+	TestLib.eq(g.pieces, n, "a slow drag down drops nothing")
+	await frames(4)
+	n = g.pieces
+	await stroke(c, c + Vector2(0, 90 * t.dp), 3, 60)
+	await frames(4)
+	TestLib.eq(g.pieces, n + 1, "a quick swipe down drops it")
+	await frames(12)
+	var h := g.hold
+	await stroke(c, c - Vector2(0, 90 * t.dp), 3, 60)
+	TestLib.ok(g.hold != h, "a swipe up holds")
+	await frames(12)
+	n = g.pieces
+	await touch(0, c, true)
+	for k in 4:
+		OS.delay_msec(20)
+		await drag(0, c + Vector2((cell() * 1.2 + t.DEAD_DP * t.dp) * (k + 1) / 4.0, 0))
+	await drag(0, c + Vector2(cell() * 1.2 + t.DEAD_DP * t.dp, 80 * t.dp))
+	await touch(0, c + Vector2(cell() * 1.2, 80 * t.dp), false)
+	await frames(4)
+	TestLib.eq(g.pieces, n, "a flick down straight after moving it sideways does not drop")
+	await tap(Vector2(c.x, t._top_y() - 20))
+	TestLib.eq(main.state, main.PAUSE, "a tap over the well pauses")
+	var hits: Array = main.ui.hits.filter(func(h: Array) -> bool: return h[1] == "item" and h[2] == 0)
+	TestLib.ok(not hits.is_empty(), "RESUME can be tapped")
+	if hits:
+		await tap((hits[0][0] as Rect2).get_center())
+		TestLib.eq(main.state, main.READY, "RESUME")
+	main.ready_t = 0
+	await frames(3)
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(1)
+	TestLib.eq(main.state, main.PAUSE, "the back gesture pauses")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(1)
+	TestLib.eq(main.state, main.READY, "and again goes back to play")
+	main.ready_t = 0
+	await frames(3)
+
+func pad() -> void:
+	main.settings.touch_pad = true
+	await frames(2)
+	var g: Rules = main.ses.game
+	var L := t.pad_layout()
+	var x := g.px
+	await tap(L.dpad[0] - Vector2(L.dpad[1] * 0.7, 0))
+	TestLib.eq(g.px, x - 1, "the pad: left")
+	var r := g.rot
+	await tap(L.buttons[0][1])
+	TestLib.eq(g.rot, (r + 1) % 4, "A turns %s %s cur %d px %d busy %s" % [t.log_.slice(-3), L.buttons[0], g.cur, g.px, main.ses.busy()])
+	await tap(L.buttons[1][1])
+	TestLib.eq(g.rot, r, "B turns back")
+	var n := g.pieces
+	await tap(L.buttons[3][1])
+	await frames(4)
+	TestLib.eq(g.pieces, n + 1, "DROP")
+	main.settings.touch_pad = false
+	main.go_menu()
+	await frames(5)
+
+func hit_of(kind: String, arg: Variant) -> Variant:
+	for h: Array in main.ui.hits:
+		if h[1] == kind and h[2] == arg:
+			return (h[0] as Rect2).get_center()
+	return null
+
+func menus() -> void:
+	main.go_menu()
+	await frames(3)
+	var p: Variant = hit_of("item", main.MENU_ITEMS.find("MARATHON"))
+	TestLib.ok(p != null, "MARATHON is there to tap")
+	await tap(p)
+	TestLib.eq([main.mode, main.step], [Rules.MARATHON, main.STEP_LEVEL], "a tap on MARATHON: picked, on to its level")
+	await frames(1)
+	p = hit_of("item", 6)
+	await tap(p)
+	TestLib.eq([main.settings.start_level, main.step], [7, main.STEP_LEVEL], "a tap on a level picks it")
+	p = hit_of("key", "A")
+	await tap(p)
+	TestLib.eq(main.step, main.STEP_MUSIC, "the A button on the screen: on")
+	await frames(1)
+	p = hit_of("key", "A")
+	await tap(p)
+	TestLib.eq(main.step, main.STEP_THEME, "THEME")
+	await frames(1)
+	var tab: int = main.tab
+	var c := Vector2(360, 450)
+	await stroke(c, c - Vector2(140 * t.dp, 0), 4, 60)
+	TestLib.eq(main.tab, tab + 1, "a swipe to the left: the next tab")
+	await stroke(c, c + Vector2(140 * t.dp, 0), 4, 60)
+	TestLib.eq(main.tab, tab, "and back")
+	await frames(1)
+	var sel: int = main.sel
+	await stroke(c, c - Vector2(0, 100 * t.dp), 6, 80)
+	TestLib.ok(main.sel > sel, "a drag up goes down the list (%d to %d)" % [sel, main.sel])
+	await frames(1)
+	p = hit_of("item", main.sel + 1)
+	await tap(p)
+	var picked: int = main.tab_list(main.tab)[main.sel]
+	TestLib.eq(main.settings.theme, picked, "a tap on a theme picks it")
+	p = hit_of("crumb", main.STEP_MODE)
+	await tap(p)
+	TestLib.eq(main.step, main.STEP_MODE, "a tap on MODE in the steps goes back there")
+	await frames(1)
+	p = hit_of("key", "Y")
+	await tap(p)
+	TestLib.eq(main.state, main.SETTINGS, "Y on the screen: the settings")
+	await frames(1)
+	var k: int = main.rows.find("TOUCH PAD")
+	main.sel = k
+	await frames(1)
+	p = hit_of("adj", [k, 1])
+	TestLib.ok(p != null, "TOUCH PAD's ▸ can be tapped (the list scrolls to it)")
+	if p != null:
+		await tap(p)
+		TestLib.ok(main.settings.touch_pad, "and turns it on")
+		await tap(p)
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(1)
+	TestLib.eq(main.state, main.MENU, "back: out of the settings")
