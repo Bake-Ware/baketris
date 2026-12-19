@@ -495,13 +495,13 @@ func _menu() -> void:
 	if not M.cold.is_empty() and M.cold.size() < Themes.COUNT:
 		if Touch.available():                            # a phone: a bar, and SKIP (they are prepared when first used)
 			var done: int = Themes.COUNT - M.cold.size()
-			var r := Rect2(size.x - 330, 712, 200, 8)
+			var r := Rect2(size.x - 330, 742, 200, 6)
 			draw_rect(r, Color(1, 1, 1, 0.15))
 			draw_rect(Rect2(r.position, Vector2(r.size.x * done / Themes.COUNT, r.size.y)), col("accent"))
-			txt("preparing themes %d / %d" % [done, Themes.COUNT], r.position.x, 704, 17, menu_col(), 0, SEMI, 6, menu_out())
-			slab(Rect2(size.x - 112, 692, 84, 34), col("accent", 0.9), 6)
-			txt("SKIP", size.x - 70, 716, 20, on_accent(), 1, HEAVY)
-			hit(Rect2(size.x - 130, 680, 120, 56), "skip")
+			txt("preparing themes %d / %d" % [done, Themes.COUNT], r.position.x, 736, 17, menu_col(), 0, SEMI, 6, menu_out())
+			slab(Rect2(size.x - 112, 720, 84, 32), col("accent", 0.9), 6)
+			txt("SKIP", size.x - 70, 743, 20, on_accent(), 1, HEAVY)
+			hit(Rect2(size.x - 130, 712, 120, 46), "skip")
 		else:
 			txt("preparing themes: %d of %d" % [Themes.COUNT - M.cold.size(), Themes.COUNT], size.x - 40, 776, 18, menu_col(), 2, SEMI, 6, menu_out())
 	var last: bool = M.steps()[-1] == M.step

@@ -11,15 +11,15 @@ config_version=5
 [application]
 
 config/name="Baketris"
-config/version="1.5.0"
+config/version="1.6.0"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="baketris"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.02, 0.02, 0.03, 1)
 boot_splash/show_image=false
 config/icon="res://assets/icon.png"
-config/quit_on_go_back=false
 
 [audio]
 
@@ -32,8 +32,8 @@ window/size/viewport_width=1280
 window/size/viewport_height=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/size/mode.template=3
 window/handheld/orientation=1
+window/size/mode.template=3
 
 [physics]
 
@@ -44,7 +44,6 @@ common/physics_jitter_fix=0.0
 [rendering]
 
 renderer/rendering_method="mobile"
-rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
 anti_aliasing/quality/msaa_3d=1

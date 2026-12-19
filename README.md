@@ -1,7 +1,7 @@
 # Baketris
 
-A falling-block game for the Steam Deck (1280x800, 60 fps, its own pad, Vulkan), in Godot 4.7.1.
-It is the Baketris from the Rook Deck app, on its own and in 3D.
+A falling-block game for the Steam Deck (1280x800, 60 fps, its own pad, Vulkan) and Android phones (portrait or
+landscape, touch or a Bluetooth pad), in Godot 4.7.1. It is the Baketris from the Rook Deck app, on its own and in 3D.
 
 ## Modes
 
@@ -71,6 +71,37 @@ START pauses (the controller that paused has the menu).
 
 Menus: A picks, B goes back, left and right change. Settings and bests are in `~/.local/share/baketris/baketris.json`.
 
+## On a phone
+
+The touch controls are the original Android Baketris's:
+
+| Touch | |
+|---|---|
+| drag left or right | the piece follows the finger, a column a block's width (DRAG SPEED changes how far) |
+| tap anywhere | rotate |
+| quick swipe up | hold |
+| quick swipe down | hard drop (a slow drag down never drops, nor a flick straight after a sideways move) |
+| tap above the well | pause |
+| back gesture | B: back in the menus, pause in play |
+
+TOUCH PAD in the settings puts the original's on-screen pad under the well instead (a d-pad, A, B, HOLD, DROP).
+Menus: tap what you want (a second tap on a song or a theme goes on), swipe sideways for the theme tabs, drag a list,
+or tap the buttons along the bottom. A Bluetooth pad works as on the Deck.
+
+Upright, the well fills the height with the hold and next over it; on its side it is laid out as on the Deck (SCREEN:
+PORTRAIT, LANDSCAPE, AUTO). The phone's own settings: GRAPHICS (FULL; LIGHT has no shadows or MSAA, fewer particles and
+the nine heaviest full-screen passes off), RENDER SCALE (AUTO picks by the frame times, or 50-100 %), FRAME RATE (60, or
+90 and 120 when the screen offers them), HAPTICS. The first start prepares the themes' shaders in the menu (a bar shows how
+far; SKIP leaves it for later). VERSUS and SCORE ATTACK work against CPUs by touch; more people each need a controller,
+four at most on a phone.
+
+## Install on a phone
+
+    adb install dist/baketris-1.6.0.apk          # USB debugging on; or copy the file to the phone and open it
+
+It is `systems.bake.baketris3d`, so it sits beside the old Android Baketris (`systems.bake.baketris`) and replaces
+nothing. Android 7 or newer, a 64-bit (arm64) phone; Vulkan, or OpenGL ES 3 where there is none.
+
 ## Themes
 
 Sixty-five, each with its own blocks, surroundings, full-screen pass, sounds and style of music, in nine groups:
@@ -123,9 +154,14 @@ Tests (headless, no display):
     godot --headless --path . -s tests/test_table.gd                     # the blast across 2-8 wells
     godot --headless --fixed-fps 60 --path . -s tests/test_multi.gd      # join screen, pads, rounds, SCORE ATTACK
     godot --headless --fixed-fps 60 --path . -s tests/test_cpu.gd        # the CPU levels, head to head, eight for 10 min
+    godot --headless --fixed-fps 60 --path . -s tests/test_touch.gd -- --touch --phone   # touch, portrait, a phone's settings
 
 `tests/shots.gd`, `tests/perf.gd`, `tests/perf_mp.gd` (tables, all wells blasting at once), `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
 display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
+
+For the phone: `packaging/build_apk.sh` (dist/baketris-<version>.apk; `EMULATOR=1` also an x86_64 OpenGL build for
+the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK and a Java SDK in Godot's
+editor settings, and a keystore; the keystore's user and password go in `.godot/export_credentials.cfg`, never in git.
 
 ## How it is put together
 
