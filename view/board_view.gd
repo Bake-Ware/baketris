@@ -11,6 +11,9 @@ const MORPH_T := 1.3                # s: one theme into the next, in play
 const MORPH_QUICK := 0.45           # ... under the wizard's cursor
 const TAKES := [4, 6, 4, 7, 1, 7, 0, 5, 7, 1, 4, 0, 0, 3, 2, 1, 5, 2, 7, 4]      # how each of the first twenty comes (morph.gdshader's kinds)
 const DIVE := 0.12                  # s the smash takes to the floor
+## Portrait: the hold and the next above the well, side by side; what is framed (x, y extents).
+const PORTRAIT_PANELS := [[Vector3(-3.95, 23.15, -1.0), Vector2(3.3, 2.9)], [Vector3(1.95, 23.15, -1.0), Vector2(7.5, 2.9)]]
+const PORTRAIT_FRAME := Rect2(-6.25, -0.9, 12.5, 28.6)
 const TABLE_FRONT := 7.0            # how far in front of the well the surroundings come (a table pushes them behind)
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
@@ -61,6 +64,8 @@ var table_draw: RefCounted = null      # a table's wells, when there is one (Tab
 var frame_c := Vector3(0, CAM_Y, 0)    # what the game's camera looks at, and from how far
 var frame_d := CAM_D
 var scene_k := 1.0                     # the surroundings, made bigger with a camera farther back
+var portrait := false                  # a tall screen (a phone held upright): the well fills the height
+var safe_px := Rect2()                 # the part of the screen out of the notch and the gesture bar (0..1)
 var heat_over := -1                    # a table's: the hottest player's step (not ses's)
 var armed_over := false
 var show_ghost := true
@@ -807,9 +812,12 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 		pn.mesh = pq
 		pn.material_override = pm
 		pn.position = d[0]
+		pn.set_meta("wide", [d[0], d[1]])
+		pn.set_meta("tall", PORTRAIT_PANELS[panels.size()])
 		pn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		well_root.add_child(pn)
 		panels.append(pn)
+		_place_panel(pn)
 	# the energy meter, a tube up the left of the well
 	var cy := CylinderMesh.new()
 	cy.top_radius = 0.15
@@ -1089,7 +1097,12 @@ func _piece(dt: float, playing: bool) -> void:
 	_count(mm, n)
 	mm = mini_mm.multimesh
 	n = 0
-	if menu_k < 0.5:
+	if menu_k < 0.5 and portrait:
+		if g.hold >= 0:
+			n = _mini(mm, n, g.hold, Vector3(-3.95, 22.85, 0), 0.6, 0.35 if g.hold_used else 1.0)
+		for k in mini(3, g.queue.size()):
+			n = _mini(mm, n, g.queue[k], Vector3(-0.45 + k * 2.45, 22.85, 0), 0.6 if k == 0 else 0.5)
+	elif menu_k < 0.5:
 		if g.hold >= 0:
 			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0)
 		for k in mini(5, g.queue.size()):
@@ -1115,6 +1128,46 @@ func _dive(dt: float) -> void:
 
 
 # -- the camera ------------------------------------------------------------------------------
+## Upright or on its side: where the well's parts go and what the camera frames.
+func set_portrait(on: bool, safe := Rect2(0, 0, 1, 1)) -> void:
+	portrait = on
+	safe_px = safe
+	for b: Dictionary in built.values():
+		for pn: MeshInstance3D in b.get("panels", []):
+			_place_panel(pn)
+	if table_draw == null:
+		frame()
+	dirty = true
+
+
+func _place_panel(pn: MeshInstance3D) -> void:
+	var d: Array = pn.get_meta("tall" if portrait else "wide")
+	pn.position = d[0]
+	(pn.mesh as QuadMesh).size = d[1]
+
+
+## The one well framed: as it always was, or (portrait) so that the well, the hold and next over
+## it and the score's row over them fill the screen inside its safe part.
+func frame() -> void:
+	if not portrait:
+		frame_c = Vector3(0, CAM_Y, 0)
+		frame_d = CAM_D
+		scene_k = 1.0
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var aspect := vs.x / vs.y * safe_px.size.x / maxf(safe_px.size.y, 0.01)
+	var fit := 2.0 * tan(deg_to_rad(FOV * 0.5))
+	var r := PORTRAIT_FRAME
+	var h := r.size.y / 0.97                                 # a margin round it
+	var d := maxf(h / fit, r.size.x / 0.97 / (fit * aspect))
+	# the safe part's middle, in the world, is the frame's middle
+	var full_h := d * fit / safe_px.size.y
+	var off_y := (0.5 - (safe_px.position.y + safe_px.size.y * 0.5)) * full_h
+	frame_c = Vector3(r.get_center().x, r.get_center().y + off_y, 0)
+	frame_d = d
+	scene_k = d / CAM_D
+
+
 func _camera(dt: float) -> void:
 	menu_k = lerpf(menu_k, menu_to, 1.0 - exp(-dt * 3.5))
 	if absf(menu_k - menu_to) < 0.002:
@@ -1136,8 +1189,10 @@ func _camera(dt: float) -> void:
 	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35) * (0.0 if tdata.get("still", false) else 1.0)
 	var game_pos := frame_c + Vector3(0, 0.35, frame_d - heat_s * 0.14 - beat * heat_s * 0.05) + sway
 	var mpos := Vector3(-11.5 + sin(time * 0.2) * 1.2, 7.0 + sin(time * 0.13), 22.5)
+	if portrait:                                             # upright: the well over the menus, which are low
+		mpos = Vector3(sin(time * 0.2) * 1.2, 3.0 + sin(time * 0.13), 31.0)
 	var pos := game_pos.lerp(mpos, smoothstep(0.0, 1.0, menu_k))
-	var look := frame_c.lerp(Vector3(-4.6, 10.2, 0), smoothstep(0.0, 1.0, menu_k))
+	var look := frame_c.lerp(Vector3(-4.6, 10.2, 0) if not portrait else Vector3(0, -3.0, 0), smoothstep(0.0, 1.0, menu_k))
 	cam.position = pos + sh + kick
 	cam.fov = FOV * (1.0 - punch)
 	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)

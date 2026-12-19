@@ -58,6 +58,7 @@ func _initialize() -> void:
 	await play()
 	await pad()
 	await menus()
+	await upright()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("touch"))
 
@@ -210,3 +211,33 @@ func menus() -> void:
 	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await frames(1)
 	TestLib.eq(main.state, main.MENU, "back: out of the settings")
+
+## A tall window: the UI 720 wide, the well framed to the height, hold and next over it, the menus low.
+func upright() -> void:
+	var w := root.get_window()
+	var was := w.size
+	w.size = Vector2i(540, 1200)
+	await frames(3)
+	main._orient()
+	await frames(2)
+	TestLib.ok(main.view.portrait and w.content_scale_size == Vector2i(720, 1280), "upright: portrait, 720 wide")
+	main.start_game(Rules.BAKETRIS)
+	main.view.menu_k = 0.0
+	main.view.menu_to = 0.0
+	await frames(3)
+	var vs: Vector2 = root.get_visible_rect().size
+	var top: Vector2 = main.view.on_screen(Vector3(0, 27.0, 0))
+	var bottom: Vector2 = main.view.on_screen(Vector3(0, -0.6, 0))
+	TestLib.ok(top.y > 0 and bottom.y < vs.y and bottom.y - top.y > vs.y * 0.85, "the well, hold and next fill the height (%.0f to %.0f of %.0f)" % [top.y, bottom.y, vs.y])
+	var hr: Rect2 = main.view.panel_rect(0)
+	var nr: Rect2 = main.view.panel_rect(1)
+	TestLib.ok(hr.end.y < main.view.on_screen(Vector3(0, 20.8, 0)).y and hr.end.x < nr.position.x, "hold and next over the well, side by side")
+	main.go_menu()
+	await frames(4)
+	var ys: Array = main.ui.hits.map(func(h: Array) -> float: return (h[0] as Rect2).position.y)
+	TestLib.ok(ys.min() > vs.y * 0.3, "the menu low on the screen, in reach of a thumb")
+	w.size = was
+	await frames(3)
+	main._orient()
+	await frames(2)
+	TestLib.ok(not main.view.portrait and w.content_scale_size == Vector2i(1280, 800), "on its side again: as it always was")

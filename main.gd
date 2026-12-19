@@ -95,7 +95,7 @@ func _ready() -> void:
 	touch.main = self
 	add_child(touch)
 	if Touch.available():
-		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + ["BACK"]
+		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if OS.get_name() == "Android" else []) + ["BACK"]
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -140,6 +140,9 @@ func _ready() -> void:
 		_snd("thud", 1.0, 0.92 + randf() * 0.16)
 		buzz(3))
 	view.cracks_cb = ui.crack
+	get_window().size_changed.connect(_orient)
+	_orient()
+	_apply_screen()
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 60:                                       # something on its materials while they warm
@@ -794,6 +797,31 @@ func _on_end(win: bool) -> void:
 	buzz(2 if win else 4)
 
 
+## A tall window (a phone upright): a UI 720 wide, the well framed to fill the height, the menus
+## low. Otherwise everything as it always was (1280 by 800).
+func _orient() -> void:
+	var w := get_window()
+	var tall := w.size.y > w.size.x * 1.05
+	var want := Vector2i(720, 1280) if tall else Vector2i(1280, 800)
+	if w.content_scale_size != want:
+		w.content_scale_size = want
+	var sr := Rect2(0, 0, 1, 1)
+	var sa := DisplayServer.get_display_safe_area()
+	if OS.get_name() == "Android" and sa.size.x > 0 and w.size.x > 0:
+		sr = Rect2(Vector2(sa.position) / Vector2(w.size), Vector2(sa.size) / Vector2(w.size))
+	if tall and settings.touch_pad and touch:
+		sr.size.y -= minf(0.27, 0.62 * float(w.size.x) / float(w.size.y))     # the on-screen pad's room under the well
+	view.set_portrait(tall, sr)
+	ui.portrait = tall
+
+
+## SCREEN (Android): which way up the game is.
+func _apply_screen() -> void:
+	if OS.get_name() != "Android":
+		return
+	DisplayServer.screen_set_orientation([DisplayServer.SCREEN_PORTRAIT, DisplayServer.SCREEN_LANDSCAPE, DisplayServer.SCREEN_SENSOR][settings.screen])
+
+
 ## The back gesture or button.
 func go_back() -> void:
 	if state == MULTI:
@@ -1246,6 +1274,7 @@ func value(row: String) -> String:
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
 		"RUMBLE": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
+		"SCREEN": return ["PORTRAIT", "LANDSCAPE", "AUTO"][settings.screen]
 		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
 	return ""
 
@@ -1330,7 +1359,12 @@ func adjust(d: int) -> void:
 		"RUMBLE":
 			s.haptics = not s.haptics
 			buzz(1)
-		"TOUCH PAD": s.touch_pad = not s.touch_pad
+		"TOUCH PAD":
+			s.touch_pad = not s.touch_pad
+			_orient()
+		"SCREEN":
+			s.screen = posmod(s.screen + d, 3)
+			_apply_screen()
 		"DRAG SPEED": s.drag_speed = clampi(s.drag_speed + d, 5, 20)
 		_: return
 	audio.apply()

@@ -183,6 +183,13 @@ func hit(r: Rect2, kind: String, arg: Variant = null) -> void:
 
 
 var xf := Transform2D()                # the transform drawing is done with (a portrait screen moves menus)
+var portrait := false
+
+
+## Drawing from here on moved down by oy (and the tap targets with it).
+func _at(oy: float) -> void:
+	xf = Transform2D(0.0, Vector2(0, oy))
+	draw_set_transform_matrix(xf)
 
 
 func _draw() -> void:
@@ -190,19 +197,37 @@ func _draw() -> void:
 	cx = size.x * 0.5
 	var st: int = main.state
 	var M := main
+	# upright: the menus (made for 800 high) sit low, in reach of a thumb; what is over the play
+	# sits over the well's middle
+	var m_oy := 0.0
+	var p_oy := 0.0
+	if portrait:
+		var sr: Rect2 = main.safe_rect()
+		m_oy = maxf(0.0, sr.end.y - 800.0 - 6.0)
+		p_oy = main.view.on_screen(Vector3(0, 11, 0)).y - 400.0
 	if st == M.BOOT:
+		_at((size.y - 800.0) * 0.5 if portrait else 0.0)
 		_boot()
 	elif st == M.MENU:
+		_at(m_oy)
 		_menu()
 	elif st == M.SETTINGS:
+		_at(m_oy)
 		_settings()
 	elif st == M.CONTROLS:
+		_at(m_oy)
 		_controls()
 	elif st == M.MULTI:
+		_at(p_oy)
 		_pops()
+		_at(0.0)
 		main.multi.draw_hud(self)
 	else:
-		_hud()
+		if portrait:
+			_hud_tall()
+		else:
+			_hud()
+		_at(p_oy)
 		_pops()
 		_banner()
 		if st == M.READY:
@@ -211,6 +236,7 @@ func _draw() -> void:
 			_list_screen("PAUSED", M.PAUSE_ITEMS, 330)
 		elif st == M.OVER:
 			_over()
+	_at(0.0)
 	if main.touch and main.settings.touch_pad and main.touch.playing():
 		_touch_pad()
 	for c: Array in cracks:
@@ -310,6 +336,44 @@ func _hud() -> void:
 		txt(toast_s, cx, 786, 22, col("text", minf(1.0, toast_t)), 1, SEMI, 6)
 
 
+## Upright: the hold and the next over the well, and over them the score and how it stands.
+func _hud_tall() -> void:
+	var g: Rules = main.ses.game
+	var s: Settings = main.settings
+	var v: BoardView = main.view
+	var hr: Rect2 = v.panel_rect(0)
+	var nr: Rect2 = v.panel_rect(1)
+	panel(hr, 1.0, false)
+	panel(nr, 1.0, false)
+	txt("HOLD", hr.position.x + 8, hr.position.y + 20, 17, col("text"), 0, HEAVY, 5)
+	txt("NEXT", nr.position.x + 8, nr.position.y + 20, 17, col("text"), 0, HEAVY, 5)
+	var lx := hr.position.x
+	var rx := nr.end.x
+	var y := hr.position.y - 14.0
+	txt(num(roundi(score_v)), cx, y, 40, hud_text(), 1, SEMI, 8, hud_out())
+	txt(Rules.MODE_NAMES[g.mode], lx, y - 26, 18, col("accent") if not light() or inked() else Color("ffd089"), 0, HEAVY, 6, hud_out())
+	var lv := "LEVEL %d" % g.level if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS else ""
+	txt(lv, lx, y, 20, hud_dim(), 0, SEMI, 6, hud_out())
+	var lines := "%d LINES" % g.lines + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")
+	txt(lines, rx, y - 26, 18, hud_dim(), 2, SEMI, 6, hud_out())
+	var tm := ftime(Rules.ULTRA_MS - g.time_ms) if g.mode == Rules.ULTRA else ftime(g.time_ms) if g.mode != Rules.ZEN else ""
+	txt(tm, rx, y, 20, hud_text(), 2, SEMI, 6, hud_out())
+	if s.energy:
+		var h: int = main.ses.heat
+		if Energy.NAMES[h] != "":
+			txt(Energy.NAMES[h], cx, y - 44, int(18 + 2 * h), BoardView.HEAT_COL[h], 1, HEAVY, 6)
+		if main.ses.smash.armed and main.ses.smash_allowed():
+			var k := 0.5 + 0.5 * sin(t * 11.0)
+			var at := v.on_screen(Vector3(0, 2.2, 0))
+			var r := Rect2(at.x - 110, at.y - 26, 220, 40).grow(2.0 * k)
+			draw_rect(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.8))
+			txt("SMASH ARMED", at.x, at.y + 4, 26, Color(1, 1, 0.92), 1, HEAVY, 6, Color(0.36, 0.06, 0.0))
+	if main.ses.chain >= 2:
+		txt("CHAIN x%d" % main.ses.chain, cx, v.on_screen(Vector3(0, 17, 0)).y, 32, col("hot"), 1, HEAVY, 8)
+	if toast_t > 0:
+		txt(toast_s, cx, main.safe_rect().end.y - 14, 20, col("text", minf(1.0, toast_t)), 1, SEMI, 6)
+
+
 func _pops() -> void:
 	if air_t < 0.6:
 		var a := clampf((0.6 - air_t) * 4.0, 0, 1)
@@ -375,10 +439,11 @@ func _ready_txt() -> void:
 
 
 func _dim(a: float) -> void:
+	var r := Rect2(-xf.origin, size)                     # the whole screen, wherever drawing has been moved
 	if inked():
-		draw_rect(Rect2(Vector2.ZERO, size), col("out", a))
+		draw_rect(r, col("out", a))
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, a) if not light() else Color(0.18, 0.11, 0.08, a * 0.8))
+	draw_rect(r, Color(0.0, 0.0, 0.0, a) if not light() else Color(0.18, 0.11, 0.08, a * 0.8))
 
 
 func _items(list: Array, x: float, y: float, step: float, sz: int, align := 0) -> void:
