@@ -23,8 +23,10 @@ static func color(i: int) -> Color:
 
 
 ## Where each seat's well goes: one row up to four, two rows (the first the longer) past that.
-static func places(n: int) -> Array:
+static func places(n: int, tall := false) -> Array:
 	var per := n if n <= 4 else ceili(n / 2.0)
+	if tall:                                     # upright: one above the other, or two a row
+		per = 1 if n <= 2 else 2
 	var out := []
 	for i in n:
 		out.append([i % per, i / per])
@@ -32,8 +34,8 @@ static func places(n: int) -> Array:
 
 
 ## Each seat's well in the world (a row shorter than the first is centred under it).
-static func origins_of(n: int) -> Array[Vector3]:
-	var pl := places(n)
+static func origins_of(n: int, tall := false) -> Array[Vector3]:
+	var pl := places(n, tall)
 	var per := {}
 	for p: Array in pl:
 		per[p[1]] = per.get(p[1], 0) + 1
@@ -47,7 +49,7 @@ static func origins_of(n: int) -> Array[Vector3]:
 func _init(view: BoardView, t: Table) -> void:
 	v = view
 	table = t
-	origins = origins_of(t.seats.size())
+	origins = origins_of(t.seats.size(), v.portrait)
 	for o in origins:
 		pvis.append(Vector2.ZERO)
 		plast.append(-2)
@@ -132,7 +134,7 @@ func wear(b: Dictionary) -> void:
 				if c is MeshInstance3D and c.material_override == b.meter:
 					meter = c
 					c.material_override = (b.meter as ShaderMaterial).duplicate()
-				elif c is MeshInstance3D and c.mesh is QuadMesh and (c.mesh as QuadMesh).size.x > 5.0 and absf(c.position.x) > 8.0:
+				elif c is MeshInstance3D and c.has_meta("wide"):             # the hold and next panels (wherever they are now)
 					c.mesh = (c.mesh as QuadMesh).duplicate()
 					(c.mesh as QuadMesh).size = Vector2(4.4, 4.0) if k == 0 else Vector2(4.4, 10.6)
 					c.position = Vector3(8.15, 18.4, -1.0) if k == 0 else Vector3(8.15, 9.7, -1.0)

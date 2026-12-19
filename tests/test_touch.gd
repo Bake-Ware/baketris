@@ -58,6 +58,7 @@ func _initialize() -> void:
 	await play()
 	await pad()
 	await menus()
+	await versus()
 	await upright()
 	if main.phone():
 		await graphics()
@@ -91,7 +92,7 @@ func play() -> void:
 	TestLib.eq(g.px, x, "a little wobble moves nothing")
 	var r := g.rot
 	await tap(c)
-	TestLib.eq(g.rot, (r + 1) % 4, "a tap turns it")
+	TestLib.ok(g.rot == (r + 1) % 4 or (g.cur == Rules.O and t.log_[-1] == "cw"), "a tap turns it")
 	var n := g.pieces
 	await stroke(c, c + Vector2(0, 220 * t.dp), 6, 1400)
 	TestLib.eq(g.pieces, n, "a slow drag down drops nothing")
@@ -238,6 +239,8 @@ func upright() -> void:
 	await frames(4)
 	var ys: Array = main.ui.hits.map(func(h: Array) -> float: return (h[0] as Rect2).position.y)
 	TestLib.ok(ys.min() > vs.y * 0.3, "the menu low on the screen, in reach of a thumb")
+	TestLib.eq(TableDraw.places(2, true), [[0, 0], [0, 1]], "upright, two wells one above the other")
+	TestLib.eq(TableDraw.places(4, true), [[0, 0], [1, 0], [0, 1], [1, 1]], "four: two by two")
 	w.size = was
 	await frames(3)
 	main._orient()
@@ -292,3 +295,42 @@ func graphics() -> void:
 	if p != null:
 		await tap(p)
 		TestLib.ok(main.cold.is_empty(), "skipped")
+
+## VS CPU by touch: VERSUS, the join screen (the finger is P1, a CPU P2), play, a pause, on again.
+func versus() -> void:
+	main.go_menu()
+	await frames(3)
+	TestLib.eq(Multi.max_players(), 4, "a phone: four at most")
+	TestLib.eq(main.multi.slots.size(), 4, "four places")
+	var p: Variant = hit_of("item", main.MENU_ITEMS.find("VERSUS"))
+	await tap(p)
+	TestLib.eq(main.step, main.STEP_PLAYERS, "VERSUS: the join screen")
+	var m: Multi = main.multi
+	TestLib.eq([m.slots[0].device, m.slots[1].kind], [Touch.DEVICE, Multi.CPU], "the finger is P1, a CPU P2")
+	await frames(1)
+	p = hit_of("ladj", [1, 1])
+	await tap(p)
+	TestLib.eq([m.cursor, m.slots[1].cpu], [1, 2], "▸ on P2: the CPU a level up (HARD)")
+	p = hit_of("key", "START")
+	await tap(p)
+	TestLib.eq(main.state, main.MULTI, "START: play")
+	m.ready_t = 0
+	main.view.menu_k = 0.0
+	main.view.menu_to = 0.0
+	await frames(5)
+	TestLib.eq(m.state, Multi.PLAY, "in play")
+	var me: Seat = m.seat_of(Touch.DEVICE)
+	TestLib.ok(me != null and me.index == 0, "the finger plays P1")
+	var g: Rules = me.game
+	var x := g.px
+	var c: Vector2 = main.view.on_screen(main.view.table_draw.origins[0] + Vector3(0, 8, 0))
+	await stroke(c, c + Vector2(t._cell() * 2.0 + t.DEAD_DP * t.dp, 0), 5, 100)
+	TestLib.eq(g.px, x + 2, "dragging moves P1's piece %s %s %s" % [t.log_.slice(-4), t.ptrs, [me.running, me.busy(), g.active(), g.cur, m.state, main.state]])
+	await tap(Vector2(c.x, t._top_y() - 10))
+	TestLib.eq(m.state, Multi.PAUSE, "a tap at the top pauses")
+	p = hit_of("item", 0)
+	await tap(p)
+	TestLib.eq(m.state, Multi.READY, "RESUME by touch")
+	m.leave()
+	main.go_menu()
+	await frames(3)

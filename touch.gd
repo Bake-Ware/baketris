@@ -90,8 +90,10 @@ func pad_layout() -> Dictionary:
 ## Above this the screen is the pause bar: over the top of the well (the HUD's strip).
 func _top_y() -> float:
 	var v: BoardView = main.view
-	if v.table_draw != null:
-		return main.safe_rect().position.y + 70.0 * dp
+	if v.table_draw != null:                           # a table: over the top of the finger's own well
+		var me: Variant = target()
+		var o: Vector3 = v.table_draw.origins[me.index if me != null else 0]
+		return maxf(v.on_screen(o + Vector3(0, 21.6, 0)).y, main.safe_rect().position.y + 24.0)
 	return maxf(v.on_screen(Vector3(0, 20.6, 0)).y, main.safe_rect().position.y + 48.0 * dp)
 
 

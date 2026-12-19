@@ -23,6 +23,7 @@ const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "s
 const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
+const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]]     # weak, strong, seconds
 
 var settings := Settings.new()
 var rows: Array = ROWS                   # the settings' rows: ROWS, and on a touch screen its own too
@@ -96,6 +97,8 @@ func _ready() -> void:
 	add_child(touch)
 	if Touch.available():
 		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if OS.get_name() == "Android" else []) + ["BACK"]
+	if Touch.available():
+		rows[rows.find("RUMBLE")] = "HAPTICS"
 	if phone():
 		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + ["BACK"]
 	audio = AudioDirector.new()
@@ -546,6 +549,20 @@ func _notification(what: int) -> void:
 		quit_game()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:          # the phone's back: B (in play, a pause)
 		go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and is_inside_tree():
+		# a phone: a call, the home screen, the screen off. Paused, nothing held, and silent
+		# until it is back (it comes back to the pause menu, not into play)
+		if state == PLAY or state == READY:
+			pause_game()
+		elif state == MULTI and multi.state in [Multi.READY, Multi.PLAY, Multi.ROUND_OVER]:
+			multi.pause(multi.first_human() if multi.first_human() != -1 else Touch.DEVICE)
+		touch.clear()
+		_clear_axes()
+		AudioServer.set_bus_mute(0, true)
+		away = true
+	elif what == NOTIFICATION_APPLICATION_RESUMED and is_inside_tree():
+		AudioServer.set_bus_mute(0, false)
+		away = false
 
 
 ## Everything quiet first: the mixer lets go of the music before its files are freed.
@@ -596,6 +613,10 @@ func _process(delta: float) -> void:
 	if state != BOOT:
 		_themes_tick(dt)
 	_auto_scale(dt)
+	var awake := state in [PLAY, READY, PAUSE] or state == MULTI
+	if awake != screen_on and Touch.available():
+		screen_on = awake
+		DisplayServer.screen_set_keep_on(awake)          # in play the screen stays on; in the menus it may sleep
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
@@ -833,6 +854,8 @@ static func rates() -> Array:
 	return Settings.RATES.filter(func(r: int) -> bool: return r == 60 or hz >= r - 1.5)
 
 
+var screen_on := true
+var away := false                          # a phone: put away (a call, the home screen)
 var auto_scale := 0.8                     # RENDER SCALE AUTO's pick, by what frames take
 var perf_t := 0.0
 var perf_gpu: Array = []
@@ -931,6 +954,32 @@ func touch_pause() -> void:
 
 ## A tap on something the UI drew.
 func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
+	if state == MENU and step == STEP_PLAYERS:          # the join screen: the first player's (the finger's) buttons
+		var owner: int = multi.slots[0].device
+		match kind:
+			"key":
+				var nm: String = {"A": "a", "B": "b", "START": "start"}.get(arg, "")
+				if nm != "":
+					multi.lobby_button(owner, nm)
+			"lobby":
+				multi.cursor = arg
+				audio.play("move", 0.5)
+			"ladj":
+				multi.cursor = arg[0]
+				multi.lobby_button(owner, "left" if arg[1] < 0 else "right")
+			"crumb":
+				if arg == STEP_MODE:
+					step_back()
+		return
+	if state == MULTI:
+		match kind:
+			"item":
+				multi.sel = arg
+				multi._menu("a")
+			"key":
+				if arg == "Y" and multi.state == Multi.LOST:
+					multi.cpu_takes_over()
+		return
 	match kind:
 		"key":
 			var b: int = {"A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "START": JOY_BUTTON_START, "Y": JOY_BUTTON_Y, "X": JOY_BUTTON_X}.get(arg, -1)
@@ -993,8 +1042,18 @@ func touch_swipe(d: int) -> void:
 func buzz(kind: int) -> void:
 	if not settings.haptics or demo:
 		return
-	var b: Array = [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]][kind]
+	var b: Array = BUZZ[kind]
+	if last_dev == Touch.DEVICE or (Touch.available() and Input.get_connected_joypads().is_empty()):
+		vibrate(kind)                                        # a phone in the hand: the phone shakes
+		return
 	Input.start_joy_vibration(pad_dev, b[0], b[1], b[2])
+
+
+## A phone's own vibration for a rumble: as long, as strong.
+static func vibrate(kind: int) -> void:
+	var b: Array = BUZZ[kind]
+	if OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone"):
+		Input.vibrate_handheld(maxi(8, int(b[2] * 1000.0 * (0.6 if kind < 2 else 1.0))), clampf(maxf(b[0], b[1]) * 0.85, 0.1, 1.0))
 
 
 # -- input -----------------------------------------------------------------------------------
@@ -1345,7 +1404,7 @@ func value(row: String) -> String:
 		"SOFT DROP": return "INSTANT" if settings.sdf_i == 4 else "%dx" % settings.sdf()
 		"D-PAD / STICK UP": return "HARD DROP" if settings.up_drop else "OFF"
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
-		"RUMBLE": return on.call(settings.haptics)
+		"RUMBLE", "HAPTICS": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
 		"SCREEN": return ["PORTRAIT", "LANDSCAPE", "AUTO"][settings.screen]
 		"GRAPHICS": return ["FULL", "LIGHT"][settings.graphics]
@@ -1432,7 +1491,7 @@ func adjust(d: int) -> void:
 			s.shake = clampi(s.shake + d, 0, 3)
 			view.shake_m = SHAKE[s.shake]
 			view.add_trauma(0.6)
-		"RUMBLE":
+		"RUMBLE", "HAPTICS":
 			s.haptics = not s.haptics
 			buzz(1)
 		"TOUCH PAD":

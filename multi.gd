@@ -47,7 +47,7 @@ var left_ms := 0.0                      # SCORE ATTACK: time left
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_joy)
 	slots = []
-	for i in MAX_P:
+	for i in max_players():
 		slots.append({"kind": OFF, "device": -1, "cpu": 1, "level": 1})
 
 
@@ -63,6 +63,12 @@ func open_lobby(owner: int) -> void:
 		slots[0] = {"kind": HUMAN, "device": owner, "cpu": 1, "level": main.settings.start_level}
 	if players() < 2 and slots[1].kind == OFF:              # someone to play at once (a pad that joins takes its place)
 		slots[1] = {"kind": CPU, "device": -1, "cpu": 1, "level": slots[0].level, "auto": true}
+
+
+## A phone: four at most (eight wells on a phone's screen are too small to play), and the people
+## past the first on controllers.
+static func max_players() -> int:
+	return 4 if Touch.available() else MAX_P
 
 
 func players() -> int:
@@ -184,9 +190,9 @@ func begin(m: int) -> void:
 	# thousand bodies; at 120 the Deck would drop frames)
 	Engine.physics_ticks_per_second = PHYSICS_BIG if seats.size() >= 5 or main.view.light else PHYSICS_HZ
 	var xs := []
-	for o in TableDraw.origins_of(seats.size()):
+	for o in TableDraw.origins_of(seats.size(), main.view.portrait):
 		xs.append(o.x)
-	table.seat(seats, TableDraw.places(seats.size()), TableDraw.SPACING, xs)
+	table.seat(seats, TableDraw.places(seats.size(), main.view.portrait), TableDraw.SPACING, xs)
 	for s in seats:
 		_listen(s)
 	table.blasted.connect(_on_blasted)
@@ -447,9 +453,14 @@ func pan(s: Seat) -> float:
 
 
 func _buzz(s: Seat, kind: int) -> void:
-	if not main.settings.haptics or s.device < 0:
+	if not main.settings.haptics:
 		return
-	var b: Array = [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]][kind]
+	if s.device == Touch.DEVICE and s.cpu < 0:
+		main.vibrate(kind)                                   # the one playing by touch: the phone itself
+		return
+	if s.device < 0:
+		return
+	var b: Array = main.BUZZ[kind]
 	Input.start_joy_vibration(s.device, b[0], b[1], b[2])
 
 
@@ -507,12 +518,7 @@ func event(e: InputEvent) -> bool:
 				by = dev
 				sel = 0
 			elif down and b == "y" and lost:
-				lost.cpu = Cpu.NORMAL
-				bots[lost] = Cpu.new(Cpu.NORMAL)
-				lost = null
-				state = PAUSE
-				by = first_human()
-				sel = 0
+				cpu_takes_over()
 	return true
 
 
@@ -604,6 +610,18 @@ func calm() -> bool:
 		if s.hitstop > 0.0 and not s.out:
 			return true
 	return false
+
+
+## A pad gone: a CPU plays its place on.
+func cpu_takes_over() -> void:
+	if lost == null:
+		return
+	lost.cpu = Cpu.NORMAL
+	bots[lost] = Cpu.new(Cpu.NORMAL)
+	lost = null
+	state = PAUSE
+	by = first_human()
+	sel = 0
 
 
 func first_human() -> int:
@@ -745,6 +763,7 @@ func draw_hud(u: GameUI) -> void:
 		if state == ROUND_OVER and s == round_winner:
 			u._extrude("WINS", mid.x, mid.y, int(90 * k), c, 5)
 	var cx := u.size.x * 0.5
+	var oy := (u.size.y - 800.0) * 0.5 if u.portrait else 0.0
 	for s: Seat in pens:
 		var p: Array = pens[s]
 		p[0] += u.get_process_delta_time()
@@ -757,6 +776,7 @@ func draw_hud(u: GameUI) -> void:
 		var w := GameUI.HEAVY.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 40
 		u.slab(Rect2(cx - w * 0.5, 2, w, 46), Color(0, 0, 0, 0.6), 8)
 		u.txt(tl, cx, 40, 40, u.col("hot") if left_ms < 10000 else u.hud_text(), 1, GameUI.HEAVY)
+	u._at(oy)
 	match state:
 		PLAY:
 			if speed_t < 1.6:
@@ -778,6 +798,7 @@ func draw_hud(u: GameUI) -> void:
 			if lost:
 				u.txt("P%d: PRESS A ON A CONTROLLER TO PLAY ON" % (lost.index + 1), cx, 400, 30, u.menu_col(), 1, GameUI.HEAVY, 7, u.menu_out())
 				u.txt("Y: A CPU TAKES OVER", cx, 446, 24, u.menu_col(), 1, GameUI.SEMI, 6, u.menu_out())
+				u.hit(Rect2(cx - 200, 420, 400, 40), "key", "Y")
 		OVER:
 			u._dim(0.6)
 			var wn := winner()
@@ -803,9 +824,11 @@ func _list(u: GameUI, list: Array, y: float) -> void:
 
 ## The join screen, in the wizard.
 func draw_lobby(u: GameUI) -> void:
-	u.panel(Rect2(48, 104, 700, 610))
+	u.panel(Rect2(48, 104, minf(700, u.size.x - 60), 610))
 	u.txt("PLAYERS", 84, 162, 40, u.col("accent"), 0, GameUI.HEAVY)
 	u.txt("A on a controller to join  ·  B to leave", 300, 160, 20, u.col("text", 0.85), 0, GameUI.SEMI)
+	if Touch.available():
+		u.txt("more people: each on a controller (Bluetooth), up to %d" % max_players(), 84, 196, 18, u.col("hot"), 0, GameUI.SEMI)
 	var y := 222.0
 	var step := minf(58.0, 420.0 / (slots.size() + options().size()))
 	var k := step / 64.0
@@ -813,6 +836,10 @@ func draw_lobby(u: GameUI) -> void:
 		var s: Dictionary = slots[i]
 		var on := i == cursor
 		var c := TableDraw.color(i)
+		u.hit(Rect2(74, y - 40 * k, 420, step), "lobby", i)
+		if i > 0 or s.kind == HUMAN:
+			u.hit(Rect2(500, y - 40 * k, 110, step), "ladj", [i, -1])
+			u.hit(Rect2(610, y - 40 * k, 110, step), "ladj", [i, 1])
 		u.slab(Rect2(74, y - 36 * k, 70, 50 * k), c, 8)
 		u.txt("P%d" % (i + 1), 109, y, int(30 * k), Color(0.05, 0.04, 0.04), 1, GameUI.HEAVY)
 		if on:
@@ -826,6 +853,9 @@ func draw_lobby(u: GameUI) -> void:
 	var i := slots.size()
 	for o: Array in options():
 		var on := i == cursor
+		u.hit(Rect2(160, y - 40 * k, 340, step), "lobby", i)
+		u.hit(Rect2(500, y - 40 * k, 110, step), "ladj", [i, -1])
+		u.hit(Rect2(610, y - 40 * k, 110, step), "ladj", [i, 1])
 		if on:
 			u.slab(Rect2(160, y - 36 * k, 560, 50 * k), u.col("accent", 0.95), 8)
 		var tc := u.on_accent() if on else u.col("text")
@@ -840,6 +870,8 @@ func draw_lobby(u: GameUI) -> void:
 static func device_name(d: int) -> String:
 	if d == KEYBOARD:
 		return "KEYBOARD"
+	if d == Touch.DEVICE:
+		return "TOUCH"
 	var n := Input.get_joy_name(d).to_upper()
 	if n.length() > 26:
 		n = n.substr(0, 26) + "…"
