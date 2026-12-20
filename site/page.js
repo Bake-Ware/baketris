@@ -1,4 +1,44 @@
-// Baketris download page: the videos. Everything else (the download, the steps) works without this.
+// Baketris download page: the main button for the visitor's own system, and the videos. Everything else (the
+// downloads, the steps) works without this; without it the main button is Android's.
+(function () {
+  "use strict";
+  var ua = navigator.userAgent || "";
+  var pf = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var os = /android/i.test(ua + " " + pf) || /arm|aarch/i.test(pf) ? "android"   // (a phone asking for the desktop site too)
+    : /iphone|ipad|ipod/i.test(ua) || (/mac/i.test(pf) && navigator.maxTouchPoints > 1) ? "ios"
+    : /cros/i.test(ua) ? ""
+    : /^win/i.test(pf) || /windows/i.test(ua) ? "windows"
+    : /mac/i.test(pf) || /mac os x/i.test(ua) ? "mac"
+    : /linux|x11/i.test(pf) || /linux|x11/i.test(ua) ? "linux"
+    : "";
+  if (!os) return;
+  var all = document.querySelectorAll(".plat");
+  var mine = null;
+  for (var i = 0; i < all.length; i++) if (all[i].getAttribute("data-os") === os) mine = all[i];
+  if (!mine) return;
+  mine.classList.add("yours");
+  var mains = document.querySelectorAll(".dl-main");
+  if (os === "ios") {                                     // nothing to download: say so, and where the rest is
+    document.querySelector(".top .dl-main").hidden = true;
+    document.querySelector(".ios-note").hidden = false;
+    document.querySelector(".others").hidden = true;
+    document.querySelector(".dl-how").hidden = true;
+    return;
+  }
+  var link = mine.querySelector("a.plat-dl");
+  for (var k = 0; k < mains.length; k++) {
+    mains[k].href = link.getAttribute("href");
+    mains[k].querySelector(".dl-small").innerHTML = mine.getAttribute("data-for");
+  }
+  document.querySelector(".dl-how").href = mine.getAttribute("data-how");
+  if (os !== "android") {
+    var o = document.querySelector(".others");
+    o.innerHTML = 'Also for <a href="#get">Android, ' + (os === "windows" ? "Mac" : "Windows") + ", " +
+      (os === "linux" ? "Mac" : "Linux") + " and the Steam&nbsp;Deck</a>.";
+  }
+})();
+
+// The videos.
 // - Motion allowed: the videos lose their controls, loop muted, play while on screen and pause when not;
 //   the clips below load only when they come near.
 // - Reduced motion (or Data Saver): nothing plays by itself; the posters show, with controls.

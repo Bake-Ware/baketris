@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks the built page in dist/site: every file it refers to is there (the APKs excepted: they are
-on the server beside it), nothing points off the site, the videos are what phones' browsers play
+"""Checks the built page in dist/site: every file it refers to is there (the downloads excepted: they are
+on the server beside it), nothing points off the site but the links to its source on GitHub, the videos are what phones' browsers play
 (H.264 high or main, yuv420p, faststart; VP9 in WebM), and the sizes.
 
     python3 site/check.py
@@ -14,7 +14,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "dist", "site")
 HOST = "https://baketris.bake.systems/"
-ON_SERVER = {"baketris-1.6.1.apk", "baketris.apk"}
+SOURCE = "https://github.com/Bake-Ware/baketris"           # the only links off the site: plain links, nothing loaded
+ON_SERVER = {"baketris-1.7.0-android.apk", "baketris.apk", "baketris-1.7.0-windows-x86_64.exe", "baketris-1.7.0-macos.zip",
+             "baketris-1.7.0-linux-x86_64.tar.gz", "baketris-1.7.0-deck.tar.gz"}
 
 bad = []
 html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
@@ -29,6 +31,8 @@ for r in refs:
         continue
     if r.startswith(HOST):
         r = r[len(HOST):] or "index.html"
+    elif r.startswith(SOURCE):
+        continue
     elif re.match(r"^[a-z]+:", r) or r.startswith("//"):
         bad.append("points off the site: " + r)
         continue
@@ -39,7 +43,7 @@ for r in refs:
 for f in sorted(files):
     if f in ON_SERVER:
         if os.path.exists(os.path.join(OUT, f)):
-            bad.append("the APK was copied into dist/site: " + f)
+            bad.append("a download was copied into dist/site: " + f)
         continue
     if not os.path.isfile(os.path.join(OUT, f)):
         bad.append("missing: " + f)
