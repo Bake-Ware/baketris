@@ -6,3 +6,4 @@ scratch/
 dist/
 __pycache__/
 *.tmp
+override.cfg

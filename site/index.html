@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baketris — download for Android</title>
+<meta name="description" content="The falling-block game where four lines at once blow the whole stack apart. 65 themes that morph as you play. For Android phones.">
+<meta name="theme-color" content="#160a26">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Baketris">
+<meta property="og:title" content="Baketris — the falling-block game that blows up">
+<meta property="og:description" content="Four lines at once and the whole stack blows apart. 65 themes that morph as you play. Tap to download for Android.">
+<meta property="og:image" content="https://baketris.bake.systems/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Baketris logo over colourful blocks flying apart in an explosion">
+<meta property="og:url" content="https://baketris.bake.systems/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Baketris — the falling-block game that blows up">
+<meta name="twitter:description" content="Four lines at once and the whole stack blows apart. Tap to download for Android.">
+<meta name="twitter:image" content="https://baketris.bake.systems/og.jpg">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/heavy.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="top-art" aria-hidden="true"></div>
+  <div class="top-grid">
+    <div class="top-in">
+      <h1><picture><source srcset="logo.webp" type="image/webp"><img class="logo" src="logo.png" width="900" height="252" alt="BAKETRIS"></picture></h1>
+      <p class="tag">The falling-block game that <em>blows&nbsp;up.</em></p>
+      <a class="dl" href="./baketris-1.6.1.apk" download>
+        <span class="dl-big">Download</span>
+        <span class="dl-small">for Android phones · 218&nbsp;MB · version&nbsp;1.6.1</span>
+      </a>
+      <p class="only"><b>Android phones only.</b> It won’t work on an iPhone.</p>
+      <a class="how" href="#install">How to install it, step by step&nbsp;↓</a>
+    </div>
+
+    <div class="show">
+      <div class="phone">
+        <div class="phone-in">
+          <video id="hero" class="v" muted loop playsinline preload="none" controls poster="media/hero.jpg" width="540" height="1200"
+                 data-sound-mp4="media/hero-sound.mp4" data-sound-webm="media/hero-sound.webm"
+                 aria-label="Baketris being played: lines clearing, blasts, and the theme changing from cartoon to neon to oil paint">
+            <source src="media/hero.mp4" type="video/mp4">
+            <source src="media/hero.webm" type="video/webm">
+          </video>
+        </div>
+        <button class="unmute" id="unmute" type="button" hidden aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg>
+          <span class="lb">Tap for sound</span>
+        </button>
+      </div>
+      <p class="cap">Real play, recorded from the game. Watch it change from cartoon to neon to oil paint as it goes: <b>65&nbsp;themes</b> that melt into one another while you play.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section class="feats" aria-labelledby="feats-h">
+  <h2 id="feats-h"><span>What’s in it</span></h2>
+
+  <div class="grid">
+    <article class="feat">
+      <div class="clip"><video class="v lazy" muted loop playsinline preload="none" controls poster="media/clip-8bit.jpg" width="540" height="1200" aria-label="A four-line blast in the 8-bit theme">
+        <source src="media/clip-8bit.mp4" type="video/mp4"><source src="media/clip-8bit.webm" type="video/webm"></video></div>
+      <div class="txt">
+        <h3>The blast</h3>
+        <p>Clear four lines at once and the whole stack blows apart. The blocks fly, bounce and land again, and any line they fill clears too.</p>
+      </div>
+    </article>
+
+    <article class="feat">
+      <div class="clip"><video class="v lazy" muted loop playsinline preload="none" controls poster="media/clip-cyber.jpg" width="540" height="1200" aria-label="Overdrive in the cyberpunk theme: a piece smashing down through the stack">
+        <source src="media/clip-cyber.mp4" type="video/mp4"><source src="media/clip-cyber.webm" type="video/webm"></video></div>
+      <div class="txt">
+        <h3>Overdrive</h3>
+        <p>Play fast and the meter fills. At the top it’s OVERDRIVE: your next drop smashes straight down through anything in its way.</p>
+      </div>
+    </article>
+
+    <article class="feat">
+      <div class="clip"><video class="v lazy" muted loop playsinline preload="none" controls poster="media/clip-clay.jpg" width="540" height="1200" aria-label="The clay theme">
+        <source src="media/clip-clay.mp4" type="video/mp4"><source src="media/clip-clay.webm" type="video/webm"></video></div>
+      <div class="txt">
+        <h3>65 themes</h3>
+        <p>Pixels, clay, neon, oil paint and dozens more, each with its own look and sound. Every ten lines one morphs into the next.</p>
+      </div>
+    </article>
+
+    <article class="feat">
+      <div class="clip short"><video class="v lazy" muted loop playsinline preload="none" controls poster="media/clip-table.jpg" width="540" height="1040" aria-label="Four players at once, a blast throwing blocks into the other wells">
+        <source src="media/clip-table.mp4" type="video/mp4"><source src="media/clip-table.webm" type="video/webm"></video></div>
+      <div class="txt">
+        <h3>Play the computer</h3>
+        <p>Take on up to three computer players at once. Your blasts throw blocks over the walls into their wells, and theirs into yours.</p>
+      </div>
+    </article>
+  </div>
+
+  <article class="finger">
+    <h3>Your finger moves the piece</h3>
+    <p>No buttons to learn. The piece follows your finger.</p>
+    <ul class="moves">
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24h32M14 18l-6 6 6 6M34 18l6 6-6 6"/><circle cx="24" cy="24" r="5"/></svg><b>Drag</b> it follows</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="5"/><path d="M24 9a15 15 0 1 1-13.5 8.5M10.5 9.5v8h8"/></svg><b>Tap</b> it turns</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6v34M16 32l8 8 8-8"/><circle cx="24" cy="12" r="5"/></svg><b>Swipe down</b> it drops</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42V8M16 16l8-8 8 8"/><circle cx="24" cy="36" r="5"/></svg><b>Swipe up</b> it’s kept for later</li>
+    </ul>
+  </article>
+</section>
+
+<section class="install" id="install" aria-labelledby="install-h">
+  <h2 id="install-h"><span>Installing it</span></h2>
+  <p class="lead">It takes about five minutes. Your phone will ask a couple of questions on the way, and the answers are below. <b>It is safe to say yes:</b> phones warn like this about any app that doesn’t come from the Play Store.</p>
+  <ol class="steps">
+    <li>
+      <h3>Connect to Wi-Fi</h3>
+      <p>The game is big, about 218&nbsp;MB, so use your Wi-Fi rather than your mobile data.</p>
+    </li>
+    <li>
+      <h3>Tap Download</h3>
+      <p>Tap the orange <b>Download</b> button. Your phone may say <q>File might be harmful</q>. That’s the usual warning: tap <b>Download anyway</b>, then wait for it to finish.</p>
+    </li>
+    <li>
+      <h3>Open it, and allow it</h3>
+      <p>Tap <b>Open</b> when it’s done (or open your <b>Downloads</b> and tap <b class="file">baketris-1.6.1.apk</b>). The first time, it may say <q>For your security, your phone is not allowed to install unknown apps from this source</q>. Tap <b>Settings</b>, turn on <b>Allow from this source</b>, then tap the back arrow.</p>
+    </li>
+    <li>
+      <h3>Tap Install</h3>
+      <p>It asks <q>Do you want to install this app?</q> Tap <b>Install</b>. If a Play Protect box pops up, tap <b>More details</b>, then <b>Install anyway</b>. When it says <b>App installed</b>, tap <b>Open</b>. From now on Baketris is with your other apps.</p>
+    </li>
+  </ol>
+  <p class="tip">The download won’t start? Try <a href="./baketris.apk" download>this link instead</a>. It’s the same game.</p>
+</section>
+
+<section class="again" aria-label="Download">
+  <a class="dl" href="./baketris-1.6.1.apk" download>
+    <span class="dl-big">Download</span>
+    <span class="dl-small">for Android phones · 218&nbsp;MB · version&nbsp;1.6.1</span>
+  </a>
+  <p class="only"><b>Android phones only.</b> It won’t work on an iPhone.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>Baketris 1.6.1 for Android</p>
+  <p class="fine">Lettering: Fira Sans, under the <a href="fonts/OFL.txt">SIL Open Font License</a>. No ads, no tracking.</p>
+</footer>
+
+<script src="page.js" defer></script>
+</body>
+</html>
