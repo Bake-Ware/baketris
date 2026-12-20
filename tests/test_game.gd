@@ -186,6 +186,8 @@ func wizard() -> void:
 	for k in 12:
 		await frames(1)
 	TestLib.eq([s.theme, main.theme_to], [main.tab_list(main.tab)[main.sel], main.tab_list(main.tab)[main.sel]], "each tab shows the theme its cursor lands on")
+	s.theme_cycle = ThemeCycle.OFF                     # (from the old defaults: the test turns them on itself)
+	s.theme_shuffle = false
 	await send(R1)
 	TestLib.ok(main.on_cycle(), "then the cycle")
 	await send(JOY_BUTTON_DPAD_RIGHT)

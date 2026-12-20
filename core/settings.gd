@@ -24,8 +24,8 @@ var smash_all := false             # the smash in Marathon / Sprint / Ultra too
 var mode := 3                      # the mode last played
 var start_level := 1               # Marathon's
 var theme := 0                     # the picked theme
-var theme_cycle := 0               # ThemeCycle's OFF, EACH_GAME, EVERY_10
-var theme_shuffle := false
+var theme_cycle := 2               # ThemeCycle's OFF, EACH_GAME, EVERY_10 (since 1.6.1 every ten lines...)
+var theme_shuffle := true          # ... in a shuffled order
 var cycle_from := 0                # 0 all, 1 the favourites, 2... a group
 var favs: Array = []               # the favourite themes
 var theme_at := 0                  # where the cycle has got to
@@ -105,6 +105,9 @@ func load_file() -> void:
 		song = 0
 	if d.get("ver", 0) < 4 and song >= 1 and song < SHUFFLE:          # before 1.5 these were other songs, now gone
 		song = 0
+	if d.get("ver", 0) < 5:                                # 1.6.1: the themes cycle every ten lines, shuffled, for
+		theme_cycle = ThemeCycle.EVERY_10                    # everyone once (a later change of them is kept)
+		theme_shuffle = true
 	if song == SHUFFLE:
 		song = CYCLE
 	favs = []
@@ -119,7 +122,7 @@ func load_file() -> void:
 				bests[i] = maxi(0, int(d.bests[i]))
 
 func save() -> bool:
-	var d := {"ver": 4, "bests": bests, "favs": favs}
+	var d := {"ver": 5, "bests": bests, "favs": favs}
 	for k: String in KEYS:
 		d[k] = get(k)
 	var tmp := path + ".tmp"

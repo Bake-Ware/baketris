@@ -627,6 +627,16 @@ func test_settings() -> void:
 	b.path = a.path
 	b.load_file()
 	TestLib.ok(b.das == 90 and b.theme == 3 and b.theme_cycle == 2 and b.theme_shuffle and b.theme_at == 19 and b.smash_all and b.cycle_from == 3 and b.favs == [4, 5] and b.bests[1] == 61000 and b.bests[4] == 900, "saved and read back")
+	var fresh := Settings.new()
+	TestLib.eq([fresh.theme_cycle, fresh.theme_shuffle], [ThemeCycle.EVERY_10, true], "the themes cycle every ten lines, shuffled, by default")
+	for old: Array in [[4, 0, false, ThemeCycle.EVERY_10, true], [3, 1, false, ThemeCycle.EVERY_10, true], [5, 0, false, ThemeCycle.OFF, false], [5, 1, true, ThemeCycle.EACH_GAME, true]]:
+		var of := FileAccess.open(a.path, FileAccess.WRITE)
+		of.store_string('{"ver": %d, "theme_cycle": %d, "theme_shuffle": %s}' % [old[0], old[1], "true" if old[2] else "false"])
+		of.close()
+		var o := Settings.new()
+		o.path = a.path
+		o.load_file()
+		TestLib.eq([o.theme_cycle, o.theme_shuffle], [old[3], old[4]], "a version %d file with %s: %s (1.6.1 sets the cycle once; after that it is kept)" % [old[0], old.slice(1, 3), old.slice(3)])
 	for old: Array in [[2, 0], [4, Settings.CYCLE], [5, Settings.CYCLE], [6, Settings.MUSIC_OFF]]:
 		var of := FileAccess.open(a.path, FileAccess.WRITE)
 		of.store_string('{"song": %d}' % old[0])
