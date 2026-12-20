@@ -1708,6 +1708,12 @@ func _exit_tree() -> void:
 	for k in 32:
 		Themes.answered.post()
 	for t: int in tasks:
+		# a theme still being put together may be waiting on the renderer, which only the main thread
+		# serves: keep serving it while waiting (blocking outright here could hang the quit for good)
+		var until := Time.get_ticks_msec() + 5000
+		while not WorkerThreadPool.is_task_completed(tasks[t]) and Time.get_ticks_msec() < until:
+			RenderingServer.force_sync()
+			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(tasks[t])
 	Themes.shaders.clear()
 	Themes.giving_up = false

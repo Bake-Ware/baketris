@@ -311,6 +311,8 @@ static func shader(path: String) -> Shader:
 		asked.append(path)
 	ask_m.unlock()
 	while true:
+		if giving_up:                        # quitting: never wait again (the posts left for that run out)
+			return null
 		answered.wait()
 		ask_m.lock()
 		s = shaders.get(path)

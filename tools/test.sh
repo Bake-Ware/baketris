@@ -17,12 +17,15 @@ args() {
     *) echo "no suite $1" >&2; exit 2 ;;
     esac
 }
+# each suite at most 40 minutes (a hang shows as a failure, not a stuck run)
+LIMIT=""
+command -v timeout >/dev/null && LIMIT="timeout -k 10 2400"
 bad=""
 for t in $ALL; do
     a=$(args "$t") || exit 2
     for try in 1 2; do
         # shellcheck disable=SC2086
-        out=$("$GODOT" --headless --path . $a 2>&1)
+        out=$($LIMIT "$GODOT" --headless --path . $a 2>&1)
         rc=$?
         line=$(echo "$out" | grep -E "^$t: [0-9]+ checks" | tail -1)
         if [ $rc -eq 0 ] && [ -n "$line" ] && echo "$line" | grep -q " 0 failed"; then
