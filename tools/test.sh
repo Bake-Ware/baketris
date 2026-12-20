@@ -1,0 +1,42 @@
+#!/bin/sh
+# Runs the headless test set (no display needed); exits non-zero if any suite fails.
+#   GODOT=/path/to/godot tools/test.sh            # all of them, about a quarter of an hour
+#   GODOT=... tools/test.sh rules bank game       # some
+# A suite that fails is run once more: test_game and test_music wait for the music's bar lines in real
+# time, and a busy machine can miss one; a failure that comes back is a failure.
+cd "$(dirname "$0")/.." || exit 1
+GODOT=${GODOT:-godot}
+ALL="rules modes bank table stems music menus game multi layout touch cpu"
+[ $# -gt 0 ] && ALL="$*"
+"$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+args() {
+    case "$1" in
+    rules | modes | bank | table | stems | music) echo "-s tests/test_$1.gd" ;;
+    menus | game | multi | cpu) echo "--fixed-fps 60 -s tests/test_$1.gd" ;;
+    layout | touch) echo "--fixed-fps 60 -s tests/test_$1.gd -- --touch" ;;
+    *) echo "no suite $1" >&2; exit 2 ;;
+    esac
+}
+bad=""
+for t in $ALL; do
+    a=$(args "$t") || exit 2
+    for try in 1 2; do
+        # shellcheck disable=SC2086
+        out=$("$GODOT" --headless --path . $a 2>&1)
+        rc=$?
+        line=$(echo "$out" | grep -E "^$t: [0-9]+ checks" | tail -1)
+        if [ $rc -eq 0 ] && [ -n "$line" ] && echo "$line" | grep -q " 0 failed"; then
+            echo "ok    $line$([ $try = 2 ] && echo ' (the second time)')"
+            break
+        fi
+        echo "$out" | grep -E "FAIL|SCRIPT ERROR|Parse Error" | head -10
+        if [ $try = 2 ]; then
+            echo "FAIL  $t: ${line:-no result (exit $rc)}"
+            bad="$bad $t"
+        else
+            echo "again $t: ${line:-no result (exit $rc)}"
+        fi
+    done
+done
+[ -z "$bad" ] || { echo "failed:$bad"; exit 1; }
+echo "all passed"

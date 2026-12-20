@@ -1,0 +1,21 @@
+# The headless tests on every push and pull request.
+name: CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.1-linux-engine
+      - name: Godot 4.7.1
+        run: tools/ci_setup.sh
+      - name: Tests
+        run: tools/test.sh

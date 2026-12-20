@@ -1,0 +1,39 @@
+# Releasing
+
+The version is kept in one place: `config/version` in `project.godot`. Everything else follows it: the
+Deck/Linux `VERSION` file, the Windows exe's version info, the macOS and iOS bundle versions, the Android version
+name, and the Android version code (`major * 10000 + minor * 100 + patch`: 1.7.0 is 10700).
+
+## Making a release
+
+1. Add the version's changes under `## <version>` at the top of `CHANGELOG.md` (they become the release notes).
+2. `GODOT=/path/to/godot-4.7.1 tools/release.sh 1.7.0`. It sets the version if it is not set yet, runs the headless
+   tests (`tools/test.sh`), builds every target this machine can, and writes `dist/1.7.0/` with
+   `baketris-1.7.0-<target>.<ext>` and `SHA256SUMS`. Try the builds.
+3. Commit, then tag and push: `git tag v1.7.0 && git push origin main v1.7.0`.
+4. The Release workflow builds everything again from the tag and attaches it to the GitHub Release
+   `v1.7.0`: `deck.tar.gz`, `linux-x86_64.tar.gz`, `windows-x86_64.exe`, `macos.zip`, `android.apk` (and
+   `ios-unsigned.ipa`, see below). A tag that does not match `project.godot` fails the build.
+5. The download page (`site/`) points at the new files: copy them to the server beside it.
+
+CI (`.github/workflows/ci.yml`) runs `tools/test.sh` on every push.
+
+## Secrets
+
+None is needed: without them everything still builds, unsigned or debug-signed. Set them under the repository's
+Settings > Secrets and variables > Actions.
+
+| Secret | What |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the release keystore, `base64 -w0 my.keystore` |
+| `ANDROID_KEYSTORE_USER` | its key alias |
+| `ANDROID_KEYSTORE_PASSWORD` | its password (the store's and the key's) |
+
+Without the Android ones the APK is signed with a debug key made for that run. Android only installs an update
+over an app signed with the same key, so for phones that already have Baketris, set these to the keystore that
+signed it.
+
+The iOS ones are in the iOS section of this file.
+
+The keystore and its password never go in the repository: locally they are in `.godot/export_credentials.cfg`
+(ignored by git); `*.keystore`, `*.jks`, `*.p12` and `*.mobileprovision` are ignored too.

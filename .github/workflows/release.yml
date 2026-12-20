@@ -1,0 +1,93 @@
+# A version tag (v1.7.0) builds every target and puts them on a GitHub Release.
+# The tag must match config/version in project.godot. See RELEASING.md for the secrets.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  builds:
+    name: Deck, Linux, Windows, macOS, Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME but project.godot says $V"; exit 1
+          fi
+          echo "V=$V" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.1-linux-templates
+      - name: Godot 4.7.1 and its export templates
+        run: tools/ci_setup.sh linux_release.x86_64 windows_release_x86_64.exe macos.zip android_release.apk icudt_godot.dat
+      - name: Android SDK, Java and the keystore
+        run: |
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.7.tres
+          K=$RUNNER_TEMP/baketris.keystore
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$K"
+            U=$ANDROID_KEYSTORE_USER P=$ANDROID_KEYSTORE_PASSWORD
+            echo "the APK is signed with the release keystore"
+          else
+            U=androiddebugkey P=android
+            keytool -genkeypair -keystore "$K" -storepass "$P" -keypass "$P" -alias "$U" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+            echo "::warning::no ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a debug key made for this run"
+          fi
+          for kind in RELEASE DEBUG; do
+            echo "GODOT_ANDROID_KEYSTORE_${kind}_PATH=$K" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_${kind}_USER=$U" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_${kind}_PASSWORD=$P" >> "$GITHUB_ENV"
+          done
+      - name: Build
+        run: ONLY="deck linux windows macos android" SKIP_TESTS=1 tools/release.sh "$V"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builds
+          path: dist/${{ env.V }}/baketris-*
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: GitHub Release
+    needs: [builds]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          cd out
+          sha256sum baketris-* > SHA256SUMS
+          cat SHA256SUMS
+          awk -v v="## $V" '$0 == v || index($0, v " ") == 1 { f = 1; next } /^## / { f = 0 } f' ../CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "Baketris $V." > notes.md
+          cat >> notes.md <<N
+
+          Downloads and how to run each the first time: https://github.com/${GITHUB_REPOSITORY}#download
+          (the Windows .exe and the macOS app are not signed). Checksums: SHA256SUMS.
+          N
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Baketris $V" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" baketris-* SHA256SUMS --clobber
