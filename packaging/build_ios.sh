@@ -10,13 +10,14 @@
 # which signs nothing. export_presets.cfg is put back as it was afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT=$PWD
 GODOT=${GODOT:-godot}
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 TEAM=${APPLE_TEAM_ID:-UNSIGNED00}
 [ -n "${SIGNED:-}" ] && [ -z "${APPLE_TEAM_ID:-}" ] && { echo "SIGNED=1 needs APPLE_TEAM_ID" >&2; exit 2; }
 mkdir -p build
 cp export_presets.cfg build/.export_presets.cfg.ios
-trap 'mv -f build/.export_presets.cfg.ios export_presets.cfg' EXIT
+trap 'mv -f "$ROOT/build/.export_presets.cfg.ios" "$ROOT/export_presets.cfg"' EXIT
 sed -i.bak "s/^application\/app_store_team_id=.*/application\/app_store_team_id=\"$TEAM\"/" export_presets.cfg && rm -f export_presets.cfg.bak
 if [ -n "${PROFILE_UUID:-}" ]; then
     sed -i.bak "s/^application\/provisioning_profile_uuid_release=.*/application\/provisioning_profile_uuid_release=\"$PROFILE_UUID\"/" export_presets.cfg && rm -f export_presets.cfg.bak
