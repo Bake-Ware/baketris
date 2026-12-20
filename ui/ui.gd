@@ -561,7 +561,7 @@ func _crumbs(y: float) -> void:
 		var v := ""
 		match all[i]:
 			M.STEP_MODE: v = M.mode_name(M.mode)
-			M.STEP_PLAYERS: v = "%d PLAYERS" % M.multi.players()
+			M.STEP_PLAYERS: v = "%d PLAYERS" % maxi(2, M.multi.players())       # (the join screen makes it two at least)
 			M.STEP_LEVEL: v = "LEVEL %d" % M.settings.start_level
 			M.STEP_MUSIC: v = Settings.song_label(M.settings.song) if M.settings.song != Settings.MUSIC_OFF else "NO MUSIC"
 			M.STEP_THEME: v = Themes.NAMES[M.rest_on if M.rest_on >= 0 else M.theme_to] + (" +" if M.settings.theme_cycle else "")

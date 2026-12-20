@@ -25,6 +25,9 @@ path. The next hard drop goes through everything to the floor (50 points a block
 what is left of the stack is blasted, and the meter is spent. On in BAKETRIS and ZEN; the OVERDRIVE SMASH setting allows
 it in the others (without it, that drop just lets the meter drain).
 
+**The menus** are drawn over a game the CPU is playing in the theme that is on (it cycles the themes as it
+clears lines, and the music plays); the wizard's MUSIC and THEME show and play on it.
+
 **Starting a game.** MODE, its options (Marathon: start level), MUSIC, THEME, play. What the cursor is on is picked,
 heard and shown; A goes on, B goes back, START plays at once with what is picked, Y opens the settings. It remembers.
 
@@ -97,7 +100,7 @@ four at most on a phone.
 
 ## Install on a phone
 
-    adb install dist/baketris-1.6.0.apk          # USB debugging on; or copy the file to the phone and open it
+    adb install dist/baketris-1.6.1.apk          # USB debugging on; or copy the file to the phone and open it
 
 It is `systems.bake.baketris3d`, so it sits beside the old Android Baketris (`systems.bake.baketris`) and replaces
 nothing. Android 7 or newer, a 64-bit (arm64) phone; Vulkan, or OpenGL ES 3 where there is none.
@@ -121,7 +124,7 @@ Sixty-five, each with its own blocks, surroundings, full-screen pass, sounds and
 All original: eras, materials and genres, not anybody's brands, characters or pictures. In the THEME step L1 and R1 change
 the group (favourites, all, the groups, the cycle), X marks a favourite.
 
-**THEME CYCLE**: OFF (the picked theme), EACH GAME, EVERY 10 LINES; FROM all of them, the favourites or a group; IN ORDER
+**THEME CYCLE**: OFF (the picked theme), EACH GAME, EVERY 10 LINES (the default, in SHUFFLE order, since 1.6.1); FROM all of them, the favourites or a group; IN ORDER
 or SHUFFLE. A theme is loaded when it is wanted (a cycle's next one ahead of time), four stay in memory. One turns into the
 next in 1.3 s, the blocks in place, the middle of it on the music's bar line, where the music crosses to the new style.
 A new install compiles each theme's shaders the first time; the menu does that by itself while nothing is pressed.
