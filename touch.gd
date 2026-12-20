@@ -17,6 +17,7 @@ const SHIFT_LOCK_MS := 130.0     # no drop this soon after the piece was moved s
 const DEAD_DP := 5.0             # the first column takes this much more
 const MENU_SWIPE_DP := 70.0
 const MENU_STEP_DP := 44.0       # a drag of this much moves a list one row
+const HUD_X := 12.2             # on its side, the HUD's column and the next panel reach this far from the well's middle
 const DEVICE := -3               # a table's seat played by touch
 
 var main: Node
@@ -77,14 +78,32 @@ func pad_layout() -> Dictionary:
 	var vs: Vector2 = get_viewport().get_visible_rect().size
 	var safe: Rect2 = main.safe_rect()
 	var tall := vs.y > vs.x * 1.2
-	var r := minf(safe.size.x * (0.17 if tall else 0.09), 170.0 * dp)
-	var y := safe.end.y - r * 1.35
+	var r: float
+	if tall:                                        # in the room kept for it under the well
+		r = minf(safe.size.x * 0.17, main.pad_room() * vs.y / 2.6)
+	else:                                           # at the sides: beside the well and the HUD, or a table's wells
+		var side := _side_room(safe)
+		r = minf(minf(side.x / 2.7, side.y / 2.48), safe.size.y * 0.2)
+	r = clampf(r, minf(safe.size.x, safe.size.y) * 0.08, 170.0 * dp)      # never too small to use (it may then cover the edge of the play)
+	var y := safe.end.y - r * 1.15
 	var dc := Vector2(safe.position.x + r * 1.35, y)
 	var bx := safe.end.x - r * 1.35
 	var br := r * 0.42
 	return {"dpad": [dc, r], "buttons": [
 		["A", Vector2(bx + br * 0.6, y - br * 0.2), br, "cw"], ["B", Vector2(bx - br * 1.7, y + br * 0.9), br, "ccw"],
 		["HOLD", Vector2(bx + br * 0.6, y - br * 2.6), br * 0.72, "hold"], ["DROP", Vector2(bx - br * 1.7, y - br * 1.7), br * 0.72, "hard"]]}
+
+
+## On its side: the free width left of the HUD's column and right of the next panel (a table:
+## the room the camera keeps clear at the sides).
+func _side_room(safe: Rect2) -> Vector2:
+	var v: BoardView = main.view
+	if v.table_draw != null:
+		var sp: Rect2 = v.safe_px
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		return Vector2(sp.position.x * vs.x - safe.position.x, safe.end.x - sp.end.x * vs.x)
+	var c := Vector3(0, BoardView.CAM_Y, 0)
+	return Vector2(v.on_screen(c + Vector3(-HUD_X, 0, 0)).x - safe.position.x, safe.end.x - v.on_screen(c + Vector3(HUD_X, 0, 0)).x)
 
 
 ## Above this the screen is the pause bar: over the top of the well (the HUD's strip).

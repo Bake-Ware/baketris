@@ -833,12 +833,11 @@ func _orient() -> void:
 	var want := Vector2i(720, 1280) if tall else Vector2i(1280, 800)
 	if w.content_scale_size != want:
 		w.content_scale_size = want
-	var sr := Rect2(0, 0, 1, 1)
-	var sa := DisplayServer.get_display_safe_area()
-	if OS.get_name() == "Android" and sa.size.x > 0 and w.size.x > 0:
-		sr = Rect2(Vector2(sa.position) / Vector2(w.size), Vector2(sa.size) / Vector2(w.size))
+	var sr := safe_frac()
 	if tall and settings.touch_pad and touch:
-		sr.size.y -= minf(0.27, 0.62 * float(w.size.x) / float(w.size.y))     # the on-screen pad's room under the well
+		sr.size.y -= pad_room()                         # the on-screen pad's room under the well
+	elif settings.touch_pad and touch and Touch.available():
+		sr = Rect2(sr.position.x + 0.17, sr.position.y, sr.size.x - 0.34, sr.size.y)    # on its side: a table keeps the sides for it
 	view.set_portrait(tall, sr)
 	ui.portrait = tall
 
@@ -937,12 +936,32 @@ func go_back() -> void:
 ## The screen a finger can use: inside the notch, the corners and the gesture bar (in UI units).
 func safe_rect() -> Rect2:
 	var vis := get_viewport().get_visible_rect().size
-	var win := Vector2(get_window().size)
+	var f := safe_frac()
+	return Rect2(f.position * vis, f.size * vis)
+
+
+var safe_override := Rect2()               # (tests, renders: a phone's notch and gesture bar, as shares of the screen)
+
+
+## The safe part of the window, as shares of it (0..1).
+func safe_frac() -> Rect2:
+	if safe_override.size.x > 0:
+		return safe_override
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--insets="):                  # --insets=top,bottom (shares of the height)
+			var v := a.substr(9).split(",")
+			return Rect2(0, float(v[0]), 1, 1.0 - float(v[0]) - float(v[1]))
+	var w := Vector2(get_window().size)
 	var sa := DisplayServer.get_display_safe_area()
-	if sa.size.x <= 0 or win.x <= 0 or OS.get_name() != "Android":
-		return Rect2(Vector2.ZERO, vis)
-	var k := vis / win
-	return Rect2(Vector2(sa.position) * k, Vector2(sa.size) * k)
+	if OS.get_name() == "Android" and sa.size.x > 0 and w.x > 0:
+		return Rect2(Vector2(sa.position) / w, Vector2(sa.size) / w)
+	return Rect2(0, 0, 1, 1)
+
+
+## Upright with TOUCH PAD: the share of the screen's height under the well kept for the pad.
+func pad_room() -> float:
+	var w := Vector2(get_window().size)
+	return minf(0.27, 0.17 * 2.6 * w.x / maxf(w.y, 1.0))        # what the pad needs (Touch.pad_layout), no more
 
 
 func touch_pause() -> void:

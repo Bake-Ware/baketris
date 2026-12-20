@@ -140,7 +140,7 @@ func pad() -> void:
 	var L := t.pad_layout()
 	var x := g.px
 	await tap(L.dpad[0] - Vector2(L.dpad[1] * 0.7, 0))
-	TestLib.eq(g.px, x - 1, "the pad: left")
+	TestLib.eq(g.px, x - 1, "the pad: left %s %s" % [L, t.log_.slice(-3)])
 	var r := g.rot
 	await tap(L.buttons[0][1])
 	TestLib.ok(g.rot == (r + 1) % 4 or (g.cur == Rules.O and t.log_[-1] == "cw"), "A turns (%s)" % [t.log_.slice(-2)])

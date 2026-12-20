@@ -133,6 +133,18 @@ func _initialize() -> void:
 							put(Rules.T, 0, 4, 14)
 						await shot("%d_morph%d" % [t, q])
 					await frames(60)
+				"padplay":                               # TOUCH PAD on (a phone's)
+					main.settings.touch_pad = true
+					main._orient()
+					await game(Rules.BAKETRIS)
+					fill(8, 2)
+					put(Rules.T, 0, 4, 14)
+					main.ses.game.hold = Rules.I
+					await frames(50)
+					await shot("%d_%s" % [t, s])
+					main.settings.touch_pad = false
+					main._orient()
+					continue
 				"play":
 					await game(Rules.BAKETRIS)
 					fill(8, 2)

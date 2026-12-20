@@ -1204,15 +1204,16 @@ func frame() -> void:
 		scene_k = 1.0
 		return
 	var vs := get_viewport().get_visible_rect().size
-	var aspect := vs.x / vs.y * safe_px.size.x / maxf(safe_px.size.y, 0.01)
+	var aspect := vs.x / vs.y                                # the whole screen's: the camera's angle is over all of it
 	var fit := 2.0 * tan(deg_to_rad(FOV * 0.5))
 	var r := PORTRAIT_FRAME
-	var h := r.size.y / 0.97                                 # a margin round it
-	var d := maxf(h / fit, r.size.x / 0.97 / (fit * aspect))
-	# the safe part's middle, in the world, is the frame's middle
-	var full_h := d * fit / safe_px.size.y
-	var off_y := (0.5 - (safe_px.position.y + safe_px.size.y * 0.5)) * full_h
-	frame_c = Vector3(r.get_center().x, r.get_center().y + off_y, 0)
+	var sp := Rect2(safe_px.position, safe_px.size.max(Vector2(0.05, 0.05)))
+	# far enough that the frame, with a margin, fits in the safe part (a share of the screen's height and width)
+	var d := maxf(r.size.y / 0.97 / (fit * sp.size.y), r.size.x / 0.97 / (fit * aspect * sp.size.x))
+	# the frame's middle where the safe part's middle is: higher on the screen is higher in the world
+	var full_h := d * fit
+	var up := (0.5 - (sp.position.y + sp.size.y * 0.5)) * full_h
+	frame_c = Vector3(r.get_center().x, r.get_center().y - up, 0)
 	frame_d = d
 	scene_k = d / CAM_D
 

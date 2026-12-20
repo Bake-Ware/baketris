@@ -74,8 +74,12 @@ func _init(view: BoardView, t: Table) -> void:
 	var vs := v.get_viewport().get_visible_rect().size
 	var aspect := vs.x / vs.y
 	var fit := 2.0 * tan(deg_to_rad(BoardView.FOV * 0.5))
-	var d := maxf(size.y / fit, size.x / (fit * aspect))
-	v.frame_c = Vector3(c.x, c.y, 0)
+	# inside the screen's safe part (a phone: the notch, the gesture bar, the on-screen pad's room)
+	var sp := Rect2(v.safe_px.position, v.safe_px.size.max(Vector2(0.05, 0.05))) if v.safe_px.size.x > 0 else Rect2(0, 0, 1, 1)
+	var d := maxf(size.y / (fit * sp.size.y), size.x / (fit * aspect * sp.size.x))
+	var up := (0.5 - (sp.position.y + sp.size.y * 0.5)) * d * fit
+	var right := ((sp.position.x + sp.size.x * 0.5) - 0.5) * d * fit * aspect
+	v.frame_c = Vector3(c.x - right, c.y - up, 0)
 	v.frame_d = d
 	v.scene_k = d / BoardView.CAM_D
 	for k in [v.stack_mm, v.piece_mm, v.mini_mm, v.ghost_mm]:

@@ -184,11 +184,12 @@ func hit(r: Rect2, kind: String, arg: Variant = null) -> void:
 
 var xf := Transform2D()                # the transform drawing is done with (a portrait screen moves menus)
 var portrait := false
+var m_ox := 0.0
 
 
-## Drawing from here on moved down by oy (and the tap targets with it).
-func _at(oy: float) -> void:
-	xf = Transform2D(0.0, Vector2(0, oy))
+## Drawing from here on moved down by oy (and across by the menus' ox: a notch at the side).
+func _at(oy: float, menu := false) -> void:
+	xf = Transform2D(0.0, Vector2(m_ox if menu else 0.0, oy))
 	draw_set_transform_matrix(xf)
 
 
@@ -201,6 +202,9 @@ func _draw() -> void:
 	# sits over the well's middle
 	var m_oy := 0.0
 	var p_oy := 0.0
+	m_ox = 0.0
+	if not portrait:                                     # on its side, a notch at the left: the menus clear it
+		m_ox = maxf(0.0, main.safe_rect().position.x - 24.0)
 	if portrait:
 		var sr: Rect2 = main.safe_rect()
 		m_oy = maxf(0.0, sr.end.y - 800.0 - 6.0)
@@ -209,13 +213,13 @@ func _draw() -> void:
 		_at((size.y - 800.0) * 0.5 if portrait else 0.0)
 		_boot()
 	elif st == M.MENU:
-		_at(m_oy)
+		_at(m_oy, true)
 		_menu()
 	elif st == M.SETTINGS:
-		_at(m_oy)
+		_at(m_oy, true)
 		_settings()
 	elif st == M.CONTROLS:
-		_at(m_oy)
+		_at(m_oy, true)
 		_controls()
 	elif st == M.MULTI:
 		_at(p_oy)
