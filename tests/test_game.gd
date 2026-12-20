@@ -331,14 +331,19 @@ func pad() -> void:
 	main.go_menu()
 	await frames(2)
 
-## Until the theme asked for is on.
-func themed(t: int) -> bool:
-	var t0 := Time.get_ticks_msec()                       # (it may wait for a bar of the music, which is real time,
-	for k in 100000:                                      # and for the theme to be put together: slow on 2 cores)
+## Until the theme asked for is on. (It may wait for a bar of the music, which is real time, and in play up to
+## BoardView.ASK_MAX, 25 s, for the theme to be put together: on 2 cores it does.) In play the change waits for
+## play, so with keep_playing the well is kept empty meanwhile: nobody is playing, and a topped-out game never
+## changes theme.
+func themed(t: int, keep_playing := false) -> bool:
+	var t0 := Time.get_ticks_msec()
+	for k in 100000:
 		if main.theme_now == t and main.view.theme == t:
 			return true
-		if k > 900 and Time.get_ticks_msec() - t0 > 15000:
+		if k > 900 and Time.get_ticks_msec() - t0 > 40000:
 			return false
+		if keep_playing and main.state == main.PLAY and not main.ses.busy():
+			main.ses.game.grid.fill(0)
 		await frames(1)
 	return false
 
@@ -671,7 +676,7 @@ func cycling() -> void:
 			main.ses.press("hard")
 			await frames(1)
 			TestLib.ok(g.cur >= 0 and main.state == main.PLAY, "play goes on while it is loaded")
-			await themed(Themes.COUNT - 1 if k == 0 else 0)
+			await themed(Themes.COUNT - 1 if k == 0 else 0, true)
 			TestLib.eq(main.view.theme, Themes.COUNT - 1 if k == 0 else 0, "%s: ten lines, the next theme" % Rules.MODE_NAMES[mode])
 			if k == 0 and mode == 0:
 				TestLib.ok(await heard(Themes.COUNT - 1), "EVERY 10: and its music (%s)" % sounding())
@@ -699,7 +704,7 @@ func cycling() -> void:
 				if not main.ses.busy():
 					break
 				await frames(1)
-			await themed(1)
+			await themed(1, true)
 			TestLib.eq(main.view.theme, 1, "after it")
 		main.go_menu()
 		await frames(3)
@@ -798,21 +803,26 @@ func morphs() -> void:
 	# in time with the music
 	if main.audio.song >= 0 and main.audio.playing():
 		var lefts := []
+		var lags := []                                   # the frame's real time: the game looked within it
 		for k in 3:
 			main.next_theme = [0, 3, 9][k]
 			var t0 := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - t0 < 4000:
 				var l: float = main.audio.to_bar()
+				var r0 := Time.get_ticks_usec()
 				await frames(1)
 				if main.next_theme < 0:
 					lefts.append(l)
+					lags.append((Time.get_ticks_usec() - r0) / 1e6)
 					break
 			for q in 120:
 				await frames(1)
 		TestLib.eq(lefts.size(), 3, "three began")
-		print("seconds to the bar line when three morphs began (0.65 wanted): ", lefts)
-		for l: float in lefts:
-			TestLib.ok(l == 0.0 or absf(l - 0.65) < 0.09, "the middle of it is on the bar line")
+		print("seconds to the bar line when three morphs began (0.65 wanted), and the frames' real time: ", lefts, " ", lags)
+		for i in lefts.size():
+			var l: float = lefts[i]
+			var e := l - 0.65
+			TestLib.ok(l <= lags[i] or (e > -0.09 and e < 0.09 + lags[i]), "the middle of it is on the bar line")
 	main.go_menu()
 	main.set_theme_now(0)
 	await frames(3)
