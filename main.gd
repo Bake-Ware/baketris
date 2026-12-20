@@ -165,6 +165,10 @@ func _ready() -> void:
 		_apply_window()                                # (an exported build starts on the whole screen)
 	for i in 60:                                       # something on its materials while they warm
 		ses.game.grid[i] = 1 + i % 7
+	if (OS.has_feature("web") and str(JavaScriptBridge.eval("location.search", true)).contains("smoke")) or " ".join(OS.get_cmdline_user_args()).contains("--smoke"):
+		var smoke: Node = load("res://web/smoke.gd").new()      # the browser build's smoke run (web/smoke.gd)
+		smoke.set("main", self)
+		add_child(smoke)
 
 
 ## The loading screen: until the theme it starts in is ready (the rest come as they are wanted).
@@ -978,7 +982,7 @@ func _auto_scale(dt: float) -> void:
 ## A desktop's window: the whole screen, or a window (resizable; a good size and in the middle when it
 ## is first made one). Alt+Enter and F11 change it too.
 func _apply_window() -> void:
-	if phone() or DisplayServer.get_name() == "headless":
+	if phone() or DisplayServer.get_name() == "headless" or OS.has_feature("web"):
 		return
 	if settings.window == 0:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
