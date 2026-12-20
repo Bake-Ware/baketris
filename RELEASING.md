@@ -33,7 +33,27 @@ Without the Android ones the APK is signed with a debug key made for that run. A
 over an app signed with the same key, so for phones that already have Baketris, set these to the keystore that
 signed it.
 
-The iOS ones are in the iOS section of this file.
+## iOS
+
+`packaging/build_ios.sh` exports the Xcode project into `build/ios` on any OS; on a Mac with Xcode it also builds
+`baketris-<version>-ios-unsigned.ipa` (unsigned: it does not install as it is; sideloading tools or a re-sign can
+use it). The Release workflow makes that one on a macOS runner for every tag and attaches it to the release.
+
+A signed build goes to TestFlight only when all of these secrets are set (without them that step says so and
+is skipped):
+
+| Secret | What |
+|---|---|
+| `APPLE_TEAM_ID` | the Apple Developer team ID (10 characters) |
+| `IOS_CERT_P12_BASE64` | an Apple Distribution certificate with its private key, exported as .p12, `base64 -i cert.p12` |
+| `IOS_CERT_PASSWORD` | that .p12's password |
+| `IOS_PROFILE_BASE64` | an App Store provisioning profile for `systems.bake.baketris3d`, `base64 -i profile.mobileprovision` |
+| `ASC_KEY_ID` | an App Store Connect API key's ID (Users and Access > Integrations), role App Manager or Developer |
+| `ASC_ISSUER_ID` | its issuer ID |
+| `ASC_KEY_P8_BASE64` | the key's AuthKey_<id>.p8, `base64 -i AuthKey_XXXX.p8` |
+
+The app must exist in App Store Connect with that bundle ID first. Each upload's build number is the workflow
+run's number.
 
 The keystore and its password never go in the repository: locally they are in `.godot/export_credentials.cfg`
 (ignored by git); `*.keystore`, `*.jks`, `*.p12` and `*.mobileprovision` are ignored too.

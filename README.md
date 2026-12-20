@@ -24,7 +24,7 @@ From the [Releases page](https://github.com/Bake-Ware/baketris/releases), or fro
 | Linux x86_64 | `baketris-<version>-linux-x86_64.tar.gz` | `tar xf baketris-*-linux-x86_64.tar.gz && baketris/baketris.sh`, or `baketris/install.sh` to put it in `~/Games/Baketris` and the desktop's menu. Vulkan needed. |
 | Steam Deck | `baketris-<version>-deck.tar.gz` | In Desktop Mode, `tar xf baketris-*-deck.tar.gz && baketris/install.sh`; it tells you how to add it to Steam (no Proton). |
 | Android 7+, arm64 | `baketris-<version>-android.apk` | Open it on the phone and allow installing from that app, or `adb install`. It is `systems.bake.baketris3d`; Vulkan, or OpenGL ES 3 where there is none. |
-| iPhone | none yet | Build it yourself from source (see [Building](#building)); there is no App Store or TestFlight build. |
+| iPhone | none yet | Build it yourself from source with Xcode (see [Building](#building)); there is no App Store or TestFlight build yet. |
 
 ### macOS, the first time
 
@@ -193,7 +193,12 @@ editor and press Play, or:
 All of them build on Linux. With `BAKE=1` and a display the Linux builds' shaders go in compiled (a quicker first
 start); after adding a shader run `tools/make_baked.sh`.
 
-For the phone: `packaging/build_apk.sh` (dist/baketris-<version>.apk; `EMULATOR=1` also an x86_64 OpenGL build for
+For an iPhone: `packaging/build_ios.sh` (with the 4.7.1 iOS export template) writes the Xcode project to
+`build/ios`, from any OS. On a Mac with Xcode: open `build/ios/Baketris.xcodeproj`, pick your team under Signing &
+Capabilities (a free Apple ID will do; it may want a bundle identifier of your own), plug the iPhone in and Run.
+On a Mac the script also builds an unsigned `.ipa`. iPhone builds have not been tried on a device yet.
+
+For Android: `packaging/build_apk.sh` (dist/baketris-<version>-android.apk; `EMULATOR=1` also an x86_64 OpenGL build for
 the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK and a Java SDK in Godot's
 editor settings, and a keystore; the keystore's user and password go in `.godot/export_credentials.cfg`, never in git.
 

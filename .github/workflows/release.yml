@@ -1,4 +1,5 @@
-# A version tag (v1.7.0) builds every target and puts them on a GitHub Release.
+# A version tag (v1.7.0) builds every target and puts them on a GitHub Release (iOS: an unsigned .ipa; with
+# the signing secrets also a signed build sent to TestFlight).
 # The tag must match config/version in project.godot. See RELEASING.md for the secrets.
 name: Release
 on:
@@ -63,10 +64,76 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+      IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+      IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME but project.godot says $V"; exit 1
+          fi
+          echo "V=$V" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.1-macos-templates
+      - name: Godot 4.7.1 and the iOS template
+        run: tools/ci_setup.sh ios.zip
+      - name: Unsigned .ipa
+        run: |
+          (unset APPLE_TEAM_ID; BUILD_NUMBER=${{ github.run_number }} packaging/build_ios.sh)
+          mkdir -p out && mv dist/baketris-$V-ios-unsigned.ipa out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/baketris-*
+          compression-level: 0
+          if-no-files-found: error
+      # TestFlight: only when every signing secret is there (see RELEASING.md)
+      - name: Signing
+        id: sign
+        run: |
+          for s in APPLE_TEAM_ID IOS_CERT_P12_BASE64 IOS_CERT_PASSWORD IOS_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+            if [ -z "${!s}" ]; then echo "no $s: no TestFlight build"; echo "on=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+          K=$RUNNER_TEMP/sign.keychain-db KP=$(uuidgen)
+          security create-keychain -p "$KP" "$K"
+          security set-keychain-settings -lut 3600 "$K"
+          security unlock-keychain -p "$KP" "$K"
+          echo "$IOS_CERT_P12_BASE64" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$K"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KP" "$K" >/dev/null
+          security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+          echo "$IOS_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/p.mobileprovision"
+          U=$(security cms -D -i "$RUNNER_TEMP/p.mobileprovision" | plutil -extract UUID raw -)
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp "$RUNNER_TEMP/p.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$U.mobileprovision
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$ASC_KEY_P8_BASE64" | base64 -D > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          echo "on=1" >> "$GITHUB_OUTPUT"
+          echo "uuid=$U" >> "$GITHUB_OUTPUT"
+      - name: TestFlight
+        if: steps.sign.outputs.on == '1'
+        run: |
+          SIGNED=1 PROFILE_UUID=${{ steps.sign.outputs.uuid }} BUILD_NUMBER=${{ github.run_number }} packaging/build_ios.sh
+          xcrun altool --upload-app -f dist/baketris-$V-ios.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
   publish:
     name: GitHub Release
-    needs: [builds]
-    if: github.ref_type == 'tag'
+    needs: [builds, ios]
+    if: always() && github.ref_type == 'tag' && needs.builds.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

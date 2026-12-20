@@ -100,7 +100,7 @@ func _ready() -> void:
 	touch.main = self
 	add_child(touch)
 	if Touch.available():
-		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if OS.get_name() == "Android" else []) + ["BACK"]
+		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if mobile() else []) + ["BACK"]
 	if Touch.available():
 		rows[rows.find("RUMBLE")] = "HAPTICS"
 	if phone():
@@ -902,9 +902,15 @@ func _orient() -> void:
 	ui.portrait = tall
 
 
-## A phone (Android; --phone tries it on a desk): its own graphics settings, and AUTO render scale.
+## A phone (Android or iOS; --phone tries it on a desk): its own graphics settings, and AUTO render scale.
 static func phone() -> bool:
-	return OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone")
+	return mobile() or OS.get_cmdline_user_args().has("--phone")
+
+
+## Really on a phone (Android or iOS): the one path both take for what only a phone's system can do
+## (its orientation, its safe area, its vibration).
+static func mobile() -> bool:
+	return OS.has_feature("mobile")
 
 
 ## The frame rates the screen offers.
@@ -968,7 +974,7 @@ func _auto_scale(dt: float) -> void:
 	perf_gpu.clear()
 
 
-## SCREEN (Android): which way up the game is.
+## SCREEN (a phone): which way up the game is.
 ## A desktop's window: the whole screen, or a window (resizable; a good size and in the middle when it
 ## is first made one). Alt+Enter and F11 change it too.
 func _apply_window() -> void:
@@ -994,7 +1000,7 @@ func toggle_window() -> void:
 
 
 func _apply_screen() -> void:
-	if OS.get_name() != "Android":
+	if not mobile():
 		return
 	DisplayServer.screen_set_orientation([DisplayServer.SCREEN_PORTRAIT, DisplayServer.SCREEN_LANDSCAPE, DisplayServer.SCREEN_SENSOR][settings.screen])
 
@@ -1057,7 +1063,7 @@ func safe_frac() -> Rect2:
 			return Rect2(0, float(v[0]), 1, 1.0 - float(v[0]) - float(v[1]))
 	var w := Vector2(get_window().size)
 	var sa := DisplayServer.get_display_safe_area()
-	if OS.get_name() == "Android" and sa.size.x > 0 and w.x > 0:
+	if mobile() and sa.size.x > 0 and w.x > 0:
 		return Rect2(Vector2(sa.position) / w, Vector2(sa.size) / w)
 	return Rect2(0, 0, 1, 1)
 
@@ -1175,7 +1181,7 @@ func buzz(kind: int) -> void:
 ## A phone's own vibration for a rumble: as long, as strong.
 static func vibrate(kind: int) -> void:
 	var b: Array = BUZZ[kind]
-	if OS.get_name() == "Android" or OS.get_cmdline_user_args().has("--phone"):
+	if phone():
 		Input.vibrate_handheld(maxi(8, int(b[2] * 1000.0 * (0.6 if kind < 2 else 1.0))), clampf(maxf(b[0], b[1]) * 0.85, 0.1, 1.0))
 
 

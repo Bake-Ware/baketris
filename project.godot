@@ -23,6 +23,8 @@ config/icon="res://assets/icon.png"
 
 [audio]
 
+general/ios/session_category=5
+
 buses/default_bus_layout="res://audio/bus_layout.tres"
 driver/mix_rate=48000
 
@@ -33,6 +35,7 @@ window/size/viewport_height=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+window/handheld/orientation.ios=6
 window/size/mode.template=3
 
 [physics]
