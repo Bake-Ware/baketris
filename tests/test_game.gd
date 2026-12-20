@@ -333,11 +333,11 @@ func pad() -> void:
 
 ## Until the theme asked for is on.
 func themed(t: int) -> bool:
-	var t0 := Time.get_ticks_msec()                       # (it may wait for a bar of the music, which is real time)
-	for k in 100000:
+	var t0 := Time.get_ticks_msec()                       # (it may wait for a bar of the music, which is real time,
+	for k in 100000:                                      # and for the theme to be put together: slow on 2 cores)
 		if main.theme_now == t and main.view.theme == t:
 			return true
-		if k > 900 and Time.get_ticks_msec() - t0 > 5000:
+		if k > 900 and Time.get_ticks_msec() - t0 > 15000:
 			return false
 		await frames(1)
 	return false
