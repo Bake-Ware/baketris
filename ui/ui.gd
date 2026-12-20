@@ -342,7 +342,7 @@ func _hud() -> void:
 		if name_ != "":
 			var pulse: float = 1.0 + 0.06 * main.view.beat * h
 			txt(name_, lx, 700, int((26 + 4 * h) * pulse), hc, 1, HEAVY, 8)
-		if main.ses.smash.armed and main.ses.smash_allowed():
+		if main.ses.armed():
 			var k := 0.5 + 0.5 * sin(t * 11.0)
 			var r := Rect2(lx - 104, 716, 208, 46).grow(2.0 * k)
 			draw_rect(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.92))
@@ -384,7 +384,7 @@ func _hud_tall() -> void:
 		var h: int = main.ses.heat
 		if Energy.NAMES[h] != "":
 			txt(Energy.NAMES[h], cx, y - 44, int(18 + 2 * h), BoardView.HEAT_COL[h], 1, HEAVY, 6)
-		if main.ses.smash.armed and main.ses.smash_allowed():
+		if main.ses.armed():
 			var k := 0.5 + 0.5 * sin(t * 11.0)
 			var at := v.on_screen(Vector3(0, 2.2, 0))
 			var r := Rect2(at.x - 110, at.y - 26, 220, 40).grow(2.0 * k)

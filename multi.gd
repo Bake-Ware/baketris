@@ -17,6 +17,7 @@ const ROUND_SHOW := 2.6                 # s the round's result stays
 const PHYSICS_HZ := 120                 # the project's
 const PHYSICS_BIG := 60                 # a table of five or more
 
+var ticks := {}                         # seat -> s to the next tick of its banked charge in play
 var main: Node
 var table: Table
 var draw: TableDraw
@@ -307,6 +308,13 @@ func tick(dt: float) -> void:
 				if bots.has(s):
 					(bots[s] as Cpu).tick(s, ms)
 				s.tick(ms)
+				if s.cpu < 0 and s.live and s.can_play():      # a banked charge in play: the light tick in its hand
+					ticks[s] = ticks.get(s, 0.0) - dt
+					if ticks[s] <= 0.0:
+						ticks[s] = main.TICK_EVERY
+						_buzz(s, 6)
+				else:
+					ticks.erase(s)
 			_watch()
 		ROUND_OVER:
 			for s in seats:                          # the winner stops (once its blocks are down)
@@ -324,7 +332,7 @@ func tick(dt: float) -> void:
 	for s in seats:
 		if not s.out:
 			hot = maxi(hot, s.heat)
-			armed = armed or (s.cpu < 0 and s.smash.armed and s.smash_allowed())
+			armed = armed or (s.cpu < 0 and s.armed())
 	main.view.heat_over = hot
 	main.view.armed_over = armed
 	main.audio.want_layers = hot
@@ -418,6 +426,13 @@ func _listen(s: Seat) -> void:
 	s.overdrive_entered.connect(func(_armed: bool) -> void:
 		a.play("armed", 0.8, 1.0, pan(s))
 		_buzz(s, 3))
+	s.charge_moved.connect(func(into: int, out: bool) -> void:
+		if out:
+			a.play("unbank", 0.8, 1.0, pan(s))
+			_buzz(s, 3)
+		else:
+			a.play("bank", 0.8 if into == Session.BANK_METER else 0.5, 1.0 if into == Session.BANK_METER else 0.9, pan(s))
+			_buzz(s, 2 if into == Session.BANK_METER else 0))
 	s.landing_row.connect(func(i: Dictionary) -> void: a.play("c%d" % mini(i.n, 4), 0.5, 1.0 + 0.06 * mini(i.n, 10), pan(s)))
 	s.blast_landed.connect(func(c: int, _r: int) -> void:
 		if c:
@@ -601,6 +616,10 @@ func _motion(dev: int, e: InputEventJoypadMotion) -> void:
 						_menu("up")
 
 
+func playing() -> bool:
+	return state == PLAY
+
+
 ## Nothing is played this frame (between rounds, paused, or everyone frozen by a hit): the view
 ## may take a moment to load the next theme.
 func calm() -> bool:
@@ -755,7 +774,7 @@ func draw_hud(u: GameUI) -> void:
 		var mid := v.on_screen(o + Vector3(0, 10, 0))
 		if s.out:
 			u._extrude("OUT", mid.x, mid.y, int(84 * k), Color(1, 1, 1, 0.9), 4)
-		elif s.smash.armed and s.smash_allowed():
+		elif s.armed():
 			var pk := 0.5 + 0.5 * sin(u.t * 11.0)
 			u.txt("SMASH ARMED", mid.x, v.on_screen(o + Vector3(0, 2.0, 0)).y, int(26 * k), Color(1, 0.4 + 0.3 * pk, 0.1), 1, GameUI.HEAVY, 6, Color(0.36, 0.06, 0.0))
 		if s.chain >= 2:

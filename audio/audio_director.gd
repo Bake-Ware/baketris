@@ -7,7 +7,9 @@ extends Node
 
 const RATE := 48000.0
 const SFX := ["move", "rot", "hold", "lock", "hard", "c1", "c2", "c3", "c4", "kaboom"]
-const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen", "quake", "thud"]
+const SHARED := ["spin", "pc", "over", "win", "tick", "go", "level", "armed", "smash", "blast", "land", "zen", "quake", "thud",
+	"bank", "unbank"]
+const HUM := [0.30, 0.15, 1.4]           # a charged hold's hum: its level as it starts, the level it settles to, and after how long (s)
 ## The announcer's lines: how important (a BIG one is not cut short by a lesser), how many takes
 ## there are, and how long (s) before the same line may be said again.
 const BIG := 70
@@ -18,6 +20,7 @@ const LINES := {
 	"tenlines": [76, 1, 0.0], "danger": [72, 3, 15.0], "backtoback": [64, 1, 0.0], "tspin": [62, 2, 0.0], "megacombo": [60, 1, 4.0],
 	"triple": [54, 2, 0.0], "levelup": [50, 2, 0.0], "almost": [48, 3, 14.0], "surging": [44, 3, 14.0], "combo": [40, 2, 3.0],
 	"double": [36, 2, 0.0], "charged": [32, 3, 14.0], "single": [20, 2, 0.0],
+	"unleash": [58, 2, 4.0], "banked": [56, 2, 6.0],      # a banked OVERDRIVE: out of the hold armed; into it
 	# a table's: the match and its rounds over all; who is out, who blew whom
 	"draw": [99, 1, 0.0], "time": [100, 1, 0.0], "lasttwo": [87, 2, 0.0], "toppedout": [80, 2, 4.0], "speedup": [74, 2, 8.0],
 	"shock": [71, 3, 5.0]}
@@ -82,6 +85,8 @@ var loops := 0
 var last_pos := 0.0
 var beat := 0.0
 var log_: Array = []                     # what was asked for (the tests read it)
+var hum_p: AudioStreamPlayer
+var hum_v := 0.0
 var muted := false
 
 
@@ -225,6 +230,34 @@ func play(n: String, vol := 1.0, pitch := 1.0, pan := 0.0) -> void:
 	p.volume_db = linear_to_db(maxf(0.001, vol))
 	p.pitch_scale = pitch
 	p.play()
+
+
+## The hum of a banked OVERDRIVE, while a charged hold is on the screen (on_s: for how long): loud
+## enough to notice as it starts, then low; it fades in and out.
+func hum(on: bool, on_s: float) -> void:
+	if hum_p == null:
+		var st := _load("res://assets/sfx/charge_hum.wav") as AudioStreamWAV
+		if st == null:
+			return
+		st = st.duplicate()
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_begin = 0
+		st.loop_end = int(st.get_length() * st.mix_rate)
+		hum_p = AudioStreamPlayer.new()
+		hum_p.bus = "Sfx"
+		hum_p.stream = st
+		add_child(hum_p)
+	var want := 0.0
+	if on and not muted and not paused:
+		want = lerpf(HUM[0], HUM[1], clampf((on_s - 0.4) / HUM[2], 0.0, 1.0))
+	hum_v = move_toward(hum_v, want, get_process_delta_time() * 1.5)
+	if hum_v <= 0.001:
+		if hum_p.playing:
+			hum_p.stop()
+		return
+	hum_p.volume_db = linear_to_db(hum_v)
+	if not hum_p.playing:
+		hum_p.play(randf() * 1.5)
 
 
 # -- the announcer ---------------------------------------------------------------------------

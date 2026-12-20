@@ -115,6 +115,16 @@ func play() -> void:
 	await touch(0, c + Vector2(cell() * 1.2, 80 * t.dp), false)
 	await frames(4)
 	TestLib.eq(g.pieces, n, "a flick down straight after moving it sideways does not drop")
+	await stroke(c, c + Vector2(0, 90 * t.dp), 3, 60)        # dropped: a new piece, its hold free
+	await frames(12)
+	var ses: Session = main.ses
+	ses.energy.e = 0.99
+	ses.energy.gain(0.5)
+	await frames(2)
+	TestLib.ok(ses.energy.full, "(the meter full)")
+	await stroke(c, c - Vector2(0, 90 * t.dp), 3, 60)
+	TestLib.ok(ses.bank and not ses.energy.full, "a swipe up at a full meter banks the OVERDRIVE in the hold slot")
+	await frames(12)
 	await tap(Vector2(c.x, t._top_y() - 20))
 	TestLib.eq(main.state, main.PAUSE, "a tap over the well pauses")
 	var hits: Array = main.ui.hits.filter(func(h: Array) -> bool: return h[1] == "item" and h[2] == 0)

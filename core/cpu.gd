@@ -6,6 +6,9 @@ extends RefCounted
 ##   NORMAL   steady, now and then a poor place, tries for 4-line clears, holds now and then
 ##   HARD     quick, keeps a column open for a 4-line clear, holds for the I
 ##   BRUTAL   fast and exact, the same, and aims its smashes where they go through the most
+## A hold at a full meter banks the charge (the rule, for everyone): HARD and BRUTAL then keep it in the
+## slot until the stack wants a smash, and bring it out for it. They do not hold just to bank: a charged
+## slot is a hold slot lost for the I, and in the tests that cost them their 4-line clears.
 ## Its pace is how long it thinks and how quick its presses are, not how fast pieces fall:
 ## when the speed goes up the slow ones are overtaken.
 
@@ -22,6 +25,7 @@ const HOLD_GAIN := [0.0, 60.0, 8.0, 0.0]        # how much better the held piece
 const DROPS := [false, true, true, true]        # hard drops (and so smashes when it is armed)
 const AIMS := [false, false, false, true]       # aims its smash where it goes through the most
 const PICKS := [false, false, true, true]       # keeps its smash back while a 4-line clear is nearly ready
+const BANKS := [false, false, true, true]       # minds a banked charge: out when a smash is wanted, else kept in the slot
 
 var level := NORMAL
 var rng := RandomNumberGenerator.new()
@@ -75,7 +79,7 @@ func tick(s: Session, dt: float) -> void:
 		if g.px == before:
 			plan.x = g.px                        # blocked: it goes where it is
 		return
-	if DROPS[level] and (plan.smash or not (s.settings.energy and s.energy.full and s.smash_allowed())):
+	if DROPS[level] and (plan.smash or not s.armed()):
 		s.press("hard")
 	else:
 		s.press("soft")
@@ -93,34 +97,55 @@ func _plan(s: Session) -> Dictionary:
 			var there := _best(g, other)
 			if there.score > here.score + HOLD_GAIN[level]:
 				here.hold = true
-	var armed := s.settings.energy and s.energy.full and s.smash_allowed()
+	var armed := s.armed()
 	here.smash = true
-	if armed and PICKS[level]:                 # the smash's blast throws the whole stack: not while a 4-line clear is nearly ready
-		var top := 0
-		var holes := 0
-		for c in Rules.W:
-			var h := _height(g.grid, c)
-			top = maxi(top, h)
-			for r in h:
-				holes += int(g.grid[r * Rules.W + c] == 0)
-		var ready := 0
-		while ready < Rules.VIS and _ready_row(g.grid, ready):
-			ready += 1
-		here.smash = ready < 2 or top >= 10 or holes >= 3
+	if (armed or s.bank) and PICKS[level]:     # the smash's blast throws the whole stack: not while a 4-line clear is nearly ready
+		var st := _stack(g)
+		var want: bool = st.ready < 2 or st.top >= 10 or st.holes >= 3
+		here.smash = want
+		if BANKS[level]:
+			if s.bank and not s.live and not want:
+				here.hold = false                    # the charged one stays in the slot: no swap brings it out by chance
+			if not g.hold_used:
+				if s.live and not want and not s.bank:
+					here.hold = true                 # armed, and no smash wanted: its charge back into the slot
+				elif s.bank and not s.live and want:
+					here.hold = true                 # the charged one out: it will smash
 	if armed and here.smash and AIMS[level] and not here.hold:
-		var most := -1
-		for rx: Array in reachable(g, g.cur):
-			var cols := {}
-			var cl: PackedInt32Array = Rules.CELLS[g.cur][rx[0]]
-			for k in range(0, 8, 2):
-				cols[rx[1] + cl[k]] = true
-			var n := 0
-			for c: int in cols:
-				n += _height(g.grid, c)
-			if n > most:
-				most = n
-				here.rot = rx[0]
-				here.x = rx[1]
+		here = _aim(g, here)
+	return here
+
+
+## How the stack stands: its top, its covered holes, and the rows ready for a 4-line clear.
+static func _stack(g: Rules) -> Dictionary:
+	var top := 0
+	var holes := 0
+	for c in Rules.W:
+		var h := _height(g.grid, c)
+		top = maxi(top, h)
+		for r in h:
+			holes += int(g.grid[r * Rules.W + c] == 0)
+	var ready := 0
+	while ready < Rules.VIS and _ready_row(g.grid, ready):
+		ready += 1
+	return {"top": top, "holes": holes, "ready": ready}
+
+
+## The smash aimed where it goes through the most.
+static func _aim(g: Rules, here: Dictionary) -> Dictionary:
+	var most := -1
+	for rx: Array in reachable(g, g.cur):
+		var cols := {}
+		var cl: PackedInt32Array = Rules.CELLS[g.cur][rx[0]]
+		for k in range(0, 8, 2):
+			cols[rx[1] + cl[k]] = true
+		var n := 0
+		for c: int in cols:
+			n += _height(g.grid, c)
+		if n > most:
+			most = n
+			here.rot = rx[0]
+			here.x = rx[1]
 	return here
 
 

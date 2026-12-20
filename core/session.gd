@@ -17,12 +17,14 @@ signal landing_row(info: Dictionary)      # row, colors, n (of this landing), ch
 signal blast_landed(count: int, rows: int)
 signal zen_topped
 signal resumed_play                      # the piece is back after a blast
+signal charge_moved(into: int, out: bool)  # a hold moved a banked OVERDRIVE: into the slot (BANK_METER: the meter's, BANK_BACK: the piece's own), out with the piece that came into play
 
 const CHAIN_MAX := 5                     # blasts in a row at most: a landing that clears four or more sets off the next
 const FORCE_UP := 0.16                   # how much harder each is than the one before
 const CASCADE_STOP := 150.0              # the freeze before the next one
 const SMASH_STOP := 190.0                # the hit's freeze: the piece dives through in this
 const DROP_GAP := 120.0
+enum { BANK_NONE, BANK_METER, BANK_BACK }
 
 var game := Rules.new()
 var energy := Energy.new()
@@ -53,6 +55,15 @@ var spent := false                       # a smash's blast is on: the meter it s
 var smashes := 0
 var blasts := 0
 var chain_max := CHAIN_MAX
+## The banked OVERDRIVE. HOLD at a full meter puts its charge into the hold slot with the piece (the
+## meter empties and charges again from nothing); that piece, swapped back into play, arrives armed:
+## its next hard drop is the smash, which spends that charge and leaves the meter as it is. Held
+## again, the charge goes back with it. Like a latched meter, a charge in play stays in play until a
+## hard drop spends it (a piece that locks on its own hands it to the next). With the meter full too,
+## two smashes are lined up: the one in play first. Lost when the game ends; only where the smash is on.
+var bank := false                        # the piece in the hold slot carries a charge
+var live := false                        # the piece in play does (from the slot)
+var banks := 0                           # charges banked from the meter, this game
 
 
 func _init(s: Settings = null) -> void:
@@ -79,6 +90,9 @@ func start(mode: int, seed_value: int) -> void:
 	last_level = 1
 	smashes = 0
 	blasts = 0
+	bank = false
+	live = false
+	banks = 0
 	spent = false
 	last_drop = -1000.0
 	smash_fixed = PackedInt32Array()
@@ -107,6 +121,11 @@ func busy() -> bool:
 
 func smash_allowed() -> bool:
 	return settings.energy and (game.mode == Rules.BAKETRIS or game.mode == Rules.ZEN or settings.smash_all)
+
+
+## The next hard drop is the smash: the piece in play carries a banked charge, or the meter is full.
+func armed() -> bool:
+	return smash_allowed() and (live or energy.full)
 
 
 func can_play() -> bool:
@@ -226,7 +245,7 @@ func press(a: String) -> void:
 				game.rotate(2)
 		"hold":
 			if play:
-				game.do_hold()
+				hold()
 
 
 func release(a: String) -> void:
@@ -247,14 +266,36 @@ func release(a: String) -> void:
 			soft_held = false
 
 
-## A hard drop, or the smash if it is armed.
+## HOLD, and the banked charge with it: the piece going into the slot takes its own charge back, or
+## (at a full meter, where the smash is on) the meter's; the one coming out brings the slot's.
+func hold() -> void:
+	if not game.active() or game.hold_used:
+		return
+	var into := BANK_BACK if live else BANK_METER if energy.full and smash_allowed() else BANK_NONE
+	var out := bank and game.hold >= 0
+	game.do_hold()
+	bank = into != BANK_NONE
+	live = out
+	if into == BANK_METER:
+		banks += 1
+		energy.spend()                       # the meter starts again from nothing
+		smash.update(false, smash_allowed())
+	if into != BANK_NONE or out:
+		charge_moved.emit(into, out)
+
+
+## A hard drop, or the smash if it is armed: the charge in play first, then the meter's.
 func drop() -> void:
 	if not game.active():
+		return
+	if live and smash_allowed():
+		live = false
+		_smash(false)
 		return
 	if settings.energy and energy.full and smash_allowed():
 		smash.armed = true
 		smash.consume()
-		_smash()
+		_smash(true)
 		return
 	var was_full := settings.energy and energy.full
 	if was_full:
@@ -262,11 +303,13 @@ func drop() -> void:
 	game.hard_drop()
 
 
-func _smash() -> void:
+## meter: the meter's charge (it empties); else a banked one (the meter is not touched).
+func _smash(meter := true) -> void:
 	var res: Dictionary = game.smash_drop()
 	smashes += 1
-	energy.spend()
-	spent = true
+	if meter:
+		energy.spend()
+	spent = true                             # either way its blast feeds no meter
 	var cells: PackedInt32Array = res.cells
 	var cx := 0.0
 	for i in cells:
@@ -382,6 +425,8 @@ func on_lock(cleared: int, rows: Array[int], spin: int, b2b: bool, combo: int, p
 
 func on_end(win: bool) -> void:
 	running = false
+	bank = false                             # a banked charge goes with the game
+	live = false
 	clear_inputs()
 	ended.emit(win)
 

@@ -268,12 +268,12 @@ func _pieces(dt: float) -> void:
 			var pv := pvis[s.index]
 			np = v._cells(pm, np, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, 0), 1.0)
 			if v.show_ghost:
-				var gy := g.floor_y() if s.smash.armed and s.smash_allowed() else g.ghost_y()
+				var gy := g.floor_y() if s.armed() else g.ghost_y()
 				if gy != g.py:
 					ng = v._cells(gm, ng, g.cur, g.rot, o + Vector3(g.px + 0.5 - 5.0, gy + 0.5, 0), 1.0)
 		if not s.out:
 			if g.hold >= 0:
-				nm = v._mini(mm, nm, g.hold, o + Vector3(8.15, 18.1, 0), 0.62, 0.35 if g.hold_used else 1.0)
+				nm = v._mini(mm, nm, g.hold, o + Vector3(8.15, 18.1, 0), 0.62, 0.35 if g.hold_used else 1.0, s.bank)
 			for k in mini(NEXT, g.queue.size()):
 				nm = v._mini(mm, nm, g.queue[k], o + Vector3(8.15, 13.4 - k * 3.1, 0), 0.62 if k == 0 else 0.5)
 	v._count(pm, np)

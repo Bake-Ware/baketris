@@ -24,7 +24,9 @@ const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
 const MENU_W := 770.0                   # on its side, how wide the menus' column is (in UI units)
-const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]]     # weak, strong, seconds
+const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6],
+	[0.22, 0.0, 0.03]]                   # weak, strong, seconds (6: the tick of a banked charge in play)
+const TICK_EVERY := 0.24                 # s between those ticks
 
 var settings := Settings.new()
 var rows: Array = ROWS                   # the settings' rows: ROWS, and on a touch screen its own too
@@ -138,6 +140,7 @@ func _ready() -> void:
 	ses.ended.connect(_on_end)
 	ses.energy_step.connect(_on_step)
 	ses.overdrive_entered.connect(_on_overdrive)
+	ses.charge_moved.connect(_on_charge)
 	ses.smashed.connect(_on_smash)
 	ses.blast_started.connect(_on_blast)
 	ses.blast_landed.connect(_on_landed)
@@ -629,7 +632,21 @@ func _process(delta: float) -> void:
 	view.beat = audio.beat
 	view.calm = state != PLAY and (state != MULTI or multi.calm())
 	view.update(dt, state == PLAY or demo or state == MULTI)
+	_charge_feel(dt)
 	ui.tick(dt)
+
+
+## A banked OVERDRIVE: a quiet hum while a charged hold is on the screen in play, and while its
+## piece is in play a light tick in the hand (the pad's, or the phone).
+func _charge_feel(dt: float) -> void:
+	audio.hum(view.charge_on > 0.0 and (state == PLAY or (state == MULTI and multi.playing())) and not demo, view.charge_on)
+	if state == PLAY and ses.live and ses.can_play():
+		tick_t -= dt
+		if tick_t <= 0.0:
+			tick_t = TICK_EVERY
+			buzz(6)
+	else:
+		tick_t = 0.0
 
 
 # -- events ----------------------------------------------------------------------------------
@@ -772,6 +789,27 @@ func _on_overdrive(is_armed: bool) -> void:
 	buzz(3)
 
 
+## A hold moved a banked OVERDRIVE (Session.charge_moved).
+func _on_charge(into: int, out: bool) -> void:
+	if demo:
+		return
+	if out:                                            # the charged piece comes into play, armed
+		_snd("unbank", 0.9)
+		audio.say("unleash")
+		ui.toast("SMASH ARMED")
+		buzz(3)
+	elif into == Session.BANK_METER:                   # the meter's charge goes into the slot
+		_snd("bank", 0.9)
+		audio.say("banked")
+		ui.toast("OVERDRIVE BANKED")
+		if ui.ban == "OVERDRIVE" and ui.ban_t < 1.6:
+			ui.ban_sub = "BANKED IN THE HOLD"          # (the banner of its filling, still up, said HARD DROP)
+		buzz(2)
+	else:                                              # an armed piece goes back, its charge with it
+		_snd("bank", 0.6, 0.9)
+		buzz(0)
+
+
 func _on_smash(i: Dictionary) -> void:
 	_snd("smash", 0.9)
 	if not demo:
@@ -864,6 +902,7 @@ var screen_on := true
 var away := false                          # a phone: put away (a call, the home screen)
 var auto_scale := 0.8                     # RENDER SCALE AUTO's pick, by what frames take
 var perf_t := 0.0
+var tick_t := 0.0                        # s to the next tick of a banked charge in play
 var perf_gpu: Array = []
 var perf_dt: Array = []
 var perf_good := 0

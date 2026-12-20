@@ -25,6 +25,13 @@ path. The next hard drop goes through everything to the floor (50 points a block
 what is left of the stack is blasted, and the meter is spent. On in BAKETRIS and ZEN; the OVERDRIVE SMASH setting allows
 it in the others (without it, that drop just lets the meter drain).
 
+**Banking it.** HOLD while the meter is full and the charge goes into the hold slot with the piece: the meter empties
+and charges again from nothing, and the held piece crackles with arcs and shakes in its slot. Swap it back into play and
+it comes out armed: its hard drop is the smash, and the meter is not touched, so with the meter full again two smashes
+are lined up (the one in play first). Held again, the charge goes back with it; a charged piece that locks on its own
+hands its charge to the next. It lasts through clears, blasts and theme changes, and goes with the game. Every player at
+a table has their own; HARD and BRUTAL CPUs keep a banked charge until they want a smash.
+
 **The menus** are drawn over a game the CPU is playing in the theme that is on (it cycles the themes as it
 clears lines, and the music plays); the wizard's MUSIC and THEME show and play on it.
 
@@ -151,6 +158,7 @@ Tests (headless, no display):
     godot --headless --path . --import                                   # once
     godot --headless --path . -s tests/test_rules.gd                     # against Game.java's traces
     godot --headless --path . -s tests/test_modes.gd                     # energy, smash, blast, ZEN
+    godot --headless --path . -s tests/test_bank.gd                      # holding banks the OVERDRIVE
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
     godot --headless --path . -s tests/test_stems.gd                     # the stems: lengths, loops
     godot --headless --path . -s tests/test_music.gd                     # styles crossing, in real time

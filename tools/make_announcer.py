@@ -48,6 +48,8 @@ CLIPS = {
     "charged": ["Charged!", "Charging up!", "Warming up!"],
     "surging": ["Surging now!", "Power surge!", "Building up!"],
     "almost": ["Almost there!", "One more push!", "Nearly full!"],
+    "banked": ["Banked!", "Saved for later!"],
+    "unleash": ["Unleash it!", "Locked and loaded!"],
     "smash": ["Crushed!", "Straight through!", "Obliterated!"],
     "cascade2": ["Double blast!"],
     "cascade3": ["Triple blast!"],

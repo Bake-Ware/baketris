@@ -19,6 +19,8 @@ const MENU_FRAME := Rect2(-6.4, -1.0, 18.4, 23.0)          # on its side, in the
 ## GPU (tests/perf_phone.gd); the rest cost a quarter of a millisecond or less.
 const LIGHT_PASSES := ["OILS", "WITCHCRAFT", "CHRISTMAS", "ALIEN WORLD", "KAIJU", "CATHEDRAL", "BAKERY", "HALLOWEEN", "TOYBOX"]
 const TABLE_FRONT := 7.0            # how far in front of the well the surroundings come (a table pushes them behind)
+const CHARGE_SHAKE := 0.085          # how far a charged hold's piece shakes (cells, at its size)
+const SPARK_FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM
 const HEAT_COL := [Color("36d6e7"), Color("36d6e7"), Color("f7c948"), Color("ff5c3c")]
 
 var ses: Session
@@ -128,6 +130,12 @@ var plast := -2
 var squash := 0.0
 var warm_n := 0
 var rng := RandomNumberGenerator.new()
+var charges: Array[MeshInstance3D] = []   # a banked OVERDRIVE's arcs, one a charged hold slot shown (a table: one a seat)
+var charge_n := 0                    # ... used this frame
+var charge_keys := {}                # where they were last frame (a new one bursts)
+var charge_keys_now := {}
+var charge_spark := 0.0
+var charge_on := 0.0                 # s a charged hold has been shown (the hum and the tick follow it)
 
 
 func setup(s: Session, theme_: int) -> void:
@@ -856,7 +864,7 @@ func update(dt: float, playing: bool) -> void:
 	time += dt
 	_pump(dt)
 	heat_s = lerpf(heat_s, float(ses.heat if heat_over < 0 else heat_over), 1.0 - exp(-dt * 4.0))
-	var arm := ses.smash.armed and ses.smash_allowed() if heat_over < 0 else armed_over
+	var arm := ses.armed() if heat_over < 0 else armed_over
 	armed_s = move_toward(armed_s, 1.0 if arm else 0.0, dt * 4.0)
 	RenderingServer.global_shader_parameter_set("heat", heat_s)
 	RenderingServer.global_shader_parameter_set("beat", beat)
@@ -888,11 +896,14 @@ func update(dt: float, playing: bool) -> void:
 			var pr := panel_rect(k)
 			(tdata.pass as ShaderMaterial).set_shader_parameter(["hold_r", "next_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y))
 	_effects(dt)
+	charge_n = 0
+	charge_keys_now = {}
 	if table_draw != null:
 		table_draw.call("draw", dt, playing)
 	else:
 		_stack(dt)
 		_piece(dt, playing)
+	_charge_end(dt)
 	_camera(dt)
 
 
@@ -1041,13 +1052,19 @@ func _cells(mm: MultiMesh, n: int, t: int, r: int, at: Vector3, scl: float, dim 
 	return n
 
 
-## A piece shown beside the well, centred on at.
-func _mini(mm: MultiMesh, n: int, t: int, at: Vector3, scl: float, dim := 1.0) -> int:
+## A piece shown beside the well, centred on at. charged: a banked OVERDRIVE is on it (the hold slot's):
+## it shakes, flickers bright, and the arcs crackle over it.
+func _mini(mm: MultiMesh, n: int, t: int, at: Vector3, scl: float, dim := 1.0, charged := false) -> int:
 	var cl: PackedInt32Array = Rules.CELLS[t][0]
 	var c := Vector3.ZERO
 	for k in range(0, 8, 2):
 		c += Vector3(cl[k], -cl[k + 1], 0) / 4.0
 	var b := Basis(Vector3.UP, sin(time * 0.9 + at.y) * 0.22 + 0.0) * Basis(Vector3.RIGHT, 0.12)
+	if charged:
+		_charge(at, scl)
+		at += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-0.5, 0.5)) * CHARGE_SHAKE * scl
+		b = Basis(Vector3.BACK, rng.randf_range(-0.06, 0.06)) * b
+		dim *= 1.0 + 0.55 * maxf(0.0, rng.randf() * 1.6 - 0.6)          # now and then a flash
 	# centre on the bounding box, not the mean
 	var lo := Vector2(9, 9)
 	var hi := Vector2(-9, -9)
@@ -1056,6 +1073,50 @@ func _mini(mm: MultiMesh, n: int, t: int, at: Vector3, scl: float, dim := 1.0) -
 		hi = hi.max(Vector2(cl[k], -cl[k + 1]))
 	var mid := (lo + hi) * 0.5
 	return _cells(mm, n, t, 0, at - b * (Vector3(mid.x, mid.y, 0) * scl), scl, dim, b)
+
+
+## The arcs over a charged hold slot's piece (at its centre), and sparks off it.
+func _charge(at: Vector3, scl: float) -> void:
+	if charge_n >= charges.size():
+		var q := MeshInstance3D.new()
+		q.mesh = QuadMesh.new()
+		q.material_override = Themes.shader_mat("charge", {"seed": float(charges.size()) * 0.37 + 0.11})
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(q)
+		charges.append(q)
+	var q := charges[charge_n]
+	charge_n += 1
+	var size := Vector2(4.6, 3.4) * scl
+	(q.mesh as QuadMesh).size = size
+	q.position = at + Vector3(0, 0, 1.2 * scl)
+	q.visible = true
+	var m := q.material_override as ShaderMaterial
+	var hot := Themes.ui(theme, "hot")
+	m.set_shader_parameter("col", hot)
+	m.set_shader_parameter("core_k", 0.0 if Themes.UI[theme].has("hud") else 1.0)
+	m.set_shader_parameter("half_size", size * 0.5)
+	var key := Vector3i(roundi(at.x * 4.0), roundi(at.y * 4.0), 0)
+	charge_keys_now[key] = true
+	if not charge_keys.has(key):                     # charged just now: a burst
+		for i in (14 if light else 28):
+			var a := rng.randf() * TAU
+			var sp := 6.0 + rng.randf() * 10.0
+			sparks.emit_particle(Transform3D(Basis(), at + Vector3(cos(a), sin(a), 0) * 0.5 * scl), Vector3(cos(a) * sp, sin(a) * sp, rng.randf() * 6.0),
+				hot.lerp(Color.WHITE, rng.randf() * 0.6).srgb_to_linear(), Color(0.12, 0.0, 0.35 + rng.randf() * 0.25, rng.randf()), SPARK_FLAGS)
+	if rng.randf() < charge_spark:                   # now and then one spits off
+		var a := rng.randf() * TAU
+		var p := at + Vector3(cos(a) * size.x * 0.36, sin(a) * size.y * 0.36, 0.3)
+		sparks.emit_particle(Transform3D(Basis(), p), Vector3(cos(a), sin(a), 0.3) * (2.5 + rng.randf() * 5.0),
+			hot.lerp(Color.WHITE, 0.3 + rng.randf() * 0.5).srgb_to_linear(), Color(0.07 + rng.randf() * 0.05, 0.0, 0.18 + rng.randf() * 0.2, rng.randf()), SPARK_FLAGS)
+
+
+## The charged hold slots not shown this frame lose their arcs.
+func _charge_end(dt: float) -> void:
+	for i in range(charge_n, charges.size()):
+		charges[i].visible = false
+	charge_keys = charge_keys_now
+	charge_spark = clampf(dt * (9.0 if light else 18.0), 0.0, 1.0)
+	charge_on = charge_on + dt if charge_n > 0 else 0.0
 
 
 func _piece(dt: float, playing: bool) -> void:
@@ -1082,7 +1143,7 @@ func _piece(dt: float, playing: bool) -> void:
 		n = _cells(mm, n, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, 0), 1.0)
 		if playing:
 			var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
-			if ses.smash.armed and ses.smash_allowed():
+			if ses.armed():
 				# where it will go through
 				var done := {}
 				var bi := 0
@@ -1116,12 +1177,12 @@ func _piece(dt: float, playing: bool) -> void:
 	n = 0
 	if portrait:
 		if g.hold >= 0:
-			n = _mini(mm, n, g.hold, Vector3(-3.95, 22.85, 0), 0.6, 0.35 if g.hold_used else 1.0)
+			n = _mini(mm, n, g.hold, Vector3(-3.95, 22.85, 0), 0.6, 0.35 if g.hold_used else 1.0, ses.bank)
 		for k in mini(3, g.queue.size()):
 			n = _mini(mm, n, g.queue[k], Vector3(-0.45 + k * 2.45, 22.85, 0), 0.6 if k == 0 else 0.5)
 	else:
 		if g.hold >= 0 and menu_k < 0.5:
-			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0)
+			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0, ses.bank)
 		for k in mini(5, g.queue.size()):
 			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.3 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
 	_count(mm, n)
