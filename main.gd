@@ -23,6 +23,7 @@ const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "s
 const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
+const MENU_W := 770.0                   # on its side, how wide the menus' column is (in UI units)
 const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6]]     # weak, strong, seconds
 
 var settings := Settings.new()
@@ -128,9 +129,9 @@ func _ready() -> void:
 	view.show_ghost = settings.ghost
 	view.setup(ses, theme_now)
 	ses.moved.connect(func() -> void: moved_snd = true)
-	ses.rotated.connect(func() -> void: audio.play("rot", 0.5))
+	ses.rotated.connect(func() -> void: _snd("rot", 0.5))            # (_snd: never the demo's)
 	ses.held.connect(func() -> void:
-		audio.play("hold", 0.6)
+		_snd("hold", 0.6)
 		buzz(0))
 	ses.hard_dropped.connect(_on_hard)
 	ses.locked.connect(_on_locked)
@@ -245,7 +246,7 @@ func _themes_tick(dt: float) -> void:
 			rest_on = -1
 	if theme_to != theme_now and view.ready_to_show(theme_to):
 		set_theme_now(theme_to, QUICK)
-	var playing := (state == PLAY and not ses.busy()) or (state == MULTI and multi.state == Multi.PLAY)
+	var playing := (state == PLAY and not ses.busy()) or (state == MULTI and multi.state == Multi.PLAY) or (demo_cycles() and not ses.busy())
 	if next_theme >= 0 and playing and not view.morphing():
 		if not view.ready_to_show(next_theme):
 			view.want(next_theme)
@@ -269,13 +270,16 @@ func go_menu() -> void:
 	view.menu_to = 1.0
 	demo = true
 	theme_entry = -1
-	audio.stop_music()
 	audio.want_layers = 0
 	ses.start(Rules.ZEN, int(Time.get_unix_time_from_system()))
 	ses.go()
 	view.reset_fx()
 	ui.clear()
+	cycle.use(settings.pool())                          # the demo cycles the themes as it clears lines
+	cycle.mark = 0
 	go_step(STEP_MODE)
+	_preview_song()                                      # and the music goes on under the menus
+	audio.pause_music(false)
 
 
 # -- the wizard: MODE, its options, MUSIC, THEME, play ----------------------------------------
@@ -291,7 +295,6 @@ func go_step(s: int) -> void:
 	match s:
 		STEP_MODE:
 			sel = maxi(0, MENU_MODE.find(mode))
-			audio.stop_music()
 		STEP_LEVEL:
 			sel = settings.start_level - 1
 		STEP_PLAYERS:
@@ -467,6 +470,7 @@ func start_game(m: int) -> void:
 	ultra_left = Rules.ULTRA_MS
 	audio.hush()
 	audio.said_at.clear()
+	ui.fade = maxf(ui.fade, 0.45)                        # from the demo to a fresh board: a quick dip
 	ses.start(m, int(Time.get_unix_time_from_system() * 1000000.0))
 	view.reset_fx()
 	ui.clear()
@@ -610,6 +614,8 @@ func _process(delta: float) -> void:
 			if demo:
 				bot.tick(ses, ms, 420.0)
 				ses.tick(ms)
+				audio.want_layers = ses.heat                 # the music follows the game behind the menus
+			_menu_region()
 	if state != BOOT:
 		_themes_tick(dt)
 	_auto_scale(dt)
@@ -638,7 +644,7 @@ func _on_hard(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
 
 
 func _on_locked(i: Dictionary) -> void:
-	if not demo and cycle.lines(settings.theme_cycle, ses.game.lines):
+	if (not demo or demo_cycles()) and cycle.lines(settings.theme_cycle, ses.game.lines):
 		next_theme = upcoming if upcoming >= 0 else cycle.next(theme_now, settings.theme_shuffle)
 	var names := ["", "SINGLE", "DOUBLE", "TRIPLE", "BAKETRIS!"]
 	var c: int = i.cleared
@@ -677,7 +683,8 @@ func _on_locked(i: Dictionary) -> void:
 		_snd("quake", 0.8)
 		_snd("kaboom", 0.95, 0.92 + randf() * 0.1)
 		_snd("c4", 0.6)
-		audio.boom(1.3)
+		if not demo:
+			audio.boom(1.3)
 		buzz(4)
 	elif c > 0:
 		_snd("c%d" % c, 1.0, 1.0 + maxi(0, i.combo) * 0.05)
@@ -769,7 +776,7 @@ func _on_smash(i: Dictionary) -> void:
 	_snd("smash", 0.9)
 	if not demo:
 		audio.say("smash")
-	audio.boom(1.2)
+		audio.boom(1.2)
 	buzz(5)
 	if not demo:
 		ui.pop([["OVERDRIVE SMASH", Themes.ui(theme_now, "hot")], ["+%d" % i.points, Themes.ui(theme_now, "accent")]], 1.8, true)
@@ -781,8 +788,8 @@ func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
 		return
 	_snd("blast", 1.0, 1.0 - 0.05 * mini(chain - 1, 4))
 	_snd("quake", minf(1.0, 0.7 + 0.1 * chain), 1.0 - 0.06 * mini(chain - 1, 4))
-	audio.boom(1.0 + 0.3 * chain)
 	if not demo:
+		audio.boom(1.0 + 0.3 * chain)
 		if settings.haptics:
 			Input.start_joy_vibration(pad_dev, 1.0, 1.0, 0.45 + 0.15 * chain)
 		if chain >= 2:
@@ -914,7 +921,26 @@ func _apply_screen() -> void:
 	DisplayServer.screen_set_orientation([DisplayServer.SCREEN_PORTRAIT, DisplayServer.SCREEN_LANDSCAPE, DisplayServer.SCREEN_SENSOR][settings.screen])
 
 
-## The back gesture or button.
+## The demo behind the menus cycles the themes as a game would: on the main menu (not in the wizard's
+## steps or the settings, where a theme and a song are being picked and heard).
+func demo_cycles() -> bool:
+	return demo and settings.theme_cycle != ThemeCycle.OFF and ((state == MENU and step == STEP_MODE and rest_on < 0) or state == CONTROLS)
+
+
+## The part of the screen the menus leave for the game behind them: on its side, the right of the
+## menus' column; upright, over the menus (which are low).
+func _menu_region() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var sf := safe_frac()
+	var r: Rect2
+	if view.portrait:
+		var top := maxf(0.0, safe_rect().end.y - 806.0) / vs.y
+		r = Rect2(sf.position.x, sf.position.y, sf.size.x, maxf(top - sf.position.y, 0.2))
+	else:
+		var x0 := (MENU_W + ui.m_ox) / vs.x
+		r = Rect2(x0, sf.position.y, maxf(sf.end.x - x0, 0.2), sf.size.y)
+	if r != view.menu_region:
+		view.set_menu_region(r)
 func go_back() -> void:
 	if state == MULTI:
 		if multi.state in [Multi.READY, Multi.PLAY, Multi.ROUND_OVER]:

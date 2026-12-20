@@ -14,6 +14,7 @@ const DIVE := 0.12                  # s the smash takes to the floor
 ## Portrait: the hold and the next above the well, side by side; what is framed (x, y extents).
 const PORTRAIT_PANELS := [[Vector3(-3.95, 23.15, -1.0), Vector2(3.3, 2.9)], [Vector3(1.95, 23.15, -1.0), Vector2(7.5, 2.9)]]
 const PORTRAIT_FRAME := Rect2(-6.25, -0.9, 12.5, 28.6)
+const MENU_FRAME := Rect2(-6.4, -1.0, 18.4, 23.0)          # on its side, in the menus: the well and its next panel
 ## The full-screen passes LIGHT turns off: each 0.9 ms or more at a phone's 1080x2400 on this PC's
 ## GPU (tests/perf_phone.gd); the rest cost a quarter of a millisecond or less.
 const LIGHT_PASSES := ["OILS", "WITCHCRAFT", "CHRISTMAS", "ALIEN WORLD", "KAIJU", "CATHEDRAL", "BAKERY", "HALLOWEEN", "TOYBOX"]
@@ -59,7 +60,11 @@ var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
 var beat := 0.0                     # set by main from the music
-var menu_k := 1.0                   # 1: the menu's camera, 0: the game's
+var menu_k := 1.0                   # 1: the menus' framing (the demo game in the part of the screen they leave), 0: play's
+var menu_region := Rect2(0.6, 0, 0.4, 1)    # that part, as shares of the screen
+var menu_c := Vector3(0, CAM_Y, 0)
+var menu_d := CAM_D
+var menu_sk := 1.0
 var menu_to := 1.0
 var backs_moved := false
 var at_off := Vector3.ZERO             # effects: where the well they are for is (a table's)
@@ -861,7 +866,7 @@ func update(dt: float, playing: bool) -> void:
 	if table_draw == null:
 		meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
 	for pn in panels:
-		pn.visible = menu_k < 0.5 and table_draw == null
+		pn.visible = table_draw == null and (portrait or menu_k < 0.5 or pn != panels[0])     # (on its side the hold panel is under the menus)
 	if tdata.get("hist", 0.0) > 0.0:
 		hist_t -= dt
 		if hist_t <= 0.0:
@@ -880,7 +885,7 @@ func update(dt: float, playing: bool) -> void:
 		var p1 := on_screen(Vector3(5.05, 0.0, 0.5)) / vs
 		(tdata.pass as ShaderMaterial).set_shader_parameter("well", Vector4(p0.x, p0.y, p1.x, p1.y))
 		for k in 2:
-			var pr := panel_rect(k) if menu_k < 0.5 else Rect2()
+			var pr := panel_rect(k)
 			(tdata.pass as ShaderMaterial).set_shader_parameter(["hold_r", "next_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y))
 	_effects(dt)
 	if table_draw != null:
@@ -1109,13 +1114,13 @@ func _piece(dt: float, playing: bool) -> void:
 	_count(mm, n)
 	mm = mini_mm.multimesh
 	n = 0
-	if menu_k < 0.5 and portrait:
+	if portrait:
 		if g.hold >= 0:
 			n = _mini(mm, n, g.hold, Vector3(-3.95, 22.85, 0), 0.6, 0.35 if g.hold_used else 1.0)
 		for k in mini(3, g.queue.size()):
 			n = _mini(mm, n, g.queue[k], Vector3(-0.45 + k * 2.45, 22.85, 0), 0.6 if k == 0 else 0.5)
-	elif menu_k < 0.5:
-		if g.hold >= 0:
+	else:
+		if g.hold >= 0 and menu_k < 0.5:
 			n = _mini(mm, n, g.hold, Vector3(-8.75, 18.2, 0), 0.74, 0.35 if g.hold_used else 1.0)
 		for k in mini(5, g.queue.size()):
 			n = _mini(mm, n, g.queue[k], Vector3(8.75, 18.3 - k * 2.45 - (0.15 if k else 0.0), 0), 0.74 if k == 0 else 0.6)
@@ -1195,6 +1200,23 @@ func _place_panel(pn: MeshInstance3D) -> void:
 	(pn.mesh as QuadMesh).size = d[1]
 
 
+## The menus are drawn over a game playing (the demo): it is framed straight on, as in play, in
+## the part of the screen the menus leave (on its side the right, upright the top).
+func set_menu_region(r: Rect2) -> void:
+	menu_region = r
+	var vs := get_viewport().get_visible_rect().size
+	var aspect := vs.x / vs.y
+	var fit := 2.0 * tan(deg_to_rad(FOV * 0.5))
+	var f := PORTRAIT_FRAME if portrait else MENU_FRAME
+	var sp := Rect2(r.position, r.size.max(Vector2(0.05, 0.05)))
+	var d := maxf(f.size.y / 0.95 / (fit * sp.size.y), f.size.x / 0.95 / (fit * aspect * sp.size.x))
+	var up := (0.5 - (sp.position.y + sp.size.y * 0.5)) * d * fit
+	var right := ((sp.position.x + sp.size.x * 0.5) - 0.5) * d * fit * aspect
+	menu_c = Vector3(f.get_center().x - right, f.get_center().y - up, 0)
+	menu_d = d
+	menu_sk = d / CAM_D
+
+
 ## The one well framed: as it always was, or (portrait) so that the well, the hold and next over
 ## it and the score's row over them fill the screen inside its safe part.
 func frame() -> void:
@@ -1237,38 +1259,37 @@ func _camera(dt: float) -> void:
 	var m := trauma * trauma * shake_m
 	var sh := Vector3(_noise(1.0), _noise(2.0), _noise(3.0) * 0.6) * m * 0.75
 	var sway := Vector3(sin(time * 0.37) * 0.35, sin(time * 0.29) * 0.15, 0) * (1.0 + heat_s * 0.35) * (0.0 if tdata.get("still", false) else 1.0)
-	var game_pos := frame_c + Vector3(0, 0.35, frame_d - heat_s * 0.14 - beat * heat_s * 0.05) + sway
-	var mpos := Vector3(-11.5 + sin(time * 0.2) * 1.2, 7.0 + sin(time * 0.13), 22.5)
-	if portrait:                                             # upright: the well over the menus, which are low
-		mpos = Vector3(sin(time * 0.2) * 1.2, 3.0 + sin(time * 0.13), 31.0)
-	var pos := game_pos.lerp(mpos, smoothstep(0.0, 1.0, menu_k))
-	var look := frame_c.lerp(Vector3(-4.6, 10.2, 0) if not portrait else Vector3(0, -3.0, 0), smoothstep(0.0, 1.0, menu_k))
+	# play's framing, or the menus' (a table has only its own)
+	var mk := smoothstep(0.0, 1.0, menu_k) if table_draw == null else 0.0
+	var fc := frame_c.lerp(menu_c, mk)
+	var fd := lerpf(frame_d, menu_d, mk)
+	var sk := lerpf(scene_k, menu_sk, mk)
+	var pos := fc + Vector3(0, 0.35, fd - heat_s * 0.14 - beat * heat_s * 0.05) + sway
+	var look := fc
 	cam.position = pos + sh + kick
 	cam.fov = FOV * (1.0 - punch)
 	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)
 	cam.rotate_object_local(Vector3.BACK, _noise(4.0) * m * 0.035 + sway_a.z)
 	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
 	cam.rotate_object_local(Vector3.UP, sway_a.y)
-	theme_root.scale = Vector3.ONE * scene_k
+	theme_root.scale = Vector3.ONE * sk
 	theme_root.position = lurch
-	if scene_k != 1.0:
-		# a table's: the surroundings as big round the middle of the wells as the camera is far;
-		# then, so that what stood beside the one well does not stand in front of the others,
-		# all of it pushed away from the camera and made bigger as it goes: it looks the same
-		var p0 := lurch + frame_c - Vector3(0, CAM_Y, 0) * scene_k
-		var eye := frame_c + Vector3(0, 0.35, frame_d)
-		var away := frame_d / maxf(frame_d - TABLE_FRONT * scene_k, 1.0)
-		theme_root.scale = Vector3.ONE * scene_k * away
+	var moved := absf(sk - 1.0) > 0.001 or fc.distance_to(Vector3(0, CAM_Y, 0)) > 0.001
+	if moved:
+		# framed otherwise than the one well as it always was (a table, upright, the menus): the
+		# surroundings as big round the middle as the camera is far; then, so that what stood beside
+		# the one well does not stand in front of what is framed, all of it pushed away from the
+		# camera and made bigger as it goes: it looks the same
+		var p0 := lurch + fc - Vector3(0, CAM_Y, 0) * sk
+		var eye := fc + Vector3(0, 0.35, fd)
+		var away := fd / maxf(fd - TABLE_FRONT * sk, 1.0) if sk > 1.0001 else 1.0
+		theme_root.scale = Vector3.ONE * sk * away
 		theme_root.position = eye + (p0 - eye) * away
-	cam.far = 150.0 * scene_k * (frame_d / maxf(frame_d - TABLE_FRONT * scene_k, 1.0) if scene_k != 1.0 else 1.0)
-	if menu_k > 0.0 or backs_moved:                    # a picture behind everything turns to the menu's camera
-		backs_moved = menu_k > 0.0
-		var mk := smoothstep(0.0, 1.0, menu_k)
+	cam.far = 150.0 * sk * (fd / maxf(fd - TABLE_FRONT * sk, 1.0) if sk > 1.0001 else 1.0)
+	if backs_moved:                                    # (the menus' camera once turned the pictures behind: no more)
+		backs_moved = false
 		for n: Node3D in built[theme].backs if built.has(theme) else []:
-			var at: Transform3D = n.get_meta("at")
-			var far := (24.4 - at.origin.z) * lerpf(1.0, 1.45, mk)
-			var to := Transform3D(cam.global_basis.orthonormalized().scaled(Vector3.ONE * 1.45 * 1.06), cam.global_position - cam.global_basis.z.normalized() * far)
-			n.transform = at.interpolate_with(to, mk)
+			n.transform = n.get_meta("at")
 
 
 func _noise(k: float) -> float:

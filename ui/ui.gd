@@ -187,6 +187,21 @@ var portrait := false
 var m_ox := 0.0
 
 
+## The menus are over a game playing: a shade under them, fading out towards the game, so they read
+## over any theme at any energy without covering the play (on its side the left, upright the bottom).
+func _scrim(m_oy: float) -> void:
+	var c := col("out", 0.62) if inked() else Color(0.16, 0.10, 0.07, 0.55) if light() else Color(0.0, 0.0, 0.0, 0.58)
+	var clear := Color(c.r, c.g, c.b, 0.0)
+	if portrait:
+		var y0 := m_oy + 40.0
+		draw_rect(Rect2(0, y0, size.x, size.y - y0), c)
+		draw_polygon(PackedVector2Array([Vector2(0, y0 - 90), Vector2(size.x, y0 - 90), Vector2(size.x, y0), Vector2(0, y0)]), PackedColorArray([clear, clear, c, c]))
+	else:
+		var x0: float = main.MENU_W + m_ox - 40.0
+		draw_rect(Rect2(0, 0, x0, size.y), c)
+		draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x0 + 110, 0), Vector2(x0 + 110, size.y), Vector2(x0, size.y)]), PackedColorArray([c, clear, clear, c]))
+
+
 ## Drawing from here on moved down by oy (and across by the menus' ox: a notch at the side).
 func _at(oy: float, menu := false) -> void:
 	xf = Transform2D(0.0, Vector2(m_ox if menu else 0.0, oy))
@@ -213,12 +228,15 @@ func _draw() -> void:
 		_at((size.y - 800.0) * 0.5 if portrait else 0.0)
 		_boot()
 	elif st == M.MENU:
+		_scrim(m_oy)
 		_at(m_oy, true)
 		_menu()
 	elif st == M.SETTINGS:
+		_scrim(m_oy)
 		_at(m_oy, true)
 		_settings()
 	elif st == M.CONTROLS:
+		_scrim(m_oy)
 		_at(m_oy, true)
 		_controls()
 	elif st == M.MULTI:
