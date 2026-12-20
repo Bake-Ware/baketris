@@ -138,7 +138,7 @@ A new install compiles each theme's shaders the first time; the menu does that b
 
 ## Install on the Deck
 
-    tar xf baketris-deck-1.5.0.tar.gz && baketris/install.sh
+    tar xf baketris-<version>-deck.tar.gz && baketris/install.sh
 
 It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
 so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
@@ -146,7 +146,10 @@ so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The St
 
 ## Build
 
-    GODOT=/path/to/godot-4.7.1 packaging/build.sh      # dist/baketris-deck-<version>.tar.gz
+    GODOT=/path/to/godot-4.7.1 packaging/build.sh deck      # dist/baketris-<version>-deck.tar.gz
+    GODOT=/path/to/godot-4.7.1 packaging/build.sh linux     # dist/baketris-<version>-linux-x86_64.tar.gz
+    GODOT=/path/to/godot-4.7.1 packaging/build.sh windows   # dist/baketris-<version>-windows-x86_64.exe
+    GODOT=/path/to/godot-4.7.1 packaging/build.sh macos     # dist/baketris-<version>-macos.zip
 
 needs the official 4.7.1 export templates in `~/.local/share/godot/export_templates/4.7.1.stable`. With `BAKE=1` and a
 display the shaders go in compiled (a quicker first start); after adding a shader run `tools/make_baked.sh`.

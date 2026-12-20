@@ -42,6 +42,7 @@ var render_scale := 0              # AUTO, then SCALES
 var fps := 0                       # 60, 90, 120 (what the screen offers)
 var screen := 0                    # Android: PORTRAIT, LANDSCAPE, AUTO
 var drag_speed := 10               # ... and how far the finger moves a column (10: a block's width)
+var window := 0                    # a desktop's: FULLSCREEN, WINDOWED
 var mp_rounds := 3                 # VERSUS: rounds to win the match
 var mp_reach := 0                  # BLAST REACH: NEIGHBOURS, EVERYONE, OFF
 var mp_minutes := 3                # SCORE ATTACK's length
@@ -50,9 +51,9 @@ var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
 const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "cycle_from", "theme_at", "song",
-	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice", "call_take", "mp_rounds", "mp_reach", "mp_minutes", "touch_pad", "drag_speed", "screen", "graphics", "render_scale", "fps"]
+	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice", "call_take", "mp_rounds", "mp_reach", "mp_minutes", "touch_pad", "drag_speed", "screen", "graphics", "render_scale", "fps", "window"]
 static var RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 3], "theme": [0, Themes.COUNT - 1], "theme_cycle": [0, 2], "cycle_from": [0, Themes.GROUPS.size() + 1], "theme_at": [0, Themes.COUNT - 1], "song": [0, 102], "mode": [0, 6], "start_level": [1, 20],
-	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2], "mp_rounds": [1, 9], "mp_reach": [0, 2], "mp_minutes": [1, 10], "drag_speed": [5, 20], "screen": [0, 2], "graphics": [0, 1], "render_scale": [0, 6], "fps": [0, 2]}
+	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2], "mp_rounds": [1, 9], "mp_reach": [0, 2], "mp_minutes": [1, 10], "drag_speed": [5, 20], "screen": [0, 2], "graphics": [0, 1], "render_scale": [0, 6], "fps": [0, 2], "window": [0, 1]}
 
 static func song_choices() -> Array:
 	var a := range(Songs.count())

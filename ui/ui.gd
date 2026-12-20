@@ -19,6 +19,13 @@ const CONTROLS := [["D-PAD / LEFT STICK", "move (hold: DAS, then ARR)"], ["DOWN"
 	["A", "rotate clockwise"], ["B", "rotate counter-clockwise"], ["Y", "rotate half a turn"], ["X, L1, R1, L2", "hold"],
 	["START, VIEW", "pause"], ["", ""], ["OVERDRIVE SMASH", "play fast to reach OVERDRIVE: the next hard drop"],
 	["", "goes through everything to the floor"], ["IN MENUS", "A picks, B goes back, left / right change"]]
+## A desktop's: what, on a pad, on the keyboard (main.KEYS, main.PAD).
+const CONTROLS_DESK := [["move", "D-PAD / LEFT STICK", "LEFT / RIGHT"], ["soft drop", "DOWN", "DOWN, S"],
+	["hard drop", "UP, R2", "UP, SPACE"], ["rotate clockwise", "A", "X, ENTER"], ["rotate anticlockwise", "B", "Z, CTRL"],
+	["rotate half a turn", "Y", "A"], ["hold", "X, L1, R1, L2", "C, SHIFT"], ["pause", "START, VIEW", "ESC, P"],
+	["in the menus", "A picks, B back", "ENTER, ESC, the mouse"], ["fullscreen", "", "ALT+ENTER, F11"]]
+const CONTROLS_NOTE := ["OVERDRIVE (play fast): the next hard drop smashes through to the floor.",
+	"HOLD at OVERDRIVE banks it with the piece: swap it back in to smash."]
 
 var main: Node
 var t := 0.0
@@ -581,10 +588,11 @@ func _crumbs(y: float) -> void:
 func _hints(list: Array) -> void:
 	var x := 60.0
 	for h: Array in list:
-		var w := SEMI.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18
+		var k: String = main.hint_name(h[0])
+		var w := SEMI.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18
 		slab(Rect2(x, 758, w, 27), col("accent", 0.9), 4)
 		hit(Rect2(x - 10, 748, w + 24 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, 46), "key", h[0])
-		txt(h[0], x + w * 0.5, 778, 19, on_accent(), 1)
+		txt(k, x + w * 0.5, 778, 19, on_accent(), 1)
 		txt(h[1], x + w + 12, 778, 20, menu_col(), 0, SEMI, 7, menu_out())
 		x += w + 30 + SEMI.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 
@@ -788,10 +796,24 @@ func _controls() -> void:
 	panel(Rect2(48, 60, 760, 640))
 	txt("CONTROLS", 84, 124, 50, col("accent"), 0, HEAVY)
 	var y := 186.0
-	for c: Array in CONTROLS:
-		txt(c[0], 84, y, 24, col("accent"))
-		txt(c[1], 330, y, 24, col("text"))
-		y += 41
+	if not main.phone():
+		txt("PAD", 300, 170, 20, col("dim"), 0, HEAVY)
+		txt("KEYBOARD", 540, 170, 20, col("dim"), 0, HEAVY)
+		y = 210.0
+		for c: Array in CONTROLS_DESK:
+			txt(c[0].to_upper(), 84, y, 21, col("accent"))
+			txt(c[1], 300, y, 21, col("text"))
+			txt(c[2], 540, y, 21, col("text"))
+			y += 37
+		y += 10
+		for l: String in CONTROLS_NOTE:
+			txt(l, 84, y, 19, col("dim"))
+			y += 30
+	else:
+		for c: Array in CONTROLS:
+			txt(c[0], 84, y, 24, col("accent"))
+			txt(c[1], 330, y, 24, col("text"))
+			y += 41
 	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
 	hit(Rect2(0, 0, size.x, size.y), "key", "B")
 

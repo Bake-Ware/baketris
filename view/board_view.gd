@@ -276,6 +276,8 @@ func _resize() -> void:
 	var ui := get_viewport().get_visible_rect().size
 	if px.x < 16 or px.y < 16:
 		px = Vector2i(ui)
+	var k := minf(px.x / ui.x, px.y / ui.y)            # the picture's part of the window (all of it, but for a 32:9 screen's bars)
+	px = Vector2i(roundi(ui.x * k), roundi(ui.y * k))
 	var full := px
 	px = Vector2i(maxi(16, roundi(px.x * render_scale)), maxi(16, roundi(px.y * render_scale)))
 	vp.size = px

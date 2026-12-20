@@ -1,13 +1,14 @@
 #!/bin/sh
-# Installs Baketris on a Steam Deck, as user deck, no root needed:
-#   ./install.sh               into /home/deck/Games/Baketris
+# Installs Baketris for this user, no root needed (a Steam Deck, or any Linux desktop):
+#   ./install.sh               into ~/Games/Baketris (on a Deck: /home/deck/Games/Baketris)
 #   ./install.sh DIRECTORY     somewhere else
+# It also puts Baketris in the desktop's menu.
 # The launcher is baketris.sh in there; a Steam shortcut to it keeps working over upgrades.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-DIR=${1:-/home/deck/Games/Baketris}
+DIR=${1:-"$HOME/Games/Baketris"}
 APPS=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
-mkdir -p "$DIR/steam"
+mkdir -p "$DIR"
 DIR=$(cd "$DIR" && pwd)
 # in beside, then renamed over: an upgrade never leaves half a file, nor touches a running game
 put() {
@@ -22,7 +23,10 @@ if [ "$HERE" != "$DIR" ]; then
     fi
     for f in baketris.pck icon.png README.md LICENSES.txt OFL-fonts.txt baketris.desktop VERSION; do put "$f" 644; done
     for f in baketris.x86_64 baketris.sh install.sh; do put "$f" 755; done
-    for f in "$HERE"/steam/*.png; do put "steam/$(basename "$f")" 644; done
+    if [ -d "$HERE/steam" ]; then
+        mkdir -p "$DIR/steam"
+        for f in "$HERE"/steam/*.png; do put "steam/$(basename "$f")" 644; done
+    fi
 fi
 if mkdir -p "$APPS" 2>/dev/null; then
     sed "s|@DIR@|$DIR|g" "$HERE/baketris.desktop" > "$APPS/baketris.desktop.new" && mv -f "$APPS/baketris.desktop.new" "$APPS/baketris.desktop"
@@ -30,7 +34,10 @@ fi
 cat <<M
 
 Baketris $(cat "$HERE/VERSION") is in $DIR; it starts with $DIR/baketris.sh
-(settings and bests are kept apart, in ~/.local/share/baketris)
+or from the desktop's menu (Games). Settings and bests are kept apart, in ~/.local/share/baketris.
+M
+[ -d "$HERE/steam" ] || exit 0
+cat <<M
 
 If it is not in Steam yet:
   1. Desktop Mode: Steam > Games > Add a Non-Steam Game to My Library... > Browse...

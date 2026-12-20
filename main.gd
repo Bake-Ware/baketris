@@ -24,6 +24,7 @@ const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
 const MENU_W := 770.0                   # on its side, how wide the menus' column is (in UI units)
+const WIDEST := 2.4                      # the widest picture (21:9 and a little more); wider screens get bars
 const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6],
 	[0.22, 0.0, 0.03]]                   # weak, strong, seconds (6: the tick of a banked charge in play)
 const TICK_EVERY := 0.24                 # s between those ticks
@@ -104,6 +105,8 @@ func _ready() -> void:
 		rows[rows.find("RUMBLE")] = "HAPTICS"
 	if phone():
 		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + ["BACK"]
+	else:
+		rows = rows.slice(0, rows.size() - 1) + ["DISPLAY", "BACK"]
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -158,6 +161,8 @@ func _ready() -> void:
 		_apply_graphics()
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if OS.has_feature("template") and settings.window == 1:
+		_apply_window()                                # (an exported build starts on the whole screen)
 	for i in 60:                                       # something on its materials while they warm
 		ses.game.grid[i] = 1 + i % 7
 
@@ -633,6 +638,8 @@ func _process(delta: float) -> void:
 	view.calm = state != PLAY and (state != MULTI or multi.calm())
 	view.update(dt, state == PLAY or demo or state == MULTI)
 	_charge_feel(dt)
+	if in_game() or state == MULTI and multi.playing():
+		_cursor(false)
 	ui.tick(dt)
 
 
@@ -876,6 +883,14 @@ func _orient() -> void:
 	var w := get_window()
 	var tall := w.size.y > w.size.x * 1.05
 	var want := Vector2i(720, 1280) if tall else Vector2i(1280, 800)
+	# wider than 21:9 (a 32:9 screen): the picture is kept at WIDEST, in the middle, the rest black (the
+	# themes' scenes are not built that wide)
+	var bars := not tall and float(w.size.x) / maxf(w.size.y, 1.0) > WIDEST + 0.01
+	if bars:
+		want = Vector2i(roundi(800 * WIDEST), 800)
+	var aspect := Window.CONTENT_SCALE_ASPECT_KEEP if bars else Window.CONTENT_SCALE_ASPECT_EXPAND
+	if w.content_scale_aspect != aspect:
+		w.content_scale_aspect = aspect
 	if w.content_scale_size != want:
 		w.content_scale_size = want
 	var sr := safe_frac()
@@ -954,6 +969,30 @@ func _auto_scale(dt: float) -> void:
 
 
 ## SCREEN (Android): which way up the game is.
+## A desktop's window: the whole screen, or a window (resizable; a good size and in the middle when it
+## is first made one). Alt+Enter and F11 change it too.
+func _apply_window() -> void:
+	if phone() or DisplayServer.get_name() == "headless":
+		return
+	if settings.window == 0:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var sz := DisplayServer.window_get_size()
+	if sz.x >= scr.size.x or sz.y >= scr.size.y or sz.x < 640:
+		var h := int(scr.size.y * 0.78)
+		sz = Vector2i(mini(int(h * 1.6), int(scr.size.x * 0.9)), h)
+		DisplayServer.window_set_size(sz)
+		DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
+
+
+func toggle_window() -> void:
+	settings.window = 1 - settings.window
+	_apply_window()
+	settings.save()
+
+
 func _apply_screen() -> void:
 	if OS.get_name() != "Android":
 		return
@@ -1148,6 +1187,11 @@ func in_game() -> bool:
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventJoypadMotion and absf(e.axis_value) < 0.3) and not e is InputEventMouseMotion:
 		idle_t = 0.0
+	if e is InputEventKey and e.pressed and not e.echo and not phone() and (e.keycode == KEY_F11 or (e.alt_pressed and (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER))):
+		toggle_window()                                 # Alt+Enter, F11: fullscreen or a window
+		return
+	if e is InputEventKey or e is InputEventJoypadButton:
+		_cursor(false)
 	if e is InputEventKey:
 		last_dev = Multi.KEYBOARD
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
@@ -1159,6 +1203,9 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton and Touch.available():
 		return                                          # (a touch screen's taps come as mice too)
+	if e is InputEventMouse:
+		_mouse(e)
+		return
 	if state == MULTI or (state == MENU and step == STEP_PLAYERS):
 		if multi.event(e):
 			return
@@ -1177,6 +1224,63 @@ func _input(e: InputEvent) -> void:
 				trigger(true, e.axis_value)
 	elif e is InputEventKey and not e.echo:
 		_key(e)
+
+
+## A mouse in the menus: it points (the item under it is the one picked), a click is a tap (what is
+## drawn there), the wheel goes through a list, the right button goes back. In play it hides.
+func _mouse(e: InputEventMouse) -> void:
+	if e is InputEventMouseMotion:
+		if (e as InputEventMouseMotion).relative.length() > 1.5 and not in_game():
+			_cursor(true)
+			_hover(e.position)
+		return
+	var b := e as InputEventMouseButton
+	if in_game() or not b.pressed:
+		return
+	_cursor(true)
+	last_dev = Multi.KEYBOARD
+	match b.button_index:
+		MOUSE_BUTTON_LEFT:
+			for k in range(ui.hits.size() - 1, -1, -1):
+				var h: Array = ui.hits[k]
+				if (h[0] as Rect2).has_point(b.position):
+					touch_hit(h[1], h[2], b.position)
+					return
+		MOUSE_BUTTON_WHEEL_UP: touch_scroll(-1)
+		MOUSE_BUTTON_WHEEL_DOWN: touch_scroll(1)
+		MOUSE_BUTTON_RIGHT: back()
+
+
+## The mouse over a list's item: it is the one picked (where that only moves the cursor).
+func _hover(p: Vector2) -> void:
+	if not ((state == MENU and step == STEP_MODE) or state in [SETTINGS, PAUSE, OVER]):
+		return
+	for k in range(ui.hits.size() - 1, -1, -1):
+		var h: Array = ui.hits[k]
+		if (h[0] as Rect2).has_point(p):
+			if h[1] == "item" and h[2] != sel:
+				sel = h[2]
+				audio.play("move", 0.5)
+			return
+
+
+## The menus' button hints name keys rather than a pad's buttons: on a desktop when the keyboard
+## was the last thing used, or nothing else is plugged in (the join screen and a table stay a pad's).
+const KEY_HINTS := {"A": "ENTER", "B": "ESC", "START": "P", "Y": "S", "X": "F"}
+func hint_name(b: String) -> String:
+	if phone() or state == MULTI or (state == MENU and step == STEP_PLAYERS):
+		return b
+	if last_dev == Multi.KEYBOARD or Input.get_connected_joypads().is_empty():
+		return KEY_HINTS.get(b, b)
+	return b
+
+
+func _cursor(on: bool) -> void:
+	if phone() or DisplayServer.get_name() == "headless":
+		return
+	var m := Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
+	if Input.mouse_mode != m:
+		Input.mouse_mode = m
 
 
 func _key(e: InputEventKey) -> void:
@@ -1495,6 +1599,7 @@ func value(row: String) -> String:
 		"RENDER SCALE": return "AUTO (%d%%)" % roundi(auto_scale * 100) if settings.render_scale == 0 else "%d%%" % roundi(Settings.SCALES[settings.render_scale - 1] * 100)
 		"FRAME RATE": return "%d" % Settings.RATES[settings.fps]
 		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
+		"DISPLAY": return ["FULLSCREEN", "WINDOWED"][settings.window]
 	return ""
 
 
@@ -1595,6 +1700,9 @@ func adjust(d: int) -> void:
 			s.fps = Settings.RATES.find(rs[posmod(rs.find(Settings.RATES[s.fps]) + d, rs.size())])
 			_apply_graphics()
 		"DRAG SPEED": s.drag_speed = clampi(s.drag_speed + d, 5, 20)
+		"DISPLAY":
+			s.window = 1 - s.window
+			_apply_window()
 		_: return
 	audio.apply()
 	audio.play("tick", 0.4)
