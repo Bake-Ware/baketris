@@ -7,3 +7,9 @@ dist/
 __pycache__/
 *.tmp
 override.cfg
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+export_credentials.cfg

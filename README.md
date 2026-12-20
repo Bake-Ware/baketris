@@ -1,7 +1,52 @@
-# Baketris
+<p align="center"><img src="assets/steam/logo.png" alt="Baketris" width="560"></p>
 
-A falling-block game for the Steam Deck (1280x800, 60 fps, its own pad, Vulkan) and Android phones (portrait or
-landscape, touch or a Bluetooth pad), in Godot 4.7.1. It is the Baketris from the Rook Deck app, on its own and in 3D.
+**A love letter to Tetris.**
+
+> Baketris is an unofficial fan project. It is not affiliated with or endorsed by The Tetris Company;
+> Tetris is a trademark of The Tetris Company.
+
+<p align="center"><img src="docs/play.gif" alt="A game on a phone: a 4-line clear blows the stack apart, then OVERDRIVE and the smash" width="270"></p>
+
+A falling-block game in 3D, made with Godot 4.7.1, for the Steam Deck, Windows, macOS, Linux and Android phones
+(and iPhones, built from source). A 4-line clear blows what is left of the stack apart and the blocks tumble down
+into a new one. Playing fast charges a meter to OVERDRIVE, whose next hard drop smashes straight through to the floor.
+There are 65 themes, each with its own blocks, world, sounds and style of music, and up to eight players at one table,
+people and CPUs, whose blasts land in each other's wells.
+
+## Download
+
+From the [Releases page](https://github.com/Bake-Ware/baketris/releases), or from <https://baketris.bake.systems>.
+
+| Platform | File | First run |
+|---|---|---|
+| Windows 10/11, x86_64 | `baketris-<version>-windows-x86_64.exe` | One file, nothing to install: run it. It is not code-signed, so SmartScreen may warn: **More info**, then **Run anyway**. |
+| macOS 10.13+ (Intel and Apple silicon) | `baketris-<version>-macos.zip` | See [below](#macos-the-first-time): it is not signed or notarised. |
+| Linux x86_64 | `baketris-<version>-linux-x86_64.tar.gz` | `tar xf baketris-*-linux-x86_64.tar.gz && baketris/baketris.sh`, or `baketris/install.sh` to put it in `~/Games/Baketris` and the desktop's menu. Vulkan needed. |
+| Steam Deck | `baketris-<version>-deck.tar.gz` | In Desktop Mode, `tar xf baketris-*-deck.tar.gz && baketris/install.sh`; it tells you how to add it to Steam (no Proton). |
+| Android 7+, arm64 | `baketris-<version>-android.apk` | Open it on the phone and allow installing from that app, or `adb install`. It is `systems.bake.baketris3d`; Vulkan, or OpenGL ES 3 where there is none. |
+| iPhone | none yet | Build it yourself from source (see [Building](#building)); there is no App Store or TestFlight build. |
+
+### macOS, the first time
+
+The app is not signed with an Apple Developer ID or notarised, so macOS will not open it with a double-click the
+first time. Unzip it and drag **Baketris.app** to Applications, then either:
+
+- double-click it, press **Done** (or **OK**) on the warning, open **System Settings > Privacy & Security**, scroll
+  down to "Baketris was blocked..." and press **Open Anyway**, then confirm; (on macOS 14 and older a right-click on
+  the app, **Open**, **Open** does the same), or
+- in Terminal: `xattr -dr com.apple.quarantine /Applications/Baketris.app`
+
+After that it opens normally.
+
+## Pictures
+
+![Six of the 65 themes: NEON, CLAY, 8-BIT, COSMOS, OILS, CYBERPUNK](docs/themes.jpg)
+
+![A 4-line clear in GARAGE: the stack blown apart](docs/blast.jpg)
+
+![Four players at one table in RETROWAVE: the middle well's blast thrown into its neighbours](docs/table.jpg)
+
+![On a phone, upright: TOON, E-INK, DISCO, and the menu](docs/phone.jpg)
 
 ## Modes
 
@@ -70,20 +115,23 @@ START pauses (the controller that paused has the menu).
 
 ## Controls
 
-| Pad | Keyboard | |
+| | Pad (the Deck's own, or any) | Keyboard |
 |---|---|---|
-| d-pad / left stick | arrows | move (hold: DAS, then ARR) |
-| down | down, S | soft drop |
-| up, R2 | up, space | hard drop |
-| A / B / Y | X, Enter / Z, Ctrl / A | rotate right / left / half a turn |
-| X, L1, R1, L2 | C, Shift | hold |
-| START, VIEW | Esc, P | pause |
+| move | d-pad / left stick (hold: DAS, then ARR) | left / right |
+| soft drop | down | down, S |
+| hard drop | up, R2 | up, space |
+| rotate right / left / half a turn | A / B / Y | X, Enter / Z, Ctrl / A |
+| hold | X, L1, R1, L2 | C, Shift |
+| pause | START, VIEW | Esc, P |
+| in the menus | A picks, B back, left and right change, START plays at once, Y settings | arrows, Enter picks, Esc back, P plays at once, S settings, F favourite, Q / E the theme groups; or the mouse |
+| fullscreen or a window | | Alt+Enter, F11 (and DISPLAY in the settings) |
 
-Menus: A picks, B goes back, left and right change. Settings and bests are in `~/.local/share/baketris/baketris.json`.
+The CONTROLS screen in the game shows the same. Settings and bests are kept in the game's user folder
+(`~/.local/share/baketris` on Linux, `%APPDATA%\baketris` on Windows, `~/Library/Application Support/baketris` on macOS).
 
-## On a phone
+### Touch (a phone)
 
-The touch controls are the original Android Baketris's:
+The touch controls are those of the original, 2D Android Baketris:
 
 | Touch | |
 |---|---|
@@ -104,13 +152,6 @@ the nine heaviest full-screen passes off), RENDER SCALE (AUTO picks by the frame
 90 and 120 when the screen offers them), HAPTICS. The first start prepares the themes' shaders in the menu (a bar shows how
 far; SKIP leaves it for later). VERSUS and SCORE ATTACK work against CPUs by touch; more people each need a controller,
 four at most on a phone.
-
-## Install on a phone
-
-    adb install dist/baketris-1.6.1.apk          # USB debugging on; or copy the file to the phone and open it
-
-It is `systems.bake.baketris3d`, so it sits beside the old Android Baketris (`systems.bake.baketris`) and replaces
-nothing. Android 7 or newer, a 64-bit (arm64) phone; Vulkan, or OpenGL ES 3 where there is none.
 
 ## Themes
 
@@ -136,25 +177,25 @@ or SHUFFLE. A theme is loaded when it is wanted (a cycle's next one ahead of tim
 next in 1.3 s, the blocks in place, the middle of it on the music's bar line, where the music crosses to the new style.
 A new install compiles each theme's shaders the first time; the menu does that by itself while nothing is pressed.
 
-## Install on the Deck
+## Building
 
-    tar xf baketris-<version>-deck.tar.gz && baketris/install.sh
+You need [Godot 4.7.1](https://godotengine.org/download/archive/4.7.1-stable/) and its official export templates in
+`~/.local/share/godot/export_templates/4.7.1.stable` (the editor's Export dialog installs them). Open the folder in the
+editor and press Play, or:
 
-It installs to `/home/deck/Games/Baketris` (give a directory to put it elsewhere); the launcher is `baketris.sh` there,
-so a Steam shortcut to it survives upgrades. Needs no Proton and no root. The Steam library art is in its `steam/`:
-`portrait.png`, `wide.png`, `hero.png`, `logo.png`, `icon.png`.
-
-## Build
+    godot --path .                                           # play it from the source
 
     GODOT=/path/to/godot-4.7.1 packaging/build.sh deck      # dist/baketris-<version>-deck.tar.gz
     GODOT=/path/to/godot-4.7.1 packaging/build.sh linux     # dist/baketris-<version>-linux-x86_64.tar.gz
     GODOT=/path/to/godot-4.7.1 packaging/build.sh windows   # dist/baketris-<version>-windows-x86_64.exe
     GODOT=/path/to/godot-4.7.1 packaging/build.sh macos     # dist/baketris-<version>-macos.zip
 
-needs the official 4.7.1 export templates in `~/.local/share/godot/export_templates/4.7.1.stable`. With `BAKE=1` and a
-display the shaders go in compiled (a quicker first start); after adding a shader run `tools/make_baked.sh`.
+All of them build on Linux. With `BAKE=1` and a display the Linux builds' shaders go in compiled (a quicker first
+start); after adding a shader run `tools/make_baked.sh`.
 
-The box art: `tests/art.gd` renders its layers from the game's own blocks, `tools/compose_art.py` puts them together.
+For the phone: `packaging/build_apk.sh` (dist/baketris-<version>.apk; `EMULATOR=1` also an x86_64 OpenGL build for
+the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK and a Java SDK in Godot's
+editor settings, and a keystore; the keystore's user and password go in `.godot/export_credentials.cfg`, never in git.
 
 Tests (headless, no display):
 
@@ -168,14 +209,15 @@ Tests (headless, no display):
     godot --headless --path . -s tests/test_table.gd                     # the blast across 2-8 wells
     godot --headless --fixed-fps 60 --path . -s tests/test_multi.gd      # join screen, pads, rounds, SCORE ATTACK
     godot --headless --fixed-fps 60 --path . -s tests/test_cpu.gd        # the CPU levels, head to head, eight for 10 min
+    godot --headless --fixed-fps 60 --path . -s tests/test_menus.gd      # the menus over a game that is playing
+    godot --headless --fixed-fps 60 --path . -s tests/test_layout.gd -- --touch           # the phone's layouts
     godot --headless --fixed-fps 60 --path . -s tests/test_touch.gd -- --touch --phone   # touch, portrait, a phone's settings
 
 `tests/shots.gd`, `tests/perf.gd`, `tests/perf_mp.gd` (tables, all wells blasting at once), `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
-display (a headless compositor will do: `WLR_BACKENDS=headless sway`).
+display (a headless compositor will do: `tools/headless.sh`).
 
-For the phone: `packaging/build_apk.sh` (dist/baketris-<version>.apk; `EMULATOR=1` also an x86_64 OpenGL build for
-the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK and a Java SDK in Godot's
-editor settings, and a keystore; the keystore's user and password go in `.godot/export_credentials.cfg`, never in git.
+The box art: `tests/art.gd` renders its layers from the game's own blocks, `tools/compose_art.py` puts them together.
+The download page is `site/` (`python3 site/build.py`), its clips recorded from real play by `tools/record.sh`.
 
 ## How it is put together
 
@@ -187,7 +229,7 @@ editor settings, and a keystore; the keystore's user and password go in `.godot/
   the shaders (`block_*`, `back_*`, `pass_*`; `morph.gdshader`). `ui/`: the HUD and menus. `audio/`: sound.
 - Renderer: Godot's Mobile (Vulkan), 2x MSAA, one shadowed sun, glow.
 
-## How the audio was made
+## Where the audio comes from
 
 Everything is synthesised here; nothing is taken from any game.
 
@@ -219,7 +261,19 @@ written here (`tools/music/songs.py`); they take a kind of music, not anybody's 
 here by hand; no MIDI, sheet-music files or recordings were used. (Until 1.5 there were eleven more public-domain songs;
 they went to make the game smaller.)
 
-## Licences
+## Credits
 
-The voice: models from rhasspy/piper-voices, MIT; joe's dataset CC0. Fonts: Fira Sans, SIL OFL 1.1. Godot: MIT.
-See `packaging/LICENSES.txt`.
+Made by [Bake](https://github.com/Bake-Ware), written with Claude Code.
+
+- Engine: [Godot Engine](https://godotengine.org) 4.7.1 (MIT), physics by Jolt (MIT).
+- Fonts: Fira Sans Compressed and Condensed, by The Mozilla Foundation and Telefonica S.A. (SIL Open Font License 1.1).
+- Announcer: made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its en_US "joe" medium voice
+  (rhasspy/piper-voices, MIT; trained on joe's dataset, CC0). Piper itself is not part of the game.
+- KOROBEINIKI: a Russian folk song of the 19th century, public domain, arranged here.
+- Everything else (code, the 65 themes, the music, the sounds, the art) was made for this game.
+
+## Licence
+
+There is no licence for the game itself: the source is here to read, learn from and build for yourself, but all
+rights are reserved. The third-party notices (Godot's MIT licence, the fonts' OFL, the Piper voice) are in
+[`packaging/LICENSES.txt`](packaging/LICENSES.txt), and go with every build.
