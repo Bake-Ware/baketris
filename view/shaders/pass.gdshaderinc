@@ -103,9 +103,10 @@ vec3 world(vec3 c, vec2 uv) {
 	float top = mix(1.0, grade.y, 0.25 + 0.75 * near);
 	float over = max(l - top * 0.55, 0.0);
 	w *= (l - over + over * top * 0.45 / (over + top * 0.45)) / max(l, 0.001);
-	w = mix(w, haze.rgb, haze.a * (0.05 + 0.95 * near) * (1.0 - 0.45 * smoothstep(0.25, 0.8, l)));      // (what is light goes darker in its own colour, not grey)
-	w *= 1.0 - haze.a * near * 0.55 * smoothstep(0.25, 0.8, l);
-	w *= 1.0 - 0.30 * exp(-max(d - 1.0, 0.0) * 0.45);              // the well stands in front of it: its shadow
+	w = mix(w, haze.rgb, haze.a * (0.05 + 0.95 * near) * (1.0 - 0.55 * smoothstep(0.25, 0.8, l)));      // (what is light goes darker in its own colour, not grey)
+	float li = smoothstep(0.25, 0.8, l);
+	w *= 1.0 - haze.a * near * 0.20 * li;
+	w *= 1.0 - (0.30 - 0.17 * li) * exp(-max(d - 1.0, 0.0) * 0.45);              // the well stands in front of it: its shadow
 	vec2 q = uv - 0.5;
 	w *= 1.0 - grade.z * smoothstep(0.25, 0.95, dot(q, q) * 2.6);
 	// how the game goes
