@@ -25,5 +25,5 @@ void fragment() {
 	c += smoothstep(0.0012, 0.0, abs(uv.x - sx)) * 0.12 * step(0.5, ph(vec2(st, 8.0)));
 	vec2 sp = vec2(ph(vec2(st, 3.0)), ph(vec2(st, 4.0)));
 	c *= 1.0 - 0.6 * smoothstep(0.006, 0.003, length((uv - sp) * vec2(1.6, 1.0))) * step(0.7, ph(vec2(st, 5.0)));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

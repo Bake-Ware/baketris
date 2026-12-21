@@ -22,5 +22,5 @@ void fragment() {
 	vec3 lc = 0.5 + 0.5 * cos(6.2832 * (ph(id + 7.0) + TIME * 0.05 + vec3(0.0, 0.33, 0.67)));
 	c += (c + 0.10) * lc * sp * smoothstep(0.10, 0.5, r) * (0.55 + 0.15 * heat + 0.35 * beat * heat * 0.4) * (1.0 - 0.80 * w);
 	for (int i = 0; i < 3; i++) { float fi = float(i); vec2 q = uv - vec2(0.2 + 0.3 * fi, -0.05); float a = 0.5 * sin(TIME * (0.6 + 0.2 * fi) * (1.0 + 0.4 * heat) + fi * 2.1); float al = abs(q.x * 1.6 * cos(a) - q.y * sin(a)), up = q.x * 1.6 * sin(a) + q.y * cos(a); c += (0.5 + 0.5 * cos(6.2832 * (fi * 0.33 + TIME * 0.07 + vec3(0.0, 0.33, 0.67)))) * smoothstep(0.02 + 0.14 * up, 0.0, al) * step(0.0, up) * 0.10 * (1.0 - 0.8 * w); }
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

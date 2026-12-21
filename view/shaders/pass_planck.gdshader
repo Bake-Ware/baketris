@@ -25,5 +25,5 @@ void fragment() {
 	c += b * 0.14;
 	float gr = min(abs(fract((uv.x + o.x * 12.0) * 40.0) - 0.5), abs(fract((uv.y + o.y * 12.0) * 25.0) - 0.5));
 	c += vec3(0.5, 0.35, 0.8) * smoothstep(0.5, 0.46, 0.5 + gr) * 0.0 + vec3(0.45, 0.3, 0.8) * smoothstep(0.03, 0.0, gr) * 0.055 * (1.0 - w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

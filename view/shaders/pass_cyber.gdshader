@@ -43,5 +43,5 @@ void fragment() {
 	float row = floor(uv.y * 60.0);
 	float gl = step(0.988, ph(vec2(row, st))) * smoothstep(1.8, 3.0, heat) * (1.0 - w);
 	c = mix(c, textureLod(TEXTURE, uv + vec2((ph(vec2(row, st + 4.0)) - 0.5) * 0.08, 0.0), 0.0).brg, gl * 0.8);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

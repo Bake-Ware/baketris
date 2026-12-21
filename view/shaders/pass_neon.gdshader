@@ -22,5 +22,5 @@ void fragment() {
 	float ring_ = abs(length(d) - fract(TIME * 0.35) * 1.3);
 	c += vec3(0.5, 0.1, 0.5) * exp(-ring_ * 40.0) * 0.05 * heat * (1.0 - w);
 	c *= 0.97 + 0.03 * sin(px.y * 2.1);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

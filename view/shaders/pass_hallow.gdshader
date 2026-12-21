@@ -30,5 +30,5 @@ void fragment() {
 	float sag = rr * (1.0 + 0.10 * cos((fract(an * 3.2) - 0.5) * 3.1416 * 2.0));
 	float web = smoothstep(0.0035 / (rr + 0.03), 0.0, abs(k - 0.5) * 0.5 ) * 0.0 + smoothstep(0.012, 0.004, (0.5 - k) * rr) + smoothstep(0.05, 0.02, abs(fract(sag * 22.0) - 0.5));
 	c += vec3(0.75, 0.72, 0.80) * web * smoothstep(0.26, 0.10, rr) * 0.22 * (1.0 - w) * step(uv.y, 0.5);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

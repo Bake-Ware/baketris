@@ -25,5 +25,5 @@ void fragment() {
 	c += vec3(1.0, 0.97, 0.9) * gl * smoothstep(0.3, 0.7, lum(c)) * 0.65 * step(length(fract(px / 5.0) - 0.5), 0.30) * (1.0 + 0.4 * heat);
 	float ov = exp(-length((uv - vec2(0.10, 0.80)) * vec2(1.6, 1.0)) * 2.6);
 	c += vec3(0.55, 0.22, 0.04) * ov * (0.45 + 0.12 * heat + 0.15 * sin(TIME * 3.0)) * (1.0 - w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

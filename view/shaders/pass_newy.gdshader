@@ -35,5 +35,5 @@ void fragment() {
 		vec3 cc = 0.5 + 0.5 * cos(6.2832 * (ph(id + 8.0) + vec3(0.0, 0.33, 0.67)));
 		c = mix(c, cc * (0.5 + 0.6 * abs(cos(a * 1.3))), m * (1.0 - w));
 	}
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

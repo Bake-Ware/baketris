@@ -29,5 +29,5 @@ void fragment() {
 	float an = atan(f.y, f.x) + ph(i2) * 6.28;
 	float fern = smoothstep(0.10, 0.0, abs(fract(an * 0.955) - 0.5) * length(f)) + smoothstep(0.08, 0.0, abs(fract(length(f) * 6.0 - abs(fract(an * 0.955) - 0.5) * 2.0) - 0.5)) * 0.5;
 	c = mix(c, vec3(0.80, 0.90, 1.0), frost * (0.34 + 0.30 * fern * fr * 2.0));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

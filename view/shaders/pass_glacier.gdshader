@@ -26,5 +26,5 @@ void fragment() {
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 8.0 : 17.0) / R, 0.0).rgb - 0.75, 0.0); }
 	c += s * 0.07;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

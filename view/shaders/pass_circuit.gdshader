@@ -34,5 +34,5 @@ void fragment() {
 	c *= 0.95 + 0.05 * step(0.5, fract(px.y * 0.25));
 	float sw = pow(max(0.0, 1.0 - abs(fract(uv.x * 0.5 - TIME * 0.12) - 0.5) * 14.0), 2.0);
 	c += vec3(0.05, 0.25, 0.12) * sw * (1.0 - 0.8 * w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

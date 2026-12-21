@@ -31,5 +31,5 @@ void fragment() {
 	c = mix(c, s, run * step(0.30, lum(s)) * smoothstep(0.0, 0.2, hot) * 0.75);
 	c = mix(c, vec3(1.0) - c, b2 * step(0.75, ph(big + 31.0 + floor(T * 3.0))) * (1.0 - w) * 0.8);
 	c *= 0.96 + 0.04 * step(0.5, fract(px.y * 0.25));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

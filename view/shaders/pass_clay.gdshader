@@ -20,5 +20,5 @@ void fragment() {
 	c *= vec3(1.05, 1.0, 0.92);
 	c += (ph(px * 0.7 + st * 13.0) - 0.5) * 0.030;
 	if (ph(vec2(floor(uv.x * 500.0), st)) > 0.9985) c *= 0.8;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

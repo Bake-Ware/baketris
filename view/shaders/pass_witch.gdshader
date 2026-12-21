@@ -43,5 +43,5 @@ void fragment() {
 	vec2 g2 = floor(px / 6.0);
 	float gl = step(0.9962, ph(g2 + floor(TIME * 0.7))) * sin(fract(TIME * 0.7) * 3.1416);
 	c += vec3(0.9, 0.75, 1.0) * gl * step(length(fract(px / 6.0) - 0.5), 0.3) * (1.0 - 0.7 * w) * (0.5 + 0.3 * heat);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

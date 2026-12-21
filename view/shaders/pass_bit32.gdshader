@@ -12,5 +12,5 @@ void fragment() {
 	c += bayer(id) / 15.0;                               // the dither of five bits, coarse
 	c = floor(clamp(c, 0.0, 1.0) * 15.0 + 0.5) / 15.0;
 	c = mix(vec3(lum(c)), c, 0.92);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

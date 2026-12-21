@@ -30,5 +30,5 @@ void fragment() {
 	float gl = smoothstep(0.10, 0.0, abs(st - 0.42 - 0.04 * sin(TIME * 0.3))) + 0.6 * smoothstep(0.03, 0.0, abs(st - 0.62));
 	c += vec3(0.85, 0.80, 1.0) * gl * 0.075 * (1.0 - 0.6 * w);
 	c = mix(vec3(lum(c)), c, 1.10);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

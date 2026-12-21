@@ -40,5 +40,5 @@ void fragment() {
 	c *= 1.0 + clamp(lit, -0.16, 0.22) * (1.0 - w * 0.9);
 	vec2 cv = abs(fract(px / 3.0) - 0.5);
 	c *= 0.975 + 0.04 * max(cv.x, cv.y);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

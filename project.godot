@@ -79,3 +79,31 @@ morph_c={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+piece_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+piece_col={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+boom_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+boom_col={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+boom_uv={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mood={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+noise_tex={
+"type": "sampler2D",
+"value": "res://assets/tex/noise.png"
+}

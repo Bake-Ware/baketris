@@ -27,5 +27,5 @@ void fragment() {
 	c = mix(vec3(0.93, 0.87, 0.75) * (1.0 + tooth), c, smoothstep(-0.002, 0.002, cut));
 	c *= 1.0 - 0.35 * smoothstep(0.016, 0.0, cut) * step(0.0, cut);
 	c *= 1.0 + 0.03 * sin((uv.x + uv.y) * 5.0 + TIME * (0.4 + 0.3 * heat));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

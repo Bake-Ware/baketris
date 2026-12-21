@@ -36,5 +36,5 @@ void fragment() {
 	vec2 cr = e - 8.0;
 	float me = step(max(abs(mod(cr.x, 30.0) - 15.0), abs(mod(cr.y, 30.0) - 15.0)), 9.0) * step(min(cr.x, cr.y), 24.0) * 0.0;
 	c = mix(c, vec3(0.95, 0.72, 0.28), (fr + b + me) * 0.7);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

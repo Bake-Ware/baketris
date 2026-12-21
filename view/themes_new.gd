@@ -66,6 +66,7 @@ static func _ring(r0: float, r1: float, rings := 28) -> TorusMesh:
 
 
 static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
+	out.no_weld = true
 	Themes._sky(env, "sky_storm", {}, 0.75)
 	env.glow_intensity = 0.7
 	env.fog_enabled = true
@@ -134,6 +135,7 @@ static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _pinball(root: Node3D, env: Environment, out: Dictionary) -> void:
+	out.no_weld = true
 	env.background_color = Color("0a0418")
 	env.ambient_light_color = Color("9a80c8")
 	env.ambient_light_energy = 0.6
@@ -273,6 +275,7 @@ static func _hive(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
+	out.no_weld = true
 	Themes._sky(env, "sky_dusk", {}, 0.7)
 	env.glow_intensity = 0.5
 	env.fog_enabled = true
@@ -389,6 +392,7 @@ static func _disco(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _cathedral(root: Node3D, env: Environment, out: Dictionary) -> void:
+	out.no_weld = true                                 # (each block a window of its own)
 	env.background_color = Color("06060c")
 	env.ambient_light_color = Color("7a78a0")
 	env.ambient_light_energy = 0.75

@@ -20,18 +20,19 @@ float ihash(vec2 p) {
 	n ^= n >> 13u;
 	return float(n & 0xffffu) / 65536.0;
 }
+// value noise out of a texture of those numbers (tools/make_noise.py): one fetch, its bilinear filter
+// doing the mixing, where four hashes and three mixes were (they were half of what the scenery cost)
+global uniform sampler2D noise_tex : repeat_enable, filter_linear;
 float inoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(ihash(i), ihash(i + vec2(1, 0)), f.x), mix(ihash(i + vec2(0, 1)), ihash(i + vec2(1, 1)), f.x), f.y);
+	vec2 i = floor(p), f = p - i;
+	return textureLod(noise_tex, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).g;
 }
 float ifbm(vec2 p) {
 	return inoise(p) * 0.55 + inoise(p * 2.03 + 17.1) * 0.28 + inoise(p * 4.1 + 5.3) * 0.17;
 }
 float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+	vec2 i = floor(p), f = p - i;
+	return textureLod(noise_tex, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 float fbm(vec2 p) {
 	float a = 0.5, s = 0.0;

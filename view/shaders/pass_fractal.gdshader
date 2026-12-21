@@ -27,5 +27,5 @@ void fragment() {
 		k *= 0.72;
 	}
 	c += e * (1.0 - w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

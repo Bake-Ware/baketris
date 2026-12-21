@@ -2,23 +2,29 @@ shader_type spatial;
 render_mode cull_back, fog_disabled;
 #include "common.gdshaderinc"
 #include "morph.gdshaderinc"
+#include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
 varying vec3 op;
 varying vec3 on;
 void vertex() {
-	inst = INSTANCE_CUSTOM;
+	BLOCK_INST(INSTANCE_CUSTOM);
+	vec3 bn = NORMAL;
+	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = NORMAL;
+	on = bn;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
-	VERTEX = morph_shape(VERTEX, MODEL_MATRIX[3].xyz);
+	VERTEX = block_die(morph_shape(block_weld(VERTEX, op), MODEL_MATRIX[3].xyz), bn, CUSTOM0, inst.a, MODEL_MATRIX[3].xyz);
+	NORMAL = bn;
+	bk_light.a = CUSTOM1.x * dying;
+	bk_light.rgb = block_lights((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * bn), step(0.9, piece));
 }
 void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
-	float edge = edge_of(op);
+	float edge = block_edge(op);
 	float fib = vnoise(uv * vec2(90.0, 14.0) + sd) * 0.5 + vnoise(uv * vec2(13.0, 80.0) + sd) * 0.5;
 	float deckle = smoothstep(0.90, 0.99, edge + (vnoise(uv * 24.0 + sd) - 0.5) * 0.10);
 	float seig = abs(fract(length(fract((uv + 0.5) * 2.0) - 0.5) * 4.0) - 0.5);          // a pressed wave pattern
@@ -37,4 +43,8 @@ void fragment() {
 	}
 	EMISSION += col * piece * 0.10;
 	EMISSION = mix(EMISSION, inst.rgb * 1.6 + 0.35, turn * 0.8);
+	vec3 alb = ALBEDO, emi = EMISSION;
+	block_end(alb, emi, op, on);
+	ALBEDO = alb;
+	EMISSION = emi;
 }

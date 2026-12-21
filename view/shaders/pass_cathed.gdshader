@@ -31,5 +31,5 @@ void fragment() {
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 7.0 : 15.0) / R, 0.0).rgb - 0.50, 0.0); }
 	c += s * vec3(0.06, 0.055, 0.075);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -391,7 +391,7 @@ static func block_material(t: int, piece: float) -> ShaderMaterial:
 	for c: Color in palette(t):
 		c = c.srgb_to_linear()
 		pv.append(Vector3(c.r, c.g, c.b))
-	return shader_mat("block_" + SHADERS[t], {"piece": piece, "pals": pv} if t >= 20 else {"piece": piece})
+	return shader_mat("block_" + SHADERS[t], {"piece": piece, "pals": pv})
 
 
 static func chunk_mesh(t: int) -> Mesh:
@@ -481,7 +481,8 @@ static func _mesh(root: Node3D, mesh: Mesh, mat: Material, at := Vector3.ZERO, r
 	mi.rotation = rot
 	mi.scale = scl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	if root:
+		root.add_child(mi)
 	return mi
 
 
@@ -569,7 +570,8 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 	env.ambient_light_energy = 0.55
 	env.glow_intensity = 0.5
 	_sun(root, Color("ffd2a0"), 1.25, Vector3(-42, 24, 0))
-	_mesh(root, _quad(Vector2(60, 36)), shader_mat("bg_brick"), Vector3(0, 10, -7))
+	var wall := shader_mat("garage_wall")
+	_mesh(root, _quad(Vector2(60, 36)), wall, Vector3(0, 10, -7))
 	_mesh(root, _quad(Vector2(60, 34)), shader_mat("bg_concrete"), Vector3(0, -1.6, 6), Vector3(-PI / 2, 0, 0))
 	var steel := _std(Color("3a3631"), 0.8, 0.45)
 	var pipe := CylinderMesh.new()
@@ -616,17 +618,79 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.42
 	bulb.height = 0.84
-	_mesh(arm, bulb, _std(Color.WHITE, 0, 1, Color("ffce80"), 5.0), Vector3(0, -5.15, 0))
+	var bulb_n := _mesh(arm, bulb, _std(Color.WHITE, 0, 1, Color("ffce80"), 5.0), Vector3(0, -5.15, 0))
 	_mesh(arm, _quad(Vector2(5, 5)), shader_mat("glow", {"col": Color("ffb45a"), "power": 0.22, "shape": 2, "beat_k": 0.1}), Vector3(0, -5.2, 0.3))
 	var lamp := _omni(arm, Color("ffb469"), 5.0, Vector3(0.6, -5.6, 1.5), 24.0)
-	var red := _omni(root, Color("ff3a12"), 0.0, Vector3(11, 12, 0), 30.0)
 	var beacon := _mesh(root, bulb, _std(Color("300a06"), 0, 0.5, Color("ff2a10"), 0.3), Vector3(13.4, 17.2, -5.6))
-	_motes(root, 220, {"col": Color("ffd8a0"), "col2": Color("8a7a68"), "size": 0.075, "power": 0.4, "drift": Vector3(0.15, -0.12, 0.05)})
+	var beam := _mesh(root, _quad(Vector2(22, 7)), shader_mat("glow", {"col": Color("ff2a10"), "power": 0.0, "shape": 2, "beat_k": 0.0, "heat_k": 0.0}), Vector3(13.4, 17.2, -5.2))
+	_motes(root, 160, {"col": Color("ffd8a0"), "col2": Color("8a7a68"), "size": 0.075, "power": 0.4, "drift": Vector3(0.15, -0.12, 0.05)})
+	# the best there is, stencilled on the wall
+	var best := Label3D.new()
+	best.font = load("res://assets/fonts/FiraSansCompressed-HeavyItalic.ttf")
+	best.font_size = 64
+	best.outline_size = 0
+	best.pixel_size = 0.028
+	best.position = Vector3(15.6, 5.9, -6.9)
+	best.rotation.z = 0.05
+	best.modulate = Color(0.85, 0.80, 0.68, 0.55)
+	best.alpha_cut = Label3D.ALPHA_CUT_DISABLED
+	root.add_child(best)
+	# and a cat, on the end of the beam
+	var cat_m := shader_mat("cat")
+	var cat := _mesh(null, _quad(Vector2(3.0, 3.0)), cat_m, Vector3(4.72, 21.0 - 0.25, 1.0))
+	out.on_well = [cat]
+	# the lamp hangs on a real pendulum: a landing nudges it, a blast throws it, the bulb browns out
+	var st := {"t": 0.0, "a": 0.05, "v": 0.0, "boom": 99.0, "brown": 0.0, "duck": 0.0, "blink": 0.0, "look": Vector2.ZERO, "n": 0, "new": 1.0, "best": -1}
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		arm.rotation.z = sin(time * (1.1 + heat * 0.25)) * (0.05 + 0.05 * heat)
-		lamp.light_energy = 5.0 + heat * 0.8 + beat * heat * 0.6 - (2.5 if fmod(time * 7.3, 23.0) < 0.5 else 0.0)
-		red.light_energy = maxf(0.0, heat - 0.5) * 3.4 * (0.5 + 0.5 * sin(time * 6.0))
-		(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + red.light_energy * 1.6)
+		var dt := clampf(time - st.t, 0.0, 0.05)
+		st.t = time
+		if World.boom_t < st.boom:                       # something went off
+			st.v += World.boom_side * 2.4
+			st.brown = 1.0
+		st.boom = World.boom_t
+		st.v += World.land * 0.9 * dt * signf(st.v + 0.001)
+		st.v += (-st.a * 3.6 - st.v * 0.34 + sin(time * 1.7) * (0.035 + 0.05 * heat)) * dt
+		st.a = clampf(st.a + st.v * dt, -1.1, 1.1)
+		st.brown = maxf(0.0, st.brown - dt * 0.55)
+		arm.rotation.z = st.a
+		var flick: float = 1.0 - 0.85 * st.brown * (0.6 + 0.4 * sin(time * 31.0) * sin(time * 17.0))
+		if fmod(time * 7.3, 43.0) < 0.4:
+			flick *= 0.55
+		var e: float = (1.0 + heat * 0.16 + beat * heat * 0.10) * flick * (1.0 - 0.75 * World.over) * (1.0 - 0.6 * World.hush)
+		lamp.light_energy = 5.0 * e
+		(bulb_n.material_override as StandardMaterial3D).emission_energy_multiplier = 5.0 * e
+		wall.set_shader_parameter("lamp", arm.position + Vector3(sin(st.a), -cos(st.a), 0.0) * 5.2)
+		wall.set_shader_parameter("lamp_e", e)
+		var alarm := maxf(World.danger, clampf(heat - 1.5, 0.0, 1.0) * 0.7)
+		var turn := time * 3.2
+		var r: float = alarm * (0.35 + 0.65 * pow(maxf(0.0, cos(turn)), 2.0))
+		wall.set_shader_parameter("red_e", r)
+		(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + r * 7.0
+		(beam.material_override as ShaderMaterial).set_shader_parameter("power", r * 0.55)
+		if World.blasts != st.n:
+			st.n = World.blasts
+			st.new = 0.0
+		st.new = minf(1.0, st.new + dt * 2.2)
+		wall.set_shader_parameter("tally", float(st.n))
+		wall.set_shader_parameter("tally_new", st.new)
+		wall.set_shader_parameter("tally_at", Vector4(-5.2, 22.35, 0.85, 6.0) if World.tall else Vector4(-17.6, 11.5, 1.15, 3.0))
+		if World.best != st.best:
+			st.best = World.best
+			best.text = "BEST\n%s" % World.best_text if World.best > 0 else ""
+		best.modulate.a = 0.5 * clampf(e, 0.25, 1.0)
+		# the cat
+		var hide := World.boom_t < 1.5 or World.hush > 0.3 or World.smash_t < 1.5
+		st.duck = move_toward(st.duck, 1.0 if hide else 0.55 if World.boom_t < 2.6 else 0.0, dt * (9.0 if hide else 1.1))
+		var to := Vector2(clampf((World.piece_x - (4.3 if World.tall else 9.0)) / 5.0, -1.0, 1.0), clampf((World.piece_y - (21.0 if World.tall else 3.0)) / 7.0, -1.0, 1.0)) if World.piece_y > 0.0 else Vector2.ZERO
+		st.look = (st.look as Vector2).lerp(to, 1.0 - exp(-dt * 9.0))
+		st.blink = 1.0 if fmod(time, 4.7) < 0.11 or fmod(time, 11.3) < 0.09 else maxf(0.0, st.blink - dt * 9.0)
+		cat_m.set_shader_parameter("look", st.look)
+		cat.position = Vector3(4.86, 20.62, 1.0) if World.tall else Vector3(12.7, 2.75, -2.6)
+		cat.scale = Vector3.ONE * (1.0 if World.tall else 1.45)
+		cat_m.set_shader_parameter("duck", st.duck)
+		cat_m.set_shader_parameter("blink", maxf(st.blink, 0.35 * (1.0 - World.danger) * smoothstep(0.0, 1.0, sin(time * 0.21))))
+		cat_m.set_shader_parameter("perk", maxf(World.danger, minf(heat * 0.4, 1.0)))
+		cat_m.set_shader_parameter("tail", time * (1.1 + 1.6 * World.danger) + sin(time * 0.7)))
 	out.well = {"base": Color(0.03, 0.026, 0.022, 0.93), "line": Color("4a4034"), "style": 0, "line_w": 0.028}
 	out.frame = {"base": Color("4a3a1c"), "glow": Color("ff9a2a"), "metal": 0.75, "rough": 0.45, "lit": 0.06}
 

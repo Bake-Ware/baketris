@@ -24,5 +24,5 @@ void fragment() {
 	float fold = abs(uv.x - 0.5) ;
 	c *= 0.975 + 0.035 * pn(uv * vec2(3.0, 2.0)) - 0.02 * (ph(px * 0.7) - 0.5);
 	c *= 1.0 - 0.14 * smoothstep(0.35, 0.75, length((uv - 0.5) * vec2(1.3, 1.0))) * (1.0 - 0.5 * w) + 0.0 * fold;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

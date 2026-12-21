@@ -44,6 +44,7 @@ var ban := ""
 var ban_sub := ""
 var ban_t := 9.0
 var score_v := 0.0
+var numbers := {}                    # what each number on a plate says, and when its digits last changed
 var cx := 640.0
 var cracks := []                    # [where, polylines, t]
 var air_n := 0
@@ -134,6 +135,10 @@ func tick(dt: float) -> void:
 		p[1] += dt
 	pops = pops.filter(func(p: Array) -> bool: return p[1] < p[2])
 	score_v = lerpf(score_v, main.ses.game.score, 1.0 - exp(-dt * 14.0))
+	var gm: Rules = main.ses.game
+	World.best = main.settings.bests[gm.mode] if gm.mode < main.settings.bests.size() else 0
+	World.best_text = ftime(World.best) if gm.mode == Rules.SPRINT else num(World.best)
+	main.view.best_shown = main.settings.bests[main.ses.game.mode] > 0 if main.ses.game.mode < main.settings.bests.size() else false
 	queue_redraw()
 
 
@@ -367,87 +372,88 @@ static func ftime(ms: float) -> String:
 func _hud() -> void:
 	var g: Rules = main.ses.game
 	var s: Settings = main.settings
-	var lx := cx - 8.75 * U
-	var rx := cx + 8.75 * U
-	var hr: Rect2 = main.view.panel_rect(0)
-	var nr: Rect2 = main.view.panel_rect(1)
-	panel(hr, 1.0, false)
-	txt("HOLD", hr.position.x + 12, hr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
-	panel(nr, 1.0, false)
-	txt("NEXT", nr.position.x + 12, nr.position.y + 28, 24, col("text"), 0, HEAVY, 6)
-	var y := 250.0
-	txt(Rules.MODE_NAMES[g.mode], lx, y, 34, col("accent") if not light() or inked() else Color("ffd089"), 1, HEAVY, 8, hud_out())
-	y += 44
-	var rows := [["SCORE", num(roundi(score_v))], ["LINES", str(g.lines) + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")]]
-	if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS:
-		rows.append(["LEVEL", str(g.level)])
-	if g.mode == Rules.ULTRA:
-		rows.append(["TIME", ftime(Rules.ULTRA_MS - g.time_ms)])
-	elif g.mode != Rules.ZEN:
-		rows.append(["TIME", ftime(g.time_ms)])
+	var v: BoardView = main.view
+	var hr: Rect2 = v.panel_rect(0)
+	var nr: Rect2 = v.panel_rect(1)
+	var sr: Rect2 = v.panel_rect(2)
+	var st: Rect2 = v.panel_rect(3)
+	var br: Rect2 = v.panel_rect(4)
+	_tab("HOLD", hr, 21)
+	_tab("NEXT", nr, 21)
+	# the score, as big as it goes
+	var lx := sr.get_center().x
+	txt(Rules.MODE_NAMES[g.mode], lx, sr.position.y + sr.size.y * 0.27, 20, plate_col("accent"), 1, HEAVY)
+	var sc := num(roundi(score_v))
+	count("score", sc, lx, sr.position.y + sr.size.y * 0.80, fit(sc, sr.size.x * 0.88, int(sr.size.y * 0.56)), plate_col("ink"), 1)
+	var rows := _standing(g)
 	rows.append(["PIECES / S", "%.2f" % (g.pieces / (g.time_ms / 1000.0)) if g.time_ms > 1000 else "0.00"])
-	for r: Array in rows:
-		txt(r[0], lx, y, 19, hud_dim(), 1, SEMI, 7, hud_out())
-		txt(r[1], lx, y + 34, 36 if r[0] == "SCORE" else 30, hud_text(), 1, SEMI, 8, hud_out())
-		y += 66
+	var x0 := st.position.x + 20.0
+	var x1 := st.end.x - 20.0
+	var step := (st.size.y - 16.0) / rows.size()
+	for i in rows.size():
+		var y := st.position.y + 8.0 + step * (i + 0.5)
+		if i:
+			draw_line(Vector2(x0, y - step * 0.5), Vector2(x1, y - step * 0.5), plate_col("ink", 0.16), 2.0)
+		_label(rows[i][0], x0, y + 7, 17)
+		count(rows[i][0], rows[i][1], x1, y + 11, fit(rows[i][1], 104.0, 32), plate_col("ink"), 2, rows[i][0] == "TIME")
 	# the energy
 	if s.energy:
 		var h: int = main.ses.heat
 		var name_: String = Energy.NAMES[h]
-		var hc: Color = BoardView.HEAT_COL[h]
-		if name_ != "":
-			var pulse: float = 1.0 + 0.06 * main.view.beat * h
-			txt(name_, lx, 700, int((26 + 4 * h) * pulse), hc, 1, HEAVY, 8)
+		var ey := st.end.y + 44.0
+		if name_ != "" and not main.ses.armed():
+			var pulse: float = 1.0 + 0.06 * v.beat * h
+			txt(name_, st.get_center().x, ey, int((26 + 4 * h) * pulse), BoardView.HEAT_COL[h], 1, HEAVY, 8)
 		if main.ses.armed():
-			var k := 0.5 + 0.5 * sin(t * 11.0)
-			var r := Rect2(lx - 104, 716, 208, 46).grow(2.0 * k)
-			draw_rect(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.92))
-			draw_rect(r, Color(1, 0.85, 0.4), false, 3)
-			txt("SMASH ARMED", lx, 749, 30, Color(1, 1, 0.92), 1, HEAVY, 6, Color(0.36, 0.06, 0.0))
+			_armed(st.get_center().x, ey - 8.0, 208.0)
 	var b: int = s.bests[g.mode]
-	if b:
-		txt("BEST", rx, 596, 19, hud_dim(), 1, SEMI, 7, hud_out())
-		txt(ftime(b) if g.mode == Rules.SPRINT else num(b), rx, 628, 28, hud_text(), 1, SEMI, 8, hud_out())
+	if b and br.size.x > 0:
+		_label("BEST", br.get_center().x, br.position.y + br.size.y * 0.36, 17, 1)
+		var bs := ftime(b) if g.mode == Rules.SPRINT else num(b)
+		plate_txt(bs, br.get_center().x, br.position.y + br.size.y * 0.78, fit(bs, br.size.x * 0.8, 32), plate_col("ink"), 1)
 	if main.ses.chain >= 2:
-		txt("CHAIN x%d" % main.ses.chain, rx, 720, 36, col("hot"), 1, HEAVY, 8)
+		txt("CHAIN x%d" % main.ses.chain, nr.get_center().x, 760, 36, col("hot"), 1, HEAVY, 8)
 	if toast_t > 0:
 		txt(toast_s, cx, 786, 22, col("text", minf(1.0, toast_t)), 1, SEMI, 6)
 	if tip_t > 0:
 		txt(tip_s, cx, 752, 22, col("accent", minf(1.0, tip_t)), 1, SEMI, 6)
 
 
-## Upright: the hold and the next over the well, and over them the score and how it stands.
+## Upright: the score over everything, as big as it goes, how the game stands beside it; under them the
+## hold and the next, then the well.
 func _hud_tall() -> void:
 	var g: Rules = main.ses.game
 	var s: Settings = main.settings
 	var v: BoardView = main.view
 	var hr: Rect2 = v.panel_rect(0)
 	var nr: Rect2 = v.panel_rect(1)
-	panel(hr, 1.0, false)
-	panel(nr, 1.0, false)
-	txt("HOLD", hr.position.x + 8, hr.position.y + 20, 17, col("text"), 0, HEAVY, 5)
-	txt("NEXT", nr.position.x + 8, nr.position.y + 20, 17, col("text"), 0, HEAVY, 5)
-	var lx := hr.position.x
-	var rx := nr.end.x
-	var y := hr.position.y - 14.0
-	txt(num(roundi(score_v)), cx, y, 40, hud_text(), 1, SEMI, 8, hud_out())
-	txt(Rules.MODE_NAMES[g.mode], lx, y - 26, 18, col("accent") if not light() or inked() else Color("ffd089"), 0, HEAVY, 6, hud_out())
-	var lv := "LEVEL %d" % g.level if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS else ""
-	txt(lv, lx, y, 20, hud_dim(), 0, SEMI, 6, hud_out())
-	var lines := "%d LINES" % g.lines + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")
-	txt(lines, rx, y - 26, 18, hud_dim(), 2, SEMI, 6, hud_out())
-	var tm := ftime(Rules.ULTRA_MS - g.time_ms) if g.mode == Rules.ULTRA else ftime(g.time_ms) if g.mode != Rules.ZEN else ""
-	txt(tm, rx, y, 20, hud_text(), 2, SEMI, 6, hud_out())
-	if s.energy:
-		var h: int = main.ses.heat
-		if Energy.NAMES[h] != "":
-			txt(Energy.NAMES[h], cx, y - 44, int(18 + 2 * h), BoardView.HEAT_COL[h], 1, HEAVY, 6)
-		if main.ses.armed():
-			var k := 0.5 + 0.5 * sin(t * 11.0)
-			var at := v.on_screen(Vector3(0, 2.2, 0))
-			var r := Rect2(at.x - 110, at.y - 26, 220, 40).grow(2.0 * k)
-			draw_rect(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.8))
-			txt("SMASH ARMED", at.x, at.y + 4, 26, Color(1, 1, 0.92), 1, HEAVY, 6, Color(0.36, 0.06, 0.0))
+	var sr: Rect2 = v.panel_rect(2)
+	_tab("HOLD", hr, 17)
+	_tab("NEXT", nr, 17)
+	var h := sr.size.y
+	var x0 := sr.position.x + h * 0.22
+	var x2 := sr.end.x - h * 0.22
+	var split := sr.position.x + sr.size.x * 0.635
+	var sc := num(roundi(score_v))
+	var rows := _standing(g)
+	txt(Rules.MODE_NAMES[g.mode], x0, sr.position.y + h * 0.255, int(h * 0.165), plate_col("accent"), 0, HEAVY)
+	if s.energy and Energy.NAMES[main.ses.heat] != "":        # how hot it runs, beside the name
+		var e: int = main.ses.heat
+		var hc: Color = BoardView.HEAT_COL[e]
+		var nw := HEAVY.get_string_size(Energy.NAMES[e], HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.15)).x
+		slab(Rect2(split - nw - h * 0.24, sr.position.y + h * 0.105, nw + h * 0.12, h * 0.19), hc, 4)
+		txt(Energy.NAMES[e], split - h * 0.18, sr.position.y + h * 0.253, int(h * 0.15), Color(0.05, 0.04, 0.04), 2, HEAVY)
+	count("score", sc, x0, sr.position.y + h * 0.86, fit(sc, split - x0 - h * 0.16, int(h * 0.68)), plate_col("ink"), 0)
+	draw_line(Vector2(split, sr.position.y + h * 0.18), Vector2(split, sr.end.y - h * 0.18), plate_col("ink", 0.22), 2.0)
+	var x1 := split + h * 0.13
+	var step := h * 0.74 / rows.size()
+	for i in rows.size():
+		var y := sr.position.y + h * 0.13 + step * (i + 0.5)
+		_label(rows[i][0], x1, y + h * 0.055, int(h * 0.145))
+		count(rows[i][0], rows[i][1], x2, y + h * 0.085, fit(rows[i][1], x2 - x1 - h * 0.44, int(h * 0.25)), plate_col("ink"), 2, rows[i][0] == "TIME")
+	if s.energy and main.ses.armed():
+		var at := v.on_screen(Vector3(0, 2.2, 0))
+		_armed(at.x, at.y - 6.0, 220.0)
 	if main.ses.chain >= 2:
 		txt("CHAIN x%d" % main.ses.chain, cx, v.on_screen(Vector3(0, 17, 0)).y, 32, col("hot"), 1, HEAVY, 8)
 	if toast_t > 0:
@@ -900,3 +906,171 @@ func _over() -> void:
 		txt("%d SMASHES    %d BLASTS" % [main.ses.smashes, main.ses.blasts], cx, 426, 24, col("hot"), 1, SEMI, 6)
 	if main.over_t > 0.6:
 		_items(main.OVER_ITEMS, cx, 510, 66, 44, 1)
+
+
+## What is written on a plate (Plates): dark under it, light over it, or a glow, as it was made.
+func plate_txt(s: String, x: float, y: float, sz: int, c: Color, align := 0, f: Font = SEMI) -> void:
+	var how: int = Plates.OF[main.theme_now]
+	var e := maxf(1.0, sz * 0.035)
+	match how:
+		Plates.STAMPED:
+			txt(s, x + e, y + e * 1.4, sz, Color(0, 0, 0, 0.75 * c.a), align, f)
+			txt(s, x - e * 0.5, y - e * 0.7, sz, Color(1, 1, 1, 0.22 * c.a), align, f)
+		Plates.TUBES:
+			var g := col("accent", 0.20 * c.a)
+			txt(s, x, y, sz, Color(g, 0.0), align, f)
+			for w: int in [int(sz * 0.42), int(sz * 0.2)]:
+				glow_txt(s, x, y, sz, g, align, f, w)
+		Plates.STONE:
+			txt(s, x + e * 0.8, y + e * 1.2, sz, Color(1, 1, 1, 0.42 * c.a), align, f)
+		Plates.SOFT, Plates.BULBS, Plates.FLIP:
+			if not inked():
+				txt(s, x, y + e * 1.8, sz, Color(0, 0, 0, 0.45 * c.a), align, f)
+		Plates.GLASS:
+			glow_txt(s, x, y, sz, col("line", 0.25 * c.a), align, f, int(sz * 0.2))
+	txt(s, x, y, sz, c, align, f)
+
+
+func glow_txt(s: String, x: float, y: float, sz: int, c: Color, align: int, f: Font, w: int) -> void:
+	var q := ladder(sz)
+	var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, q).x * float(sz) / q
+	var p := Vector2(x - (tw * 0.5 if align == 1 else tw if align == 2 else 0.0), y)
+	if q != sz:
+		draw_set_transform_matrix(xf * Transform2D(0.0, Vector2.ONE * float(sz) / q, 0.0, p))
+		p = Vector2.ZERO
+	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, maxi(1, w), c)
+	if q != sz:
+		draw_set_transform_matrix(xf)
+
+
+## A number on a plate, its digits each in a place of their own, changing as the plate's would: stamped
+## in, flickering on, rolled up, turned over, chalked... key: which number (what it was is kept).
+func count(key: String, s: String, x: float, y: float, sz: int, c: Color, align := 0, still := false) -> void:
+	var how: int = Plates.OF[main.theme_now]
+	var st: Array = numbers.get(key, [])
+	if st.is_empty() or t - float(st[3]) > 0.5:           # [what it says, what each place said, when it changed, when it was drawn]
+		st = [s, s, [], t]
+		numbers[key] = st
+	st[3] = t
+	var n := s.length()
+	var when: Array = st[2]
+	while when.size() < n:
+		when.append(-9.0)
+	if s != st[0]:
+		var was: String = st[0]
+		var old := ""
+		for i in n:                                         # places are counted from the right
+			var j := n - 1 - i
+			var a := was[was.length() - 1 - j] if j < was.length() else " "
+			if a != s[i]:
+				if t - when[j] > 0.14:
+					when[j] = t
+					old += a
+				else:
+					old += st[1][st[1].length() - 1 - j] if j < st[1].length() else " "
+			else:
+				old += st[1][st[1].length() - 1 - j] if j < st[1].length() else a
+		st[0] = s
+		st[1] = old
+	var f := SEMI
+	var dw := f.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, ladder(sz)).x * float(sz) / ladder(sz)
+	var ws := PackedFloat32Array()
+	var tw := 0.0
+	for i in n:
+		var w := dw if s[i] >= "0" and s[i] <= "9" else dw * 0.46
+		ws.append(w)
+		tw += w
+	var px := x - (tw * 0.5 if align == 1 else tw if align == 2 else 0.0)
+	var ink := c
+	for i in n:
+		var j := n - 1 - i
+		var ch := s[i]
+		var mid := px + ws[i] * 0.5
+		px += ws[i]
+		var digit := ch >= "0" and ch <= "9"
+		if how == Plates.FLIP and digit:                  # its flap
+			var r := Rect2(mid - dw * 0.5 + 1.0, y - sz * 0.80, dw - 2.0, sz * 0.90)
+			draw_rect(r, Color(1, 1, 1, 0.07))
+			draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(1, 1, 1, 0.05))
+		var k: float = clampf((t - when[j]) / 0.24, 0.0, 1.0)
+		if k >= 1.0 or not digit or still:
+			plate_txt(ch, mid, y, sz, ink, 1)
+		else:
+			var o := " "
+			if j < st[1].length():
+				o = st[1][st[1].length() - 1 - j]
+			var e := 1.0 - (1.0 - k) * (1.0 - k)
+			match how:
+				Plates.STAMPED:
+					plate_txt(ch, mid, y + sz * 0.10 * (1.0 - e), int(sz * (1.0 + 0.45 * (1.0 - e))), Color(ink, 0.35 + 0.65 * e), 1)
+				Plates.TUBES:
+					txt(o, mid, y, sz, Color(ink, 0.45 * (1.0 - k)), 1)
+					plate_txt(ch, mid, y, sz, Color(ink, 1.0 if fmod(k * 5.0, 1.0) > 0.35 else 0.35), 1)
+				Plates.PRINT, Plates.GLASS:
+					txt(o, mid, y - sz * 0.35 * e, sz, Color(ink, 0.30 * (1.0 - e) * (1.0 - e)), 1)
+					txt(ch, mid, y + sz * 0.22 * (1.0 - e), sz, Color(ink, 0.25 + 0.75 * e), 1)
+				Plates.SCREEN:
+					txt(str(int(t * 40.0 + i * 7) % 10) if k < 0.7 else ch, mid, y, sz, Color(ink, 0.75), 1)
+				Plates.FLIP:
+					var h := absf(cos(k * PI))
+					draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(1.0, maxf(h, 0.03)), 0.0, Vector2(mid, y - sz * 0.35)))
+					draw_string(f, Vector2(-dw * 0.5, sz * 0.35), o if k < 0.5 else ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
+					draw_set_transform_matrix(xf)
+				Plates.STONE:
+					txt(ch, mid, y, sz, Color(ink.lerp(Color.WHITE, 0.6 * (1.0 - k)), k), 1)
+				Plates.SOFT:
+					var b := 1.0 + 0.38 * exp(-k * 4.0) * cos(k * 11.0)
+					draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(2.0 - b, b), 0.0, Vector2(mid, y)))
+					draw_string(f, Vector2(-dw * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
+					draw_set_transform_matrix(xf)
+				Plates.CHALK:
+					txt(o, mid + sz * 0.1 * k, y, sz, Color(ink, 0.35 * (1.0 - k)), 1)
+					txt(ch, mid, y, sz, Color(ink, k), 1)
+				_:
+					plate_txt(ch, mid, y, int(sz * (1.0 + 0.30 * (1.0 - e))), col("accent").lerp(ink, k), 1)
+
+
+func plate_col(k: String, a := 1.0) -> Color:
+	var c: Color = Plates.colors(main.theme_now)[k]
+	c.a *= a
+	return c
+
+
+## The largest size s fits w at, up to most.
+func fit(s: String, w: float, most: int, f: Font = SEMI) -> int:
+	return mini(most, int(w / maxf(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 1.0) * 100.0))
+
+
+## How the game stands: [name, value], the main ones first.
+func _standing(g: Rules) -> Array:
+	var rows := []
+	if g.mode == Rules.MARATHON or g.mode == Rules.BAKETRIS:
+		rows.append(["LEVEL", str(g.level)])
+	rows.append(["LINES", str(g.lines) + ("/40" if g.mode == Rules.SPRINT else "/150" if g.mode == Rules.MARATHON else "")])
+	if g.mode == Rules.ULTRA:
+		rows.append(["TIME", ftime(Rules.ULTRA_MS - g.time_ms)])
+	elif g.mode != Rules.ZEN:
+		rows.append(["TIME", ftime(g.time_ms)])
+	return rows
+
+
+func _label(s: String, x: float, y: float, sz: int, align := 0) -> void:
+	txt(s, x, y, sz, plate_col("dim"), align, HEAVY)
+
+
+## The name of a plate the pieces lie on, on a tab in its corner.
+func _tab(s: String, r: Rect2, sz: int) -> void:
+	if r.size.x <= 0.0:
+		return
+	var w := HEAVY.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var p := r.position + Vector2(sz * 0.55, sz * 0.32)
+	slab(Rect2(p.x, p.y, w + sz * 0.7, sz * 1.12), Color(plate_col("base"), 0.92), sz * 0.16)
+	txt(s, p.x + sz * 0.35, p.y + sz * 0.92, sz, plate_col("ink"), 0, HEAVY)
+
+
+func _armed(x: float, y: float, w: float) -> void:
+	var k := 0.5 + 0.5 * sin(t * 11.0)
+	var r := Rect2(x - w * 0.5, y - 24, w, 44).grow(2.0 * k)
+	slab(r.grow(4.0), Color(0.22, 0.03, 0.0, 0.85), 10)
+	slab(r, Color(1.0, 0.25 + 0.2 * k, 0.04, 0.95), 10)
+	txt("SMASH ARMED", x, y + 9, fit("SMASH ARMED", w * 0.86, 30, HEAVY), Color(1, 1, 0.92), 1, HEAVY, 6, Color(0.36, 0.06, 0.0))

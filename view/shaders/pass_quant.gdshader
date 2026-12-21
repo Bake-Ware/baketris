@@ -22,5 +22,5 @@ void fragment() {
 	c += vec3(0.5, 0.75, 1.0) * fl * 0.10 * (1.0 + heat);
 	float d = length((uv - 0.5) * vec2(1.6, 1.0)) - fract(T * 0.22) * 3.0;
 	c += vec3(0.4, 0.7, 1.0) * exp(-abs(d) * 50.0) * 0.18 * (1.0 - w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

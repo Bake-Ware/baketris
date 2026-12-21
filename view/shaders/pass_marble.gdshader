@@ -24,5 +24,5 @@ void fragment() {
 	c += c * ca * vec3(1.1, 0.95, 0.70) * (0.9 + 0.3 * heat) * (1.0 - 0.80 * w);
 	vec3 bl = max(textureLod(TEXTURE, uv + vec2(0.006, 0.008), 0.0).rgb + textureLod(TEXTURE, uv - vec2(0.006, 0.008), 0.0).rgb - 1.5, 0.0);
 	c += bl * 0.20;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

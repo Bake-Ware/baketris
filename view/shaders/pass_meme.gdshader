@@ -32,5 +32,5 @@ void fragment() {
 	fr = mix(vec3(lum(fr)), fr, 1.9) * vec3(1.12, 1.0, 0.80);
 	fr += (ph(px + floor(TIME * 12.0)) - 0.5) * 0.16;
 	c = mix(c, fr, hot * (0.40 + 0.25 * beat));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

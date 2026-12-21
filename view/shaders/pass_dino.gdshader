@@ -20,5 +20,5 @@ void fragment() {
 	float du = pn(uv * vec2(8.0, 5.0) + TIME * 0.2) * pn(uv * vec2(20.0, 14.0) - TIME * 0.15);
 	c += vec3(0.9, 0.55, 0.25) * du * 0.09 * (1.0 - w);
 	c = mix(c, c * vec3(1.08, 0.97, 0.82), 0.7 * (1.0 - 0.6 * w));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

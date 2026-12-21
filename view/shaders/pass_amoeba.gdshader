@@ -27,5 +27,5 @@ void fragment() {
 	vec2 cd = floor(px / 90.0);
 	vec2 dp = (cd + vec2(ph(cd), ph(cd + 9.0))) * 90.0;
 	c *= 1.0 - 0.10 * smoothstep(5.0, 2.0, abs(length(px - dp) - 5.0)) * step(0.80, ph(cd + 3.0)) * (1.0 - w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

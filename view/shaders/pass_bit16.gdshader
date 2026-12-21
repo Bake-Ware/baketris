@@ -15,5 +15,5 @@ void fragment() {
 	c = cell(TEXTURE, at, sz);
 	c = floor(c * 31.0 + 0.5) / 31.0;                    // five bits a channel
 	c *= 0.94 + 0.06 * step(0.25, fract(px.y / 4.0));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

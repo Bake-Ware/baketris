@@ -33,7 +33,7 @@ static func rounded(h: float, r: float, seg: int) -> ArrayMesh:
 				for q in [a, a + n, a + 1, a + 1, a + n, a + n + 1]:
 					st.add_index(q)
 		base += n * n
-	return st.commit()
+	return _welds(st.commit(), h, h - r, h - r)
 
 
 ## A cube with chamfered edges (bev) and, on each face, a rim (rim wide) and a panel
@@ -66,7 +66,7 @@ static func paneled(h: float, bev: float, rim: float, depth: float, rivets := 0.
 			for c: Array in [[1, 1], [-1, 1], [-1, -1], [1, -1]]:
 				_dome(st, w * h + (u * c[0] + v * c[1]) * (o - rim * 0.5), u, v, w, rivets)
 	st.generate_normals()
-	return st.commit()
+	return _welds(st.commit(), h, o, i2)
 
 
 static func _dome(st: SurfaceTool, at: Vector3, u: Vector3, v: Vector3, w: Vector3, r: float) -> void:
@@ -128,7 +128,10 @@ static func profiled(h: float, bev: float, rings: Array) -> ArrayMesh:
 			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
 			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
 	st.generate_normals()
-	return st.commit()
+	var pan := o
+	for r: Array in rings:
+		pan -= r[0]
+	return _welds(st.commit(), h, o, pan)
 
 
 ## A cut stone: chamfered, each face rising in eight facets to an octagonal table.
@@ -346,6 +349,77 @@ static func merge(parts: Array) -> ArrayMesh:
 			for i in vs.size():
 				st.add_index(base + i)
 		base += vs.size()
+	return st.commit()
+
+
+## Two of these side by side can be one thing (block.gdshaderinc's join): half its size, half its flat
+## face, where the face's panel begins.
+static func _welds(m: ArrayMesh, h: float, o: float, panel: float) -> ArrayMesh:
+	m.set_meta("join", Vector3(h, o, panel))
+	return m
+
+
+## A cube in pieces: cut by the planes half way between the seeds (in -0.5..0.5). Each corner carries
+## the middle and the number of the piece it is of (CUSTOM0), and whether it is of a cut face (CUSTOM1.x).
+static func fracture(h: float, seeds: PackedVector3Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom_format(1, SurfaceTool.CUSTOM_R_FLOAT)
+	for i in seeds.size():
+		var polys := []                                      # [points, normal, inside]
+		for f: Array in AX:
+			polys.append([PackedVector3Array([(f[2] + f[0] - f[1]) * h, (f[2] + f[0] + f[1]) * h, (f[2] - f[0] + f[1]) * h, (f[2] - f[0] - f[1]) * h]), f[2], 0.0])
+		for j in seeds.size():
+			if j == i:
+				continue
+			var n := (seeds[j] - seeds[i]).normalized()
+			var d := n.dot((seeds[i] + seeds[j]) * 0.5)
+			var cut := PackedVector3Array()
+			var left := []
+			for p: Array in polys:
+				var pts: PackedVector3Array = p[0]
+				var keep := PackedVector3Array()
+				for k in pts.size():
+					var a := pts[k]
+					var b := pts[(k + 1) % pts.size()]
+					var da := n.dot(a) - d
+					var db := n.dot(b) - d
+					if da <= 0.0:
+						keep.append(a)
+					if (da < 0.0 and db > 0.0) or (da > 0.0 and db < 0.0):
+						var x := a.lerp(b, da / (da - db))
+						keep.append(x)
+						cut.append(x)
+				if keep.size() >= 3:
+					left.append([keep, p[1], p[2]])
+			if cut.size() >= 3:                                # the cut face, its corners in order round its middle
+				var mid := Vector3.ZERO
+				for q in cut:
+					mid += q / cut.size()
+				var u := (cut[0] - mid).normalized()
+				var v := n.cross(u)
+				var order := Array(cut)
+				order.sort_custom(func(a: Vector3, b: Vector3) -> bool: return atan2((a - mid).dot(v), (a - mid).dot(u)) < atan2((b - mid).dot(v), (b - mid).dot(u)))
+				left.append([PackedVector3Array(order), n, 1.0])
+			polys = left
+		var c := Vector3.ZERO
+		var m := 0
+		for p: Array in polys:
+			for q: Vector3 in p[0]:
+				c += q
+				m += 1
+		c /= maxf(m, 1)
+		st.set_custom(0, Color(c.x, c.y, c.z, float(i)))
+		for p: Array in polys:
+			var pts: PackedVector3Array = p[0]
+			st.set_custom(1, Color(p[2], 0, 0, 0))
+			st.set_normal(p[1])
+			st.set_color(Color(0, 0, 0))
+			for k in range(1, pts.size() - 1):
+				for q: Vector3 in [pts[0], pts[k + 1], pts[k]]:
+					st.set_uv(Vector2(q.x + 0.5, 0.5 - q.y))
+					st.add_vertex(q)
 	return st.commit()
 
 

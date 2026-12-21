@@ -21,5 +21,5 @@ void fragment() {
 	float shf = pow(pn(vec2(an * 6.0 + TIME * 0.12, 1.0)), 3.0) * smoothstep(0.9, 0.0, uv.y);
 	c += vec3(0.10, 0.36, 0.34) * shf * (1.0 - 0.8 * w) * (0.8 + 0.2 * heat);
 	for (int i = 0; i < 8; i++) { float fi = float(i); vec2 b = vec2(ph(vec2(fi, 1.0)) + 0.012 * sin(TIME + fi), fract(ph(vec2(fi, 2.0)) - TIME * (0.04 + 0.05 * ph(vec2(fi, 3.0))) * (1.0 + 0.4 * heat))); float r = 0.006 + 0.016 * ph(vec2(fi, 4.0)); float q = length((uv - b) * vec2(1.6, 1.0)); c += vec3(0.5, 0.9, 0.9) * (smoothstep(0.0022, 0.0, abs(q - r)) * 0.30 + smoothstep(r * 0.3, 0.0, length((uv - b) * vec2(1.6, 1.0) + vec2(r * 0.35, r * 0.35))) * 0.35) * (1.0 - w); }
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

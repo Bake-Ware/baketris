@@ -23,5 +23,5 @@ void fragment() {
 	// the rosette of four inks, if you look
 	vec2 g1 = mat2(vec2(0.966, 0.259), vec2(-0.259, 0.966)) * px / 3.2;
 	c *= 1.0 - 0.05 * smoothstep(0.35, 0.15, length(fract(g1) - 0.5)) * (1.0 - 0.5 * w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

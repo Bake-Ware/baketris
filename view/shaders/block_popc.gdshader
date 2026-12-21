@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, fog_disabled;
 #include "common.gdshaderinc"
 #include "morph.gdshaderinc"
+#include "block.gdshaderinc"
 
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
@@ -11,15 +12,20 @@ varying vec3 op;
 varying vec3 on;
 
 void vertex() {
-	inst = INSTANCE_CUSTOM;
+	BLOCK_INST(INSTANCE_CUSTOM);
+	vec3 bn = NORMAL;
+	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = NORMAL;
+	on = bn;
 	
 
 	float t_ = TIME * (3.0 + 2.0 * heat) + inst.a * 60.0;
 	VERTEX *= 1.0 + 0.018 * sin(t_) * (0.4 + heat * 0.5);
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
-	VERTEX = morph_shape(VERTEX, MODEL_MATRIX[3].xyz);
+	VERTEX = block_die(morph_shape(block_weld(VERTEX, op), MODEL_MATRIX[3].xyz), bn, CUSTOM0, inst.a, MODEL_MATRIX[3].xyz);
+	NORMAL = bn;
+	bk_light.a = CUSTOM1.x * dying;
+	bk_light.rgb = block_lights((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * bn), step(0.9, piece));
 
 }
 void fragment() {
@@ -27,7 +33,7 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
-	float edge = edge_of(op);
+	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec3 n = normalize(NORMAL);
 	float pf = COLOR.r;                                         // how far out of its shell
@@ -54,6 +60,7 @@ void fragment() {
 	}
 	EMI += col * piece * 0.10;
 	EMI = mix(EMI, inst.rgb * 1.6 + 0.35, turn * 0.8);
+	block_end(ALB, EMI, op, on);
 	ALBEDO = ALB;
 	EMISSION = EMI;
 }

@@ -30,5 +30,5 @@ void fragment() {
 	c = mix(inked, m, w);
 	vec2 ed = min(uv, 1.0 - uv) * vec2(1.6, 1.0);
 	c = mix(c, paper, smoothstep(0.06, 0.0, min(ed.x, ed.y) - 0.06 * pn(px / 40.0)) * 0.55 * (1.0 - w));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -18,5 +18,5 @@ void fragment() {
 	c = mix(c, c / v * (floor(v * 6.0 + 0.5) / 6.0), 0.45 * (1.0 - w));
 	c = mix(c, c * vec3(0.10, 0.09, 0.20), smoothstep(0.75, 1.35, ed) * (1.0 - w) * 0.85);
 	c = mix(vec3(lum(c)), c, 1.12);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

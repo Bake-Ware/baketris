@@ -17,5 +17,5 @@ void fragment() {
 	c += max(w * 0.25 - 0.55, 0.0) * 0.5;                // light runs over
 	c = c * 0.97 + 0.012;
 	c += bayer(px * 0.5) / 42.0;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

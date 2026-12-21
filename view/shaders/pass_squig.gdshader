@@ -23,5 +23,5 @@ void fragment() {
 	c += max(lum(m) - lum(l), 0.0) * 0.18;                    // and the ringing to the right of an edge
 	c *= 0.965 + 0.035 * step(0.5, fract(px.y * 0.5 + fld * 0.5));
 	c = mix(c, vec3(0.5), 0.02);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -24,5 +24,5 @@ void fragment() {
 		float d = length((uv - p) * vec2(1.6, 1.0));
 		c += mix(vec3(0.2, 1.0, 0.8), vec3(1.0, 0.4, 0.9), ph(vec2(fi, 5.0))) * (smoothstep(r, r * 0.82, d) * 0.07 + smoothstep(r * 0.14, 0.0, abs(d - r * 0.88)) * 0.10) * (1.0 - w);
 	}
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

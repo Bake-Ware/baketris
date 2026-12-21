@@ -22,5 +22,5 @@ void fragment() {
 	c = mix(tx, raw, in_play(uv, 0.004));
 	c *= 0.93 + 0.07 * step(0.5, fract(px.y * 0.5));
 	c += vec3(0.0, 0.012, 0.006);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

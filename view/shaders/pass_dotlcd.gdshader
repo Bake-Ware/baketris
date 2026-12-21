@@ -23,5 +23,5 @@ void fragment() {
 	float dot_ = smoothstep(0.5, 0.40, max(e.x, e.y));   // a dot, and the line round it
 	c = mix(back, mix(back, ink, 0.96 - 0.96 * s), dot_ * 0.88 + 0.12);
 	c = mix(c, c * 0.965, 1.0 - dot_);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

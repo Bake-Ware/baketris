@@ -25,5 +25,5 @@ void fragment() {
 	float an = atan(d.x, d.y);
 	float bm = smoothstep(0.75, 0.2, abs(an)) * (0.6 + 0.4 * pn(vec2(an * 24.0, floor(TIME * 18.0)))) * exp(-length(d) * 0.9);
 	c += vec3(1.0, 0.9, 0.7) * bm * (0.045 + 0.02 * ph(vec2(floor(TIME * 18.0), 2.0))) * (1.0 - 0.75 * w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

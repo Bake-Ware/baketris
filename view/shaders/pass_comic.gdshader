@@ -25,5 +25,5 @@ void fragment() {
 	vec3 paper = vec3(1.0, 0.965, 0.87) * (0.97 + 0.03 * pn(px * 0.35));
 	c = c * paper * 1.03;
 	c = mix(c, vec3(0.03, 0.02, 0.04), smoothstep(0.42, 0.85, e) * 0.92);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, fog_disabled, unshaded;
 #include "common.gdshaderinc"
 #include "morph.gdshaderinc"
-#include "kind.gdshaderinc"
+#include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
@@ -11,15 +11,20 @@ varying vec3 op;
 varying vec3 on;
 varying float vl;
 void vertex() {
-	inst = INSTANCE_CUSTOM;
+	BLOCK_INST(INSTANCE_CUSTOM);
+	vec3 bn = NORMAL;
+	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = NORMAL;
-	kind = kind_of(inst.rgb);
+	on = bn;
+	kind = bk_kind;
 
 	vec3 wn = normalize(NORMAL);
 	vl = 0.35 + 0.75 * clamp(dot(wn, normalize(vec3(-0.5, 0.8, 0.6))), 0.0, 1.0) + 0.15 * wn.z;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
-	VERTEX = morph_shape(VERTEX, MODEL_MATRIX[3].xyz);
+	VERTEX = block_die(morph_shape(block_weld(VERTEX, op), MODEL_MATRIX[3].xyz), bn, CUSTOM0, inst.a, MODEL_MATRIX[3].xyz);
+	NORMAL = bn;
+	bk_light.a = CUSTOM1.x * dying;
+	bk_light.rgb = block_lights((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * bn), step(0.9, piece));
 
 	// corners to whole places on the screen, as a machine without fractions has them
 	vec4 p = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -32,7 +37,7 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
-	float edge = edge_of(op);
+	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 tx = floor((fp + 0.5) * 8.0);                   // a texture of 8 by 8, stretched
 	float n = ihash(tx + floor(sd) * 8.0);
@@ -62,5 +67,6 @@ void fragment() {
 	}
 	EMI += col * piece * 0.10;
 	EMI = mix(EMI, inst.rgb * 1.6 + 0.35, turn * 0.8);
+	block_end(ALB, EMI, op, on);
 	ALBEDO = ALB + EMI;
 }

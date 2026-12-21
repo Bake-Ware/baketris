@@ -15,5 +15,5 @@ void fragment() {
 	c = clamp(c, 0.0, 1.0);
 	c = floor(c * vec3(4.0, 5.0, 4.0) + 0.5) / vec3(4.0, 5.0, 4.0);
 	c = mix(c, vec3(0.02, 0.015, 0.05), step(m, 0.035));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

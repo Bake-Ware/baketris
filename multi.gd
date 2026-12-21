@@ -771,9 +771,15 @@ func draw_hud(u: GameUI) -> void:
 				var at := Vector2(r.position.x - 14 * k - i * 18 * k, r.get_center().y)
 				u.draw_circle(at, 6.5 * k, Color(0, 0, 0, 0.6))
 				u.draw_circle(at, 5.0 * k, c if i < s.rounds else Color(1, 1, 1, 0.18))
-		# the score under it
-		u.txt(u.num(g.score), bot.x, bot.y + 30 * k, int(maxf(16.0, 34.0 * k)), u.hud_text(), 1, GameUI.SEMI, 7, u.hud_out())
-		u.txt("LV %d   %d LINES" % [g.level, g.lines], bot.x, bot.y + 56 * k, int(maxf(12.0, 19.0 * k)), u.hud_dim(), 1, GameUI.SEMI, 6, u.hud_out())
+		# the score under it, on a plate
+		var pa := v.on_screen(o + Vector3(-5.3, -1.0, 0.9))
+		var pb := v.on_screen(o + Vector3(5.3, -3.1, 0.9))
+		var ph := pb.y - pa.y
+		var sc := u.num(roundi(g.score))
+		u.count("mp%d" % s.index, sc, pa.x + ph * 0.3, pb.y - ph * 0.22, u.fit(sc, (pb.x - pa.x) * 0.56, int(ph * 0.78)), u.plate_col("ink"), 0)
+		var lh := int(ph * 0.36)
+		u.txt("LV %d" % g.level, pb.x - ph * 0.3, pa.y + ph * 0.44, lh, u.plate_col("dim"), 2)
+		u.txt("%d LINES" % g.lines, pb.x - ph * 0.3, pa.y + ph * 0.82, lh, u.plate_col("dim"), 2)
 		var hs := int(maxf(11.0, 17.0 * k))
 		u.txt("HOLD", side.x, side.y, hs, u.hud_dim(), 1, GameUI.HEAVY, 5, u.hud_out())
 		u.txt("NEXT", side.x, v.on_screen(o + Vector3(8.15, 15.0, 0)).y - 2, hs, u.hud_dim(), 1, GameUI.HEAVY, 5, u.hud_out())

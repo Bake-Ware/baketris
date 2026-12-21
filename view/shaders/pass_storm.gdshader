@@ -35,5 +35,5 @@ void fragment() {
 	bolt += (exp(-br * 1200.0) + exp(-br * 110.0) * 0.18) * step(by, uv.y) * step(uv.y, by + 0.26);
 	c += vec3(0.75, 0.85, 1.0) * bolt * fl * (1.0 - w);
 	c *= 1.0 + fl * 0.40 * (1.0 - 0.75 * w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

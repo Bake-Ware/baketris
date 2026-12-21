@@ -29,5 +29,5 @@ void fragment() {
 	c += (ph(floor(px / vec2(3.0, 1.0)) + st * 7.0) - 0.5) * 0.035;
 	c *= 0.95 + 0.05 * sin(px.y * 3.14159);
 	if (px.y > 786.0) c += (ph(vec2(floor(px.x * 0.1 + st * 3.0), px.y + st)) - 0.5) * 0.5;       // the head switching
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

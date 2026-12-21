@@ -13,5 +13,5 @@ void fragment() {
 	float w = in_play(uv, 0.004);
 	c += bayer(id) / 5.0 * mix(0.9, 0.55, w);
 	c = floor(clamp(c, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

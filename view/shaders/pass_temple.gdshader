@@ -25,5 +25,5 @@ void fragment() {
 	float leaf = pn(uv * vec2(5.0, 4.0)) * 0.6 + pn(uv * vec2(17.0, 12.0) + 0.02 * sin(TIME)) * 0.4;
 	vec2 e = min(uv, 1.0 - uv) * vec2(1.6, 1.0);
 	c = mix(c, vec3(0.015, 0.04, 0.012), smoothstep(0.10, -0.06, min(e.x, uv.y) - leaf * 0.16) * 0.80 * (1.0 - w));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

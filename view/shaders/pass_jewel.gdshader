@@ -20,5 +20,5 @@ void fragment() {
 	}
 	c += s * (1.1 + 0.5 * heat) * mix(1.0, 0.55, w);
 	c = mix(vec3(lum(c)), c, 1.10);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

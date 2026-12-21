@@ -140,6 +140,7 @@ func _ready() -> void:
 	rect.material = Themes.shader_mat("post")
 	pl.add_child(rect)
 	view.post = rect.material
+	view.post_rect = rect
 	view.shake_m = SHAKE[settings.shake]
 	view.show_ghost = settings.ghost
 	view.setup(ses, theme_now)

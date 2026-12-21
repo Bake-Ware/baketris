@@ -34,5 +34,5 @@ void fragment() {
 	vec3 drawn = mix(skin, skin * hue / vec3(1.0, 0.90, 0.75), 0.55 * smoothstep(0.1, 0.5, length(hue - vec3(1.0, 0.9, 0.72))));
 	c = mix(drawn, m * base, w);
 	c = mix(c, vec3(0.20, 0.10, 0.05), ink);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

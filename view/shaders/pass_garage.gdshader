@@ -28,5 +28,5 @@ void fragment() {
 	float torn = min(e.x, e.y) - 0.012 - 0.030 * pn(px / 30.0) * pn(px / 9.0);
 	hard = mix(hard * 0.15, hard, smoothstep(-0.004, 0.012, torn));
 	c = mix(hard, c * 1.04, w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

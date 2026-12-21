@@ -7,7 +7,6 @@ uniform float wave_k = 1.0;
 uniform float flash = 0.0;
 uniform vec3 flash_col : source_color = vec3(1.0);
 uniform float aberr = 0.0;
-uniform float vignette = 0.25;
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 asp = vec2(1.6, 1.0);
@@ -38,8 +37,6 @@ void fragment() {
 		col *= mix(vec3(1.0), ln * mask * 1.10, crt) * inb;
 		col *= 1.0 + 0.012 * sin(TIME * 55.0) * crt;
 	}
-	vec2 v = SCREEN_UV - 0.5;
-	col *= 1.0 - vignette * smoothstep(0.25, 0.95, dot(v, v) * 2.6);
 	col = mix(col, flash_col, clamp(flash, 0.0, 1.0));
 	COLOR = vec4(col, 1.0);
 }

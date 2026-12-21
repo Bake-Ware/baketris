@@ -27,5 +27,5 @@ void fragment() {
 	c = mix(c, vec3(1.0, 0.88, 0.62), gr * 0.40 * (1.0 - w));
 	vec2 sn = (uv - vec2(0.80, 0.10)) * vec2(1.6, 1.0);
 	c += vec3(1.0, 0.85, 0.55) * exp(-length(sn) * 3.2) * 0.34 * (1.0 + 0.15 * heat) * (1.0 - 0.7 * w);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

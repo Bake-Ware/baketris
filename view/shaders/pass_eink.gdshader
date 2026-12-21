@@ -20,5 +20,5 @@ void fragment() {
 	g = 0.10 + 0.76 * g + grain;
 	c = vec3(g) * vec3(0.985, 0.995, 0.955);
 	c *= 1.0 - 0.10 * dot(uv - 0.5, uv - 0.5);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -33,5 +33,5 @@ void fragment() {
 	float fr = max(e.x * 1.0, e.y * 1.0) - 0.472 + 0.012 * (pn(px / 60.0 + st * 3.0) - 0.5);
 	c = mix(c, mix(vec3(1.0, 0.9, 0.2), vec3(1.0, 0.2, 0.6), pn(px / 200.0 + st)), smoothstep(0.004, 0.0, abs(fr)) * 0.9);
 	c += (ph(px + st * 7.0) - 0.5) * 0.03;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }

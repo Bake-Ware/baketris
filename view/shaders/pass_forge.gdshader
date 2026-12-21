@@ -22,5 +22,5 @@ void fragment() {
 	float ch = min(e.x, e.y) - 0.03 - 0.07 * pn(px / 60.0) * (0.8 + 0.2 * sin(TIME * 2.0)) ;
 	c = mix(c, vec3(0.02, 0.006, 0.003), smoothstep(0.04, -0.02, ch) * 0.85);
 	c += vec3(1.0, 0.35, 0.06) * exp(-abs(ch - 0.015) * 90.0) * (0.35 + 0.15 * heat + 0.2 * beat * heat * 0.4) * pn(px / 14.0 + TIME);
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(world(c, UV), 1.0);
 }
