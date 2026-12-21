@@ -527,6 +527,7 @@ func _assemble(t: int) -> Dictionary:
 				elif q == "fear" and pale >= 0.5:                # (a light place goes dark and warm; red over it would be a wash)
 					m.set_shader_parameter(q, Vector4(0.80, 0.44, 0.36, 0.55))
 	_build_well(t, b)
+	_place_last(b.root)
 	b.backs = b.root.get_children().filter(func(n: Node) -> bool: return n.has_meta("back"))
 	for n: Node3D in b.backs:
 		n.set_meta("at", n.transform)
@@ -537,6 +538,36 @@ func _assemble(t: int) -> Dictionary:
 			p.remove_child(c)
 			b.waiting.append([p, c])
 	return b
+
+
+## The place's solid things are drawn after the well and the stack, which hide a good part of them.
+func _place_last(root_: Node3D) -> void:
+	for n: GeometryInstance3D in root_.find_children("*", "GeometryInstance3D", true, false):
+		var ms: Array = [n.material_override]
+		var mesh: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null)
+		if n.material_override == null and mesh:
+			for k in mesh.get_surface_count():
+				ms.append(mesh.surface_get_material(k))
+		for m: Material in ms:
+			if m == null or m.render_priority != 0:
+				continue
+			if (m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.blend_mode == BaseMaterial3D.BLEND_MODE_MIX) \
+					or (m is ShaderMaterial and m.shader and _solid(m.shader)):
+				m.render_priority = 10
+
+
+static var solids := {}            # shader: whether what it draws is solid
+static var solids_m := Mutex.new()
+
+static func _solid(s: Shader) -> bool:
+	solids_m.lock()
+	var k := s.resource_path
+	if not solids.has(k):
+		var c := s.code
+		solids[k] = not (c.contains("ALPHA") or c.contains("blend_add") or c.contains("blend_mul") or c.contains("depth_test_disabled") or c.contains("screen_tex"))
+	var r: bool = solids[k]
+	solids_m.unlock()
+	return r
 
 
 ## Into the scene, out of sight.
@@ -998,7 +1029,14 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 	q.size = Vector2(10, 20)
 	var back := MeshInstance3D.new()
 	back.mesh = q
-	built_.back = Themes.shader_mat("well_back", w)
+	# a wall in nearly every theme: what stands behind it is then not drawn (upright on a phone that is two thirds
+	# of the picture); glass where the place is meant to be seen through it
+	var glass: bool = w.base.a < 0.9
+	built_.back = Themes.shader_mat("well_glass" if glass else "well_back", w)
+	if not glass:
+		var hz: Color = tdata.get("haze", (w.base as Color).lightened(0.10)).srgb_to_linear() * (1.0 - w.base.a)
+		built_.back.set_shader_parameter("thru", Vector3(hz.r, hz.g, hz.b))
+		built_.back.render_priority = -10
 	built_.back.set_shader_parameter("pale", built_.pale)
 	built_.back.set_shader_parameter("ember", Themes.ui(theme, "hot"))
 	back.material_override = built_.back
@@ -1204,7 +1242,7 @@ func _stack(dt: float) -> void:
 		if vis.size() < bl.used:
 			vis.resize(bl.used)
 		var ease_ := 1.0 - exp(-dt * 24.0)
-		var cool := 0.0 if soft else exp(-bl.t * 5.5)          # white hot, and soon their own colours again
+		var cool := 0.0 if soft else exp(-bl.t * 8.5)          # white hot, and soon their own colours again
 		for b in bl.used:
 			if bl.state[b] == Blast.GONE:
 				continue
@@ -2197,7 +2235,10 @@ func _lights(dt: float) -> void:
 	var rs := RenderingServer
 	var e := boom_e if boom_e > 0.004 else 0.0
 	rs.global_shader_parameter_set("boom_at", Vector4(boom_w.x, boom_w.y, boom_w.z + 4.5, e))
-	rs.global_shader_parameter_set("boom_col", Vector4(boom_c4.r, boom_c4.g, boom_c4.b, 1.0))
+	# its first light is the fire's colour; then it is only light, so that what it falls on has its own colours
+	var bw := boom_c4.get_luminance() * 1.15 + 0.10
+	var bc := boom_c4.lerp(Color(bw * 1.04, bw, bw * 0.94), smoothstep(0.04, 0.26, World.boom_t))
+	rs.global_shader_parameter_set("boom_col", Vector4(bc.r, bc.g, bc.b, 1.0))
 	var s := _screen(boom_w)
 	rs.global_shader_parameter_set("boom_uv", Vector4(s.x, s.y, boom_r, (boom_room if boom_room > 0.004 else 0.0) * lerpf(0.35, 1.0, flash_m)))
 	var c := pal[clampi(ses.game.cur, 0, 6)] if ses.game.cur >= 0 else Color.BLACK

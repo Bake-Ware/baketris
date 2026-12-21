@@ -92,12 +92,14 @@ float well_far(vec2 uv) {
 vec3 world(vec3 c, vec2 uv) {
 	float d = well_far(uv);
 	float out_ = smoothstep(0.18, 0.55, d);                        // (its frame and the meter are its own)
-	if (nwells == 0) {
+	if (out_ > 0.0 && nwells == 0) {
 		out_ *= 1.0 - in_plates(uv);
 		vec2 a = uv - meter.xy, b = meter.zw - meter.xy;               // the meter
 		float at = clamp(a.y / min(b.y, -0.0001), 0.0, 1.0);
 		out_ *= 1.0 - smoothstep(meter_w * 1.25, meter_w * 0.95, abs(a.x - b.x * at)) * step(meter.w, uv.y) * step(uv.y, meter.y);
 	}
+	if (out_ <= 0.0) c *= 1.0 - 0.30 * mood.z * step(0.0, d);     // (the well and the plates, more than half of an upright phone: no more than this)
+	else {
 	vec3 w = c;
 	float near = exp(-max(d, 0.0) / 4.2);
 	float l = lum(w);
@@ -121,6 +123,7 @@ vec3 world(vec3 c, vec2 uv) {
 	w *= 1.0 - 0.62 * mood.z;
 	w *= 1.0 + 0.16 * mood.w;
 	c = mix(c * (1.0 - 0.30 * mood.z * step(0.0, d)), w, out_);
+	}
 	if (boom_uv.w > 0.0) {                                       // the light of a blast, on everything
 		vec2 z = max(well.zw - well.xy, vec2(0.0001));
 		vec2 e = (uv - boom_uv.xy) * vec2(10.1, 20.6) / z * (nwells > 0 ? 0.4 : 1.0);
