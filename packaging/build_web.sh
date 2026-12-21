@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the browser version into dist/web (OUT=... for elsewhere): served at /play/.
 #   packaging/build_web.sh
+#   NEXT=1 packaging/build_web.sh   a preview: the feature "next" (see tools/preview.sh), its own saves and cache
 # What it makes:
 #   index.html                      the page (web/shell.html), not to be cached long
 #   baketris-<hash>.js/.wasm/.pck   the engine and the core (code, pictures, common sounds, the
@@ -42,6 +43,8 @@ head2 = re.sub(r'^exclude_filter="(.*)"$', lambda q: 'exclude_filter="%s,%s"' % 
 head2 = re.sub(r'^include_filter="(.*)"$', lambda q: 'include_filter="%s"' % ",".join(x for x in [q.group(1), "web/packs.json,web/theme_shaders.json"] if x), head2, flags=re.M)
 if "include_filter=" not in head2:
     head2 += '\ninclude_filter="web/packs.json,web/theme_shaders.json"'
+if os.environ.get("NEXT"):
+    head2 = head2.replace('custom_features=""', 'custom_features="next"')
 assert head2 != head
 s = s.replace(head, head2, 1)
 if os.environ.get("THREADS") == "1":
@@ -52,6 +55,11 @@ PY
 restore
 trap - EXIT
 [ -s "$B/index.wasm" ] && [ -s "$B/index.pck" ] || { echo "build_web: the export failed" >&2; exit 1; }
+
+if [ -n "${NEXT:-}" ]; then
+    sed -i -e "s/const NEXT = '';/const NEXT = '-next';/" -e "s/<title>Baketris</<title>Baketris Next</" "$B/index.html"
+    grep -q "const NEXT = '-next'" "$B/index.html" || { echo "build_web: the shell has no NEXT" >&2; exit 1; }
+fi
 
 # names that change with what is in them
 H=$(cat "$B/index.js" "$B/index.wasm" "$B/index.pck" | sha256sum | cut -c1-10)

@@ -11,10 +11,13 @@ config_version=5
 [application]
 
 config/name="Baketris"
-config/version="1.8.1"
+config/name.next="Baketris Next"
+config/version="1.9.0"
+config/version.next="1.9.0-preview1"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="baketris"
+config/custom_user_dir_name.next="baketris-next"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.02, 0.02, 0.03, 1)

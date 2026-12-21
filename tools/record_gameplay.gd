@@ -3,13 +3,14 @@ extends SceneTree
 ## engine's own sound in sync). The CPU (BRUTAL) plays; the board and the queue are set up so a
 ## short loop holds the things worth showing. It prints the frame of every event (EVENT lines) so
 ## the right stretch can be cut out. Run it on a headless compositor at a phone's size:
-##   RES=1080x2400 tools/record.sh SCENE            (SCENE: hero, clip:THEME, table)
+##   RES=1080x2400 tools/record.sh SCENE            (SCENE: hero, clip:THEME, tour:THEME,THEME,..., table)
 ##   godot --path . --write-movie OUT.avi --fixed-fps 60 -s tools/record_gameplay.gd -- --fresh --nofocus SCENE SECONDS
 
 var main: Node
 var f := 0                       # frames since the scene began (after the themes are warm)
 var cpu: Cpu
 var cpus := {}
+var packer: RefCounted = load("res://tests/packer.gd").new()
 
 func frames(n: int) -> void:
 	for k in n:
@@ -41,6 +42,8 @@ func _initialize() -> void:
 			themes = [Themes.NAMES.find("STORM")]
 		_:
 			themes = [Themes.NAMES.find(scene.substr(5))]
+	if scene.begins_with("tour:"):
+		themes = Array(scene.substr(5).replace("_", " ").split(",")).map(func(n: String) -> int: return Themes.NAMES.find(n))
 	for t: int in themes:                                   # everything warm first (the start is cut off)
 		main.set_theme_now(t)
 		await frames(90)
@@ -51,20 +54,18 @@ func _initialize() -> void:
 	if scene == "table":
 		await table(secs)
 	else:
-		await single(themes, secs, scene == "hero")
+		await single(themes, secs, scene == "hero" or themes.size() > 1)
 	quit()
 
-func fill(g: Rules, ready_rows: int, more: int, seed_: int) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = seed_
-	g.grid.fill(0)
-	for row in ready_rows:                                  # full but for the right-hand column
+func fill(st: Rules, ready_rows: int, more: int, seed_: int) -> void:
+	var g: PackedByteArray = packer.packed(ready_rows + more, seed_, 9)      # real pieces, the right-hand column open
+	for row in ready_rows:                                  # these rows whole but for it
 		for c in 9:
-			g.grid[row * 10 + c] = 1 + r.randi() % 7
-	for row in range(ready_rows, ready_rows + more):        # a ragged top over them
-		for c in 9:
-			if r.randf() < 0.75 - (row - ready_rows) * 0.2:
-				g.grid[row * 10 + c] = 1 + r.randi() % 7
+			if g[row * 10 + c] == 0:
+				g[row * 10 + c] = g[row * 10 + c - 1] if c > 0 else 1
+	st.grid = g
+	if st == main.ses.game and main.view.table_draw == null:
+		main.view.joins.put(g, packer.ids[[ready_rows + more, seed_, 9]])
 
 func single(themes: Array, secs: float, hero: bool) -> void:
 	main.start_game(Rules.BAKETRIS)
@@ -85,7 +86,9 @@ func single(themes: Array, secs: float, hero: bool) -> void:
 	ses.smashed.connect(func(_i: Dictionary) -> void: event("smash"))
 	ses.overdrive_entered.connect(func(_x: bool) -> void: event("overdrive"))
 	var last_piece := -1
-	var morphs := [] if not hero else [[int(secs * 60 * 0.36), themes[1]], [int(secs * 60 * 0.72), themes[2]]]
+	var morphs := []
+	for k in range(1, themes.size()):
+		morphs.append([int(secs * 60 * k * (0.36 if themes.size() == 3 else 1.0 / themes.size())), themes[k]])
 	var was_morph := false
 	while f < int(secs * 60):
 		if main.state != main.PLAY:

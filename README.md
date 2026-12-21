@@ -92,6 +92,10 @@ clears lines, and the music plays); the wizard's MUSIC and THEME show and play o
 **Starting a game.** MODE, its options (Marathon: start level), MUSIC, THEME, play. What the cursor is on is picked,
 heard and shown; A goes on, B goes back, START plays at once with what is picked, Y opens the settings. It remembers.
 
+**Settings worth knowing.** SCREEN SHAKE and REDUCE FLASHES calm the blasts. BENCHMARK plays a fixed run of about a minute
+through several themes and shows the frame rate, the slowest 1%, the GPU's time and the render scale; the same is written
+to `benchmark.txt` in the game's user folder.
+
 ## Players at one table
 
 VERSUS and SCORE ATTACK go MODE, PLAYERS, MUSIC, THEME. On PLAYERS the controller that got there is P1 (on the Deck,
@@ -159,7 +163,7 @@ Menus: tap what you want (a second tap on a song or a theme goes on), swipe side
 or tap the buttons along the bottom. A Bluetooth pad works as on the Deck.
 
 Upright, the well fills the height with the hold and next over it; on its side it is laid out as on the Deck (SCREEN:
-PORTRAIT, LANDSCAPE, AUTO). The phone's own settings: GRAPHICS (FULL; LIGHT has no shadows or MSAA, fewer particles and
+PORTRAIT, LANDSCAPE, AUTO). CAMERA TILT lets the view lean a little with the phone. The phone's own settings: GRAPHICS (FULL; LIGHT has no shadows or MSAA, fewer particles and
 the nine heaviest full-screen passes off), RENDER SCALE (AUTO picks by the frame times, or 50-100 %), FRAME RATE (60, or
 90 and 120 when the screen offers them), HAPTICS. The first start prepares the themes' shaders in the menu (a bar shows how
 far; SKIP leaves it for later). VERSUS and SCORE ATTACK work against CPUs by touch; more people play on the same screen (◂ ▸ on a
@@ -182,7 +186,10 @@ Sixty-five, each with its own blocks, surroundings, full-screen pass, sounds and
 | SEASONS | CHRISTMAS, HALLOWEEN, NEW YEAR, LUNAR NEW YEAR, SUMMER |
 
 All original: eras, materials and genres, not anybody's brands, characters or pictures. In the THEME step L1 and R1 change
-the group (favourites, all, the groups, the cycle), X marks a favourite.
+the group (favourites, all, the groups, the cycle), X marks a favourite (by touch: the star on its picture).
+
+Blocks join in one of three ways, one a theme (`view/joins.gd`): they melt into their own colour, or a piece stays one
+solid piece until something cuts it, or they are single squares. A blast always breaks them into single squares.
 
 **THEME CYCLE**: OFF (the picked theme), EACH GAME, EVERY 10 LINES (the default, in SHUFFLE order, since 1.6.1); FROM all of them, the favourites or a group; IN ORDER
 or SHUFFLE. A theme is loaded when it is wanted (a cycle's next one ahead of time), four stay in memory. One turns into the
@@ -249,6 +256,7 @@ The download page is `site/` (`python3 site/build.py`), its clips recorded from 
   for tables `seat.gd` (a player), `table.gd` (the match's wells and the blasts between them), `table_blast.gd` (their
   physics, all wells in one space), `cpu.gd` (the CPU levels). `multi.gd`: the join screen, the match, the pads, the HUD.
 - `view/`: `board_view.gd`, `table_draw.gd` (a table's wells), `themes.gd` (the table), `themes_more.gd`, `themes_new.gd`, `themes_b1.gd` to `themes_b9.gd` (five each), `kit.gd`, `block_mesh.gd`,
+  `joins.gd` (how blocks join), `act.gd` (what a place does about the game),
   the shaders (`block_*`, `back_*`, `pass_*`; `morph.gdshader`). `ui/`: the HUD and menus. `audio/`: sound.
 - Renderer: Godot's Mobile (Vulkan), 2x MSAA, one shadowed sun, glow.
 

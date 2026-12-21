@@ -37,7 +37,15 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 //  - the first tap: sound unlocked (Safari wants it in the tap itself), the whole screen asked for on
 //    a phone or tablet, the screen kept awake while a game is on (bkScreen.keep, from the game).
 (function () {
-	const CACHE = 'baketris-packs-1';
+	const NEXT = '';                      // a preview's build puts its own name here (packaging/build_web.sh, NEXT=1)
+	const CACHE = 'baketris' + NEXT + '-packs-1';
+	// a preview shares its address (its origin) with the live game: the saves (the engine's IndexedDB) go in
+	// a database of its own
+	if (NEXT) {
+		const open = IDBFactory.prototype.open, drop = IDBFactory.prototype.deleteDatabase;
+		IDBFactory.prototype.open = function (n, ...v) { return open.call(this, 'baketris' + NEXT + ':' + n, ...v); };
+		IDBFactory.prototype.deleteDatabase = function (n) { return drop.call(this, 'baketris' + NEXT + ':' + n); };
+	}
 	const MAX_AT_ONCE = 3;
 	const st = {}, bytes = {}, queue = [];
 	let running = 0;

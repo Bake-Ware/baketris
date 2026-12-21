@@ -17,8 +17,32 @@ func files(dir: String, ends: Array) -> PackedStringArray:
 
 func _initialize() -> void:
 	lint()
+	shared()
 	await ticks()
 	quit(TestLib.done("clock"))
+
+
+## Three themes put together at once that want the same shader all get it (1.8.1 told only one of them, and
+## the game stood still for good when the others' turn came).
+func shared() -> void:
+	Themes.shaders.erase("dust")
+	var got := [null, null, null]
+	var ids := []
+	for i in 3:
+		ids.append(WorkerThreadPool.add_task(func() -> void: got[i] = Themes.shader("dust")))
+	OS.delay_msec(30)
+	var until := Time.get_ticks_msec() + 3000
+	var in_ := func() -> int: return ids.filter(func(k: int) -> bool: return WorkerThreadPool.is_task_completed(k)).size()
+	while in_.call() < 3 and Time.get_ticks_msec() < until:
+		var ask := Themes.next_asked()
+		if ask != "":
+			Themes.give(ask)
+		OS.delay_msec(1)
+	TestLib.eq(in_.call(), 3, "three that want one shader all get it")
+	Themes.giving_up = true                                  # (whoever still waits is let go)
+	for k: int in ids:
+		WorkerThreadPool.wait_for_task_completion(k)
+	Themes.giving_up = false
 
 
 func lint() -> void:

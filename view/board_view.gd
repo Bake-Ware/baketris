@@ -766,6 +766,7 @@ func prepare(t: int) -> void:
 			var ask := Themes.next_asked()
 			if ask != "":
 				Themes.give(ask)
+			RenderingServer.force_sync()                      # (it may be waiting on the renderer, too)
 			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(tasks[t])
 		tasks.erase(t)
@@ -2033,8 +2034,6 @@ func reset_fx() -> void:
 
 func _exit_tree() -> void:
 	Themes.giving_up = true
-	for k in 32:
-		Themes.answered.post()
 	for t: int in tasks:
 		# a theme still being put together may be waiting on the renderer, which only the main thread
 		# serves: keep serving it while waiting (blocking outright here could hang the quit for good)

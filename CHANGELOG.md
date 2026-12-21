@@ -1,5 +1,31 @@
 # Changes
 
+## 1.9.0
+
+The look and the speed of it, all through. The rules, the scoring, the timing and the controls are as they were.
+
+- **Blocks that belong together.** Every theme joins its blocks in one of three ways: a landed piece melts into its own
+  colour (molten metal, sand, hedges, clay), or stays one solid piece until something cuts it (a car part, a cake, a
+  wrapped present), or is four squares, as before. Blocks that touch darken where they meet, what is on top catches the
+  light, and a cut face shows its inside. Whatever explodes still breaks into single squares, always.
+- **Clears made of the material.** Ice cracks, sand pours away, paper burns, a screen blanks out: fifteen ways to go.
+- **The blast.** A held breath, then light that floods the place, blocks white-hot that cool to their own colour as they
+  fly, dust, and a scorched wall that fades. The OVERDRIVE smash is its own thing now: a pillar of fire.
+- **The well comes first.** The scenery is drawn back behind it in all 65 themes; the ghost and the seven colours are
+  easier to tell; score, hold and next stand on ten kinds of plate (stamped steel, a printed ticket, tubes, chalk...), with
+  numbers that move the way that thing would.
+- **Places that know a game is on**: they answer to energy, level, danger and blasts. Thirteen are remade: GARAGE, DESERT,
+  GARDEN, FORGE, GLACIER, KAIJU, STORM, COSMOS, PAPER, BAKERY, RETROWAVE, BLACK SUN and CHRISTMAS.
+- **Backgrounds no longer race.** In most themes the scenery could suddenly run many times too fast when the energy went
+  up or down, the more so the longer the game had been open. It keeps its pace now.
+- The theme step is a wall of pictures. GAME OVER draws the game you played as a skyline. By touch the menus have buttons
+  of their own, and a star on every theme for the favourites.
+- The camera leans with the piece, the stack and (on a phone) the hand: CAMERA TILT turns the phone's part off.
+- New settings: REDUCE FLASHES, and BENCHMARK, a run of about a minute through several themes whose result stays on the
+  screen (and in `benchmark.txt` in the game's user folder). RENDER SCALE's AUTO works in finer steps.
+- The game could stand still for good when two themes were being made ready at once; fixed.
+- Lighter to draw, in most themes by a good deal.
+
 ## 1.8.1
 
 - **Grab the piece by touch.** Hold a finger on the falling piece (or drag from it) and it goes where you take it:

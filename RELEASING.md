@@ -16,6 +16,14 @@ name, and the Android version code (`major * 10000 + minor * 100 + patch`: 1.7.0
    `ios-unsigned.ipa`, see below). A tag that does not match `project.godot` fails the build.
 5. The download page (`site/`) points at the new files: copy them to the server beside it.
 
+## A preview
+
+`tools/preview.sh` builds a Deck archive, an APK and a browser version into `dist/next/` that install **beside** the
+released game: "Baketris Next", `systems.bake.baketris3d.next`, `~/Games/BaketrisNext`, its own saves (`baketris-next`; in a
+browser its own database and cache, so it can be served from the same address, say at `/next/`). The builds carry the
+feature `next`; the `.next` lines in `project.godot` are its name, version and user folder, and do nothing in any other
+build.
+
 CI (`.github/workflows/ci.yml`) runs `tools/test.sh` on every push.
 
 ## Secrets

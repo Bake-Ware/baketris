@@ -328,7 +328,6 @@ static func block_mesh(t: int) -> ArrayMesh:
 static var shaders := {}
 static var asked: Array[String] = []
 static var ask_m := Mutex.new()
-static var answered := Semaphore.new()
 static var giving_up := false
 
 
@@ -340,32 +339,25 @@ static func shader(path: String) -> Shader:
 		return s
 	if OS.get_thread_caller_id() == OS.get_main_thread_id():
 		return give(path)
-	ask_m.lock()
-	if not asked.has(path):
-		asked.append(path)
-	ask_m.unlock()
-	while true:
-		if giving_up:                        # quitting: never wait again (the posts left for that run out)
-			return null
-		answered.wait()
-		ask_m.lock()
+	while not giving_up:                     # (quitting: never wait again)
+		ask_m.lock()                         # asked for again each time round: it may have been let go of meanwhile
 		s = shaders.get(path)
+		if s == null and not asked.has(path):
+			asked.append(path)
 		ask_m.unlock()
-		if s or giving_up:
+		if s:
 			return s
-		answered.post()                      # for another worker: pass it on
-		OS.delay_msec(4)
+		OS.delay_msec(1)
 	return null
 
 
-## Loads one (main thread) and tells whoever waits.
+## Loads one (main thread), for whoever waits.
 static func give(path: String) -> Shader:
 	var s: Shader = load("res://view/shaders/%s.gdshader" % path)
 	ask_m.lock()
 	shaders[path] = s
 	asked.erase(path)
 	ask_m.unlock()
-	answered.post()
 	return s
 
 
