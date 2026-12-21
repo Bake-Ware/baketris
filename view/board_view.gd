@@ -88,6 +88,9 @@ var safe_px := Rect2()                 # the part of the screen out of the notch
 var heat_over := -1                    # a table's: the hottest player's step (not ses's)
 var armed_over := false
 var show_ghost := true
+var grab_k := 0.0                     # a finger holds the piece (touch): it lifts, its outline glows behind it
+const LIFT := 0.5
+const HALO := 1.26
 var show_piece := true
 var shake_m := 1.0
 var post: ShaderMaterial
@@ -1177,6 +1180,16 @@ func _cells(mm: MultiMesh, n: int, t: int, r: int, at: Vector3, scl: float, dim 
 	return n
 
 
+## A held piece's outline: the ghost's (the theme's own) a size bigger, behind the lifted blocks.
+func halo(mm: MultiMesh, n: int, t: int, r: int, at: Vector3, k: float) -> int:
+	var cl: PackedInt32Array = Rules.CELLS[t][r]
+	var c := pal[t] * (1.6 + 0.3 * sin(time * 9.0))
+	for j in range(0, 8, 2):
+		_put(mm, n, Transform3D(Basis().scaled(Vector3.ONE * lerpf(1.0, HALO, k)), at + Vector3(cl[j], -cl[j + 1], 0)), c, 0.37 + j * 0.11)
+		n += 1
+	return n
+
+
 ## A piece shown beside the well, centred on at. charged: a banked OVERDRIVE is on it (the hold slot's):
 ## it shakes, flickers bright, and the arcs crackle over it.
 func _mini(mm: MultiMesh, n: int, t: int, at: Vector3, scl: float, dim := 1.0, charged := false) -> int:
@@ -1265,7 +1278,8 @@ func _piece(dt: float, playing: bool) -> void:
 		pvis = pvis.lerp(want, 1.0 - exp(-dt * 45.0))
 		if pvis.distance_to(want) > 3.0:
 			pvis = want
-		n = _cells(mm, n, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, 0), 1.0)
+		grab_k = move_toward(grab_k, 1.0 if ses.grabbed else 0.0, dt * 9.0)
+		n = _cells(mm, n, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, LIFT * grab_k), 1.0, 1.0 + 0.3 * grab_k)
 		if playing:
 			var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
 			if ses.armed():
@@ -1295,6 +1309,9 @@ func _piece(dt: float, playing: bool) -> void:
 				if gy != g.py:
 					_cells(gm, 0, g.cur, g.rot, Vector3(g.px + 0.5 - 5.0, gy + 0.5, 0), 1.0)
 					gm.visible_instance_count = 4
+			if grab_k > 0.05:
+				var ng := gm.visible_instance_count
+				gm.visible_instance_count = halo(gm, ng, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, 0.05), grab_k)
 	if not dive.is_empty():
 		n = _cells(mm, n, dive.type, dive.rot, Vector3(dive.x + 0.5 - 5.0, dive.y + 0.5, 0), 1.0)
 	_count(mm, n)

@@ -1,7 +1,9 @@
 extends SceneTree
 ## Touch, through the engine's own touch events: in play the piece follows the finger, a tap
-## turns it, a quick swipe down drops and up holds, a slow drag down does nothing, a flick
-## straight after a sideways move does not drop; a tap over the well pauses; the on-screen pad;
+## turns it, a quick swipe down drops and up holds, a slow drag down lets it down (the soft drop),
+## a flick straight after a sideways move does not drop; a tap over the well pauses; the on-screen pad;
+## the piece grabbed (held, or dragged from it) and taken sideways and down, never up nor through
+## anything, let go where it is; at a table two fingers on two wells;
 ## the menus by tapping what is drawn, swiping the theme tabs, dragging a list; the back gesture.
 ##   godot --headless --fixed-fps 60 --path . -s tests/test_touch.gd -- --touch
 
@@ -60,6 +62,7 @@ func _initialize() -> void:
 	await menus()
 	await versus()
 	await upright()
+	await grabbing()
 	if main.phone():
 		await graphics()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
@@ -94,8 +97,9 @@ func play() -> void:
 	await tap(c)
 	TestLib.ok(g.rot == (r + 1) % 4 or (g.cur == Rules.O and t.log_[-1] == "cw"), "a tap turns it")
 	var n := g.pieces
+	var y := g.py
 	await stroke(c, c + Vector2(0, 220 * t.dp), 6, 1400)
-	TestLib.eq(g.pieces, n, "a slow drag down drops nothing")
+	TestLib.ok(g.pieces == n and (g.py <= y - mini(int(220 * t.dp / cell()) - 1, 5) or g.py == g.ghost_y()), "a slow drag down lets it down with the finger, no drop (%d rows)" % [y - g.py])
 	await frames(4)
 	n = g.pieces
 	await stroke(c, c + Vector2(0, 90 * t.dp), 3, 60)
@@ -125,7 +129,7 @@ func play() -> void:
 	await stroke(c, c - Vector2(0, 90 * t.dp), 3, 60)
 	TestLib.ok(ses.bank and not ses.energy.full, "a swipe up at a full meter banks the OVERDRIVE in the hold slot")
 	await frames(12)
-	await tap(Vector2(c.x, t._top_y() - 20))
+	await tap(Vector2(c.x - cell() * 4.0, t._top_y() - 20))       # (over the well, beside where a piece comes in)
 	TestLib.eq(main.state, main.PAUSE, "a tap over the well pauses")
 	var hits: Array = main.ui.hits.filter(func(h: Array) -> bool: return h[1] == "item" and h[2] == 0)
 	TestLib.ok(not hits.is_empty(), "RESUME can be tapped")
@@ -336,11 +340,285 @@ func versus() -> void:
 	var c: Vector2 = main.view.on_screen(main.view.table_draw.origins[0] + Vector3(0, 8, 0))
 	await stroke(c, c + Vector2(t._cell() * 2.0 + t.DEAD_DP * t.dp, 0), 5, 100)
 	TestLib.eq(g.px, x + 2, "dragging moves P1's piece %s %s %s" % [t.log_.slice(-4), t.ptrs, [me.running, me.busy(), g.active(), g.cur, m.state, main.state]])
-	await tap(Vector2(c.x, t._top_y() - 10))
+	var top := Vector2(c.x - t._cell() * 4.0, t._top_y() - 10)
+	await tap(top)
 	TestLib.eq(m.state, Multi.PAUSE, "a tap at the top pauses")
 	p = hit_of("item", 0)
 	await tap(p)
 	TestLib.eq(m.state, Multi.READY, "RESUME by touch")
 	m.leave()
 	main.go_menu()
+	await frames(3)
+
+
+# -- grabbing the piece ------------------------------------------------------------------------
+## The middle of the piece's blocks on the screen.
+func piece_pt(s: Variant) -> Vector2:
+	var g: Rules = s.game
+	var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
+	var o: Vector3 = t._origin(s)
+	var a := Vector2.ZERO
+	for k in range(0, 8, 2):
+		a += main.view.on_screen(o + Vector3(g.px + cl[k] - 4.5, g.py - cl[k + 1] + 0.5, 0)) / 4.0
+	return a
+
+## A finger put down and kept still past the hold time (real time: the timer is in it).
+func hold_at(i: int, p: Vector2) -> void:
+	await touch(i, p, true)
+	OS.delay_msec(int(Touch.HOLD_MS) + 40)
+	await frames(2)
+
+func fresh() -> Rules:
+	var g: Rules = main.ses.game
+	for k in 120:
+		if main.ses.can_play() and g.cur >= 0 and g.cur != Rules.O and g.py >= 17:
+			break
+		if g.cur == Rules.O and main.ses.can_play():
+			main.ses.drop()                              # (an O does not turn: the next one)
+		await frames(1)
+	return g
+
+## A phone's screen (1080x2400 at 440 dpi): the grab, the follow, the soft drop, the flick, a table's two fingers.
+func grabbing() -> void:
+	var w := root.get_window()
+	var was := w.size
+	w.size = Vector2i(1080, 2400)
+	await frames(3)
+	main._orient()
+	await frames(2)
+	t._measure()
+	t.dp = 440.0 / 160.0 * root.get_visible_rect().size.x / float(w.size.x)     # (headless says 96 dpi)
+	main.settings.touch_pad = false
+	main.settings.mode = Rules.MARATHON
+	main.settings.start_level = 1
+	main.settings.energy = true
+	main.start_game(Rules.MARATHON)
+	main.ready_t = 0
+	main.view.menu_k = 0.0
+	main.view.menu_to = 0.0
+	await frames(4)
+	var ses: Session = main.ses
+	var g := await fresh()
+	var c := cell()
+	var px_per_ui := float(w.size.x) / root.get_visible_rect().size.x
+	var mm := c * px_per_ui / 440.0 * 25.4
+	var reach := c * 0.5 + maxf(Touch.GRAB_DP * t.dp, Touch.GRAB_CELL * c)
+	print("touch: at 1080x2400, 440 dpi: a block %.0f px = %.1f dp = %.1f mm; the grab reaches %.1f mm from a block's middle (a block's own half: %.1f mm)"
+		% [c * px_per_ui, c / t.dp, mm, reach * px_per_ui / 440.0 * 25.4, mm * 0.5])
+	TestLib.ok(main.view.portrait, "(upright, 1080x2400)")
+	# a tap on the piece still turns it
+	var r := g.rot
+	var n_log := t.log_.size()
+	await tap(piece_pt(ses))
+	TestLib.ok(g.rot == (r + 1) % 4 and not t.log_.slice(n_log).has("grab"), "a tap on the piece turns it, no grab")
+	# a piece up in the strip over the well (turned as it came in): a finger on its blocks takes it
+	g.cur = Rules.I; g.rot = 0; g.px = 3; g.py = 22      # (its blocks a row over the top: as one turned as it comes in)
+	await frames(1)
+	var ip := piece_pt(ses)
+	TestLib.ok(ip.y < t._top_y(), "(the I up over the well's top)")
+	await touch(0, ip, true)
+	TestLib.ok(t.ptrs.has(0) and main.state == main.PLAY, "a finger on a piece up over the well: the piece, not the pause")
+	await touch(0, ip, false)
+	await frames(2)
+	for rr in 4:
+		g.cur = Rules.T; g.rot = 0; g.px = 3; g.py = 20
+		for k in rr:
+			g.rotate(1)
+		await frames(1)
+		ip = piece_pt(ses)
+		await touch(0, ip, true)
+		TestLib.ok(t.ptrs.has(0) and main.state == main.PLAY, "a T turned %d times as it comes in (py %d): a finger on its middle takes it (%.0f, the top %.0f)" % [rr, g.py, ip.y, t._top_y()])
+		await touch(0, ip, false)
+		if main.state == main.PAUSE:
+			main.resume_game()
+			main.ready_t = 0
+		await frames(2)
+	# held still: grabbed, then sideways and down with the finger, never up
+	g = await fresh()
+	var p := piece_pt(ses)
+	var x := g.px
+	var y := g.py
+	await hold_at(0, p)
+	TestLib.ok(ses.grabbed and t.log_[-1] == "grab", "a finger kept on the piece grabs it")
+	TestLib.eq([g.px, g.py, g.rot], [x, g.py, g.rot], "(and moves nothing yet)")
+	for k in 4:
+		await drag(0, p + Vector2(c * 2.0 * (k + 1) / 4.0, 0))
+	TestLib.eq(g.px, x + 2, "held: two blocks to the right, two columns")
+	var y1 := g.py
+	for k in 5:
+		await drag(0, p + Vector2(c * 2.0, c * 5.0 * (k + 1) / 5.0))
+	TestLib.ok(g.py <= y - 5 and g.py <= y1, "and five blocks down: five rows down at least (%d to %d)" % [y, g.py])
+	var y2 := g.py
+	for k in 3:
+		await drag(0, p + Vector2(c * 2.0, c * (5.0 - k - 1)))
+	TestLib.ok(g.py <= y2, "back up: it never goes up (%d, %d)" % [y2, g.py])
+	TestLib.ok(g.active() and g.fits(g.cur, g.rot, g.px, g.py), "(in play, in a place it fits)")
+	# far to the left: the wall stops it
+	for k in 6:
+		await drag(0, p + Vector2(-c * 9.0 * (k + 1) / 6.0, c * 2.0))
+	var lo := 10
+	var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
+	for k in range(0, 8, 2):
+		lo = mini(lo, g.px + cl[k])
+	TestLib.ok(lo == 0 and g.fits(g.cur, g.rot, g.px, g.py), "past the wall: against it, not through (%d)" % lo)
+	var n := g.pieces
+	var at_y := g.py
+	var smashes := ses.smashes
+	await touch(0, p + Vector2(-c * 9.0, c * 2.0), false)
+	await frames(2)
+	TestLib.ok(not ses.grabbed and g.pieces == n and g.py >= at_y - 1, "let go: it stays where it is, no drop")
+	await frames(90)
+	TestLib.ok(g.pieces > n or g.py < at_y, "and falls on from there (%d to %d)" % [at_y, g.py])
+	TestLib.eq(ses.smashes, smashes, "(no smash)")
+	# the stack stops it: a wall of blocks to the right
+	g = await fresh()
+	for row in 12:
+		for col in [7, 8, 9]:
+			g.grid[row * Rules.W + col] = 1
+	main.view.dirty = true
+	await frames(2)
+	p = piece_pt(ses)
+	x = g.px
+	await hold_at(0, p)
+	for k in 8:
+		await drag(0, p + Vector2(c * 7.0 * (k + 1) / 8.0, c * 3.0 * (k + 1) / 8.0))
+	TestLib.ok(g.px > x and g.fits(g.cur, g.rot, g.px, g.py), "into the stack's side: as far as it fits, not through (%d to %d)" % [x, g.px])
+	for k in 10:
+		await drag(0, p + Vector2(c * 7.0, c * (3.0 + 2.0 * (k + 1))))
+	TestLib.ok(g.fits(g.cur, g.rot, g.px, g.py) and (g.py == g.ghost_y() or g.pieces != n), "down onto the stack: on it, not through")
+	# on the ground, wiggled: the lock delay's resets run out, it locks (not stallable)
+	n = g.pieces
+	var frames_n := 0
+	for k in 240:
+		if g.pieces != n:
+			break
+		await drag(0, p + Vector2(c * (6.0 if k % 2 == 0 else 5.0), c * 23.0))
+		frames_n += 1
+	TestLib.ok(g.pieces != n and frames_n < 150, "held on the ground and wiggled: it still locks (after %d frames)" % frames_n)
+	var nx := g.px
+	await drag(0, p + Vector2(-c * 2.0, c * 20.0))
+	await frames(2)
+	TestLib.eq(g.px, nx, "the finger that held the locked piece does not take the next one")
+	await touch(0, p, false)
+	g.reset(Rules.MARATHON, 7)
+	g.next_piece()
+	main.view.dirty = true
+	await frames(2)
+	# dragged from the piece: grabbed at once, sideways
+	g = await fresh()
+	p = piece_pt(ses)
+	x = g.px
+	await touch(0, p, true)
+	for k in 3:
+		await drag(0, p + Vector2(c * 1.0 * (k + 1) / 3.0, 0))
+	TestLib.ok(ses.grabbed and g.px == x + 1, "a drag from the piece grabs it at once (no wait)")
+	await touch(0, p + Vector2(c, 0), false)
+	# a drag down from the piece, at a walk: grabbed, down with the finger, no drop
+	g = await fresh()
+	p = piece_pt(ses)
+	n = g.pieces
+	y = g.py
+	await touch(0, p, true)
+	for k in 8:
+		OS.delay_msec(40)
+		await drag(0, p + Vector2(0, c * 4.0 * (k + 1) / 8.0))
+	TestLib.ok(ses.grabbed and g.pieces == n and g.py <= y - 3, "dragged down from the piece: grabbed, down 4 (%d to %d), not dropped" % [y, g.py])
+	await touch(0, p + Vector2(0, c * 4.0), false)
+	# a flick down from the piece: still the hard drop
+	g = await fresh()
+	p = piece_pt(ses)
+	n = g.pieces
+	await stroke(p, p + Vector2(0, 110 * t.dp), 3, 45)
+	await frames(3)
+	TestLib.ok(g.pieces == n + 1 and t.log_.has("hard") and not ses.grabbed, "a flick down from the piece: the hard drop")
+	# an armed piece taken down to the floor: no smash
+	g = await fresh()
+	ses.energy.e = 0.99
+	ses.energy.gain(0.5)
+	await frames(2)
+	main.settings.smash_all = true                       # (MARATHON: the smash on all the same)
+	TestLib.ok(ses.armed(), "(armed)")
+	smashes = ses.smashes
+	n = g.pieces
+	p = piece_pt(ses)
+	await hold_at(0, p)
+	for k in 10:
+		await drag(0, p + Vector2(0, c * 2.5 * (k + 1)))
+	await touch(0, p + Vector2(0, c * 25.0), false)
+	await frames(60)
+	TestLib.ok(ses.smashes == smashes and g.pieces == n + 1, "an armed piece dragged to the floor: it locks, no smash (%d)" % (ses.smashes - smashes))
+	main.settings.smash_all = false
+	# a slow drag down away from the piece: the soft drop
+	g = await fresh()
+	y = g.py
+	var side := Vector2(main.view.on_screen(Vector3(-4.0, 8, 0)).x, main.view.on_screen(Vector3(0, 10, 0)).y)
+	await touch(0, side, true)
+	for k in 10:
+		OS.delay_msec(60)
+		await drag(0, side + Vector2(0, c * 4.0 * (k + 1) / 10.0))
+	TestLib.ok(not ses.grabbed and g.py <= y - 3, "a slow drag down anywhere: the soft drop (%d to %d)" % [y, g.py])
+	await touch(0, side + Vector2(0, c * 4.0), false)
+	main.go_menu()
+	await frames(3)
+	await two_wells()
+	w.size = was
+	await frames(3)
+	main._orient()
+	await frames(2)
+	t._measure()
+
+## A table of two on one screen: P1 the finger, P2 TOUCH too; a finger on each well, each its own piece.
+func two_wells() -> void:
+	var m: Multi = main.multi
+	var p: Variant = hit_of("item", main.MENU_ITEMS.find("VERSUS"))
+	await tap(p)
+	TestLib.eq(main.step, main.STEP_PLAYERS, "(the join screen)")
+	await frames(1)
+	var k := 0
+	while not (m.slots[1].kind == Multi.HUMAN and Touch.is_touch(m.slots[1].device)) and k < 8:
+		p = hit_of("ladj", [1, -1])
+		await tap(p)
+		k += 1
+	TestLib.ok(m.slots[1].kind == Multi.HUMAN and m.slots[1].device != Touch.DEVICE and Touch.is_touch(m.slots[1].device), "◂ on P2: TOUCH, someone else on this screen (%s)" % Multi.device_name(m.slots[1].device))
+	p = hit_of("key", "START")
+	await tap(p)
+	m.ready_t = 0
+	main.view.menu_k = 0.0
+	main.view.menu_to = 0.0
+	await frames(5)
+	TestLib.eq(m.state, Multi.PLAY, "two by touch: in play")
+	var a: Seat = m.seats[0]
+	var b: Seat = m.seats[1]
+	for j in 60:
+		if a.can_play() and b.can_play() and a.game.cur >= 0 and b.game.cur >= 0 and a.game.cur != Rules.O and b.game.cur != Rules.O:
+			break
+		if a.can_play() and a.game.cur == Rules.O:
+			a.drop()
+		if b.can_play() and b.game.cur == Rules.O:
+			b.drop()
+		await frames(1)
+	var pa := piece_pt(a)
+	var pb := piece_pt(b)
+	var xa := a.game.px
+	var xb := b.game.px
+	TestLib.ok(t._seat_at(pa) == a and t._seat_at(pb) == b, "each well takes the fingers on it")
+	await touch(0, pa, true)
+	await touch(1, pb, true)
+	OS.delay_msec(int(Touch.HOLD_MS) + 40)
+	await frames(2)
+	TestLib.ok(a.grabbed and b.grabbed, "two fingers held on two wells' pieces: both grabbed")
+	var c := cell()
+	for j in 4:
+		await drag(0, pa + Vector2(c * 2.0 * (j + 1) / 4.0, 0))
+		await drag(1, pb - Vector2(c * 3.0 * (j + 1) / 4.0, 0))
+	TestLib.eq([a.game.px, b.game.px], [xa + 2, xb - 3], "at once: P1's two to the right, P2's three to the left")
+	await touch(0, pa + Vector2(c * 2.0, 0), false)
+	await touch(1, pb - Vector2(c * 3.0, 0), false)
+	TestLib.ok(not a.grabbed and not b.grabbed, "both let go")
+	var r := b.game.rot
+	await tap(piece_pt(b))
+	TestLib.ok(b.game.rot == (r + 1) % 4, "a tap on P2's piece turns P2's")
+	m.leave()
+	main.go_menu()
+	m.slots[1] = {"kind": Multi.CPU, "device": -1, "cpu": 1, "level": 1}
 	await frames(3)

@@ -39,6 +39,7 @@ var pending := {}                        # a blast waiting for the hitstop: kind
 var chain := 0
 var stash := []                          # the next piece, held off while a blast flies
 var soft_held := false
+var grabbed := false                     # a finger holds the piece (touch): the view lifts it
 var left_held := false
 var right_held := false
 var last_dir := 0
@@ -108,10 +109,21 @@ func go() -> void:
 
 func clear_inputs() -> void:
 	soft_held = false
+	grabbed = false
 	left_held = false
 	right_held = false
 	last_dir = 0
 	charged = false
+
+
+## Touch: the piece a column over, or a row down, as a finger takes it (the moves' own rules: a
+## move that does not fit does not happen; a row down is a soft drop's, scored as one). Never a smash.
+func nudge(dx: int) -> bool:
+	return can_play() and game.shift(dx)
+
+
+func step_down() -> bool:
+	return can_play() and game.soft_step()
 
 
 ## A blast is on, or about to be: the piece is held off.

@@ -17,13 +17,18 @@ const DESC := {
 	"SETTINGS": "", "CONTROLS": "", "QUIT": ""}
 const CONTROLS := [["D-PAD / LEFT STICK", "move (hold: DAS, then ARR)"], ["DOWN", "soft drop"], ["UP, R2", "hard drop"],
 	["A", "rotate clockwise"], ["B", "rotate counter-clockwise"], ["Y", "rotate half a turn"], ["X, L1, R1, L2", "hold"],
-	["START, VIEW", "pause"], ["", ""], ["OVERDRIVE SMASH", "play fast to reach OVERDRIVE: the next hard drop"],
-	["", "goes through everything to the floor"], ["IN MENUS", "A picks, B goes back, left / right change"]]
+	["START, VIEW", "pause"], ["", ""], ["OVERDRIVE SMASH", "play fast: at OVERDRIVE the next"],
+	["", "hard drop goes through to the floor"], ["IN MENUS", "A picks, B back, left / right"]]
 ## A desktop's: what, on a pad, on the keyboard (main.KEYS, main.PAD).
 const CONTROLS_DESK := [["move", "D-PAD / LEFT STICK", "LEFT / RIGHT"], ["soft drop", "DOWN", "DOWN, S"],
 	["hard drop", "UP, R2", "UP, SPACE"], ["rotate clockwise", "A", "X, ENTER"], ["rotate anticlockwise", "B", "Z, CTRL"],
 	["rotate half a turn", "Y", "A"], ["hold", "X, L1, R1, L2", "C, SHIFT"], ["pause", "START, VIEW", "ESC, P"],
 	["in the menus", "A picks, B back", "ENTER, ESC, the mouse"], ["fullscreen", "", "ALT+ENTER, F11"]]
+## A touch screen's (touch.gd): what to do, what it does.
+const CONTROLS_TOUCH := [["HOLD THE PIECE", "grab it: it goes with you"], ["  and drag", "sideways, and down: fast fall"],
+	["  let go", "it falls on from there"], ["DRAG", "move it sideways"], ["DRAG DOWN SLOWLY", "soft drop"],
+	["SWIPE DOWN", "hard drop"], ["SWIPE UP", "hold"], ["TAP", "rotate"], ["TAP OVER THE WELL", "pause"],
+	["OVERDRIVE", "the next hard drop smashes"], ["", "(dragged down, it only falls)"]]
 const CONTROLS_NOTE := ["OVERDRIVE (play fast): the next hard drop smashes through to the floor.",
 	"HOLD at OVERDRIVE banks it with the piece: swap it back in to smash."]
 
@@ -33,6 +38,8 @@ var fade := 0.0
 var pops := []                      # [lines, t, dur, big]
 var toast_s := ""
 var toast_t := 0.0
+var tip_s := ""                      # a longer line (the touch tip), over the toast's place
+var tip_t := 0.0
 var ban := ""
 var ban_sub := ""
 var ban_t := 9.0
@@ -102,6 +109,11 @@ func toast(s: String) -> void:
 	toast_t = 2.2
 
 
+func tip(s: String) -> void:
+	tip_s = s
+	tip_t = 7.0
+
+
 func banner(s: String, sub: String) -> void:
 	ban = s
 	ban_sub = sub
@@ -112,6 +124,7 @@ func tick(dt: float) -> void:
 	t += dt
 	fade = maxf(0.0, fade - dt * 1.6)
 	toast_t = maxf(0.0, toast_t - dt)
+	tip_t = maxf(0.0, tip_t - dt)
 	ban_t += dt
 	air_t += dt
 	for c: Array in cracks:
@@ -399,6 +412,8 @@ func _hud() -> void:
 		txt("CHAIN x%d" % main.ses.chain, rx, 720, 36, col("hot"), 1, HEAVY, 8)
 	if toast_t > 0:
 		txt(toast_s, cx, 786, 22, col("text", minf(1.0, toast_t)), 1, SEMI, 6)
+	if tip_t > 0:
+		txt(tip_s, cx, 752, 22, col("accent", minf(1.0, tip_t)), 1, SEMI, 6)
 
 
 ## Upright: the hold and the next over the well, and over them the score and how it stands.
@@ -437,6 +452,8 @@ func _hud_tall() -> void:
 		txt("CHAIN x%d" % main.ses.chain, cx, v.on_screen(Vector3(0, 17, 0)).y, 32, col("hot"), 1, HEAVY, 8)
 	if toast_t > 0:
 		txt(toast_s, cx, main.safe_rect().end.y - 14, 20, col("text", minf(1.0, toast_t)), 1, SEMI, 6)
+	if tip_t > 0:
+		txt(tip_s, cx, main.safe_rect().end.y - 44, 19, col("accent", minf(1.0, tip_t)), 1, SEMI, 6)
 
 
 func _pops() -> void:
@@ -829,7 +846,10 @@ func _settings() -> void:
 
 
 func _controls() -> void:
-	panel(Rect2(48, 60, 760, 640))
+	var cw := minf(760.0, size.x - 72.0)                   # (upright: the UI is 720 wide)
+	var vx := 330.0 if cw >= 760.0 else 300.0
+	var fs := 24 if cw >= 760.0 else 21
+	panel(Rect2(48, 60, cw, 640))
 	txt("CONTROLS", 84, 124, 50, col("accent"), 0, HEAVY)
 	var y := 186.0
 	if not main.phone():
@@ -845,10 +865,15 @@ func _controls() -> void:
 		for l: String in CONTROLS_NOTE:
 			txt(l, 84, y, 19, col("dim"))
 			y += 30
+	elif Touch.available() and (Input.get_connected_joypads().is_empty() or main.last_dev == Touch.DEVICE) and not main.settings.touch_pad:
+		for c: Array in CONTROLS_TOUCH:                   # by finger (played on a controller: its buttons)
+			txt(c[0], 84, y, fs - 1, col("accent"))
+			txt(c[1], vx, y, fs - 1, col("text"))
+			y += 41
 	else:
 		for c: Array in CONTROLS:
-			txt(c[0], 84, y, 24, col("accent"))
-			txt(c[1], 330, y, 24, col("text"))
+			txt(c[0], 84, y, fs, col("accent"))
+			txt(c[1], vx, y, fs, col("text"))
 			y += 41
 	txt("B  BACK", size.x - 40, 776, 20, menu_col(), 2, SEMI, 6)
 	hit(Rect2(0, 0, size.x, size.y), "key", "B")

@@ -266,11 +266,14 @@ func _pieces(dt: float) -> void:
 			if pvis[s.index].distance_to(want) > 3.0:
 				pvis[s.index] = want
 			var pv := pvis[s.index]
-			np = v._cells(pm, np, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, 0), 1.0)
+			var lift := BoardView.LIFT if s.grabbed else 0.0          # a finger holds it
+			np = v._cells(pm, np, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, lift), 1.0, 1.3 if s.grabbed else 1.0)
 			if v.show_ghost:
 				var gy := g.floor_y() if s.armed() else g.ghost_y()
 				if gy != g.py:
 					ng = v._cells(gm, ng, g.cur, g.rot, o + Vector3(g.px + 0.5 - 5.0, gy + 0.5, 0), 1.0)
+			if s.grabbed:
+				ng = v.halo(gm, ng, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, 0.05), 1.0)
 		if not s.out:
 			if g.hold >= 0:
 				nm = v._mini(mm, nm, g.hold, o + Vector3(8.15, 18.1, 0), 0.62, 0.35 if g.hold_used else 1.0, s.bank)

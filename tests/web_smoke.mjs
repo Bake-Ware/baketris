@@ -103,6 +103,10 @@ async function act(line) {
 		await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
 		await sleep(70);
 		await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	} else if (a[0] === "fdown" || a[0] === "fmove") {     // a finger put down, or moved, and kept there
+		await send("Input.dispatchTouchEvent", { type: a[0] === "fdown" ? "touchStart" : "touchMove", touchPoints: [{ x, y, id: 1 }] });
+	} else if (a[0] === "fup") {
+		await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	} else if (a[0] === "key") {
 		const code = a[1], kc = KEYS[code] || 0, key = code.startsWith("Key") ? code.slice(3).toLowerCase() : code === "Space" ? " " : code;
 		await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc });

@@ -1,5 +1,13 @@
 # Changes
 
+## 1.8.1
+
+- **Grab the piece by touch.** Hold a finger on the falling piece (or drag from it) and it goes where you take it:
+  sideways, and down as far as your finger goes, the fast fall touch did not have. Let go and it falls on from there.
+  A slow drag down anywhere is the soft drop. Taps, swipes, HOLD and the on-screen pad work as before.
+- The CONTROLS screen shows the touch controls on a phone, and the first games by touch say how to grab.
+- At a table on one screen, more than one person can play by touch, each on their own well.
+
 ## 1.8.0
 
 - **Play in a browser**, at <https://baketris.bake.systems/play/>: about 12 MB to start, each theme's sounds and each

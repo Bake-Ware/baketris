@@ -26,7 +26,7 @@ const SHAKE := [0.0, 0.4, 0.7, 1.0]
 const MENU_W := 770.0                   # on its side, how wide the menus' column is (in UI units)
 const WIDEST := 2.4                      # the widest picture (21:9 and a little more); wider screens get bars
 const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6],
-	[0.22, 0.0, 0.03]]                   # weak, strong, seconds (6: the tick of a banked charge in play)
+	[0.22, 0.0, 0.03], [0.15, 0.0, 0.012]]   # weak, strong, seconds (6: the tick of a banked charge in play; 7: a held piece's step)
 const TICK_EVERY := 0.24                 # s between those ticks
 
 var settings := Settings.new()
@@ -516,6 +516,9 @@ func start_game(m: int) -> void:
 	over_t = 0.0
 	view.menu_to = 0.0
 	settings.mode = m
+	if Touch.available() and settings.touch_tips < TOUCH_TIPS and not settings.touch_pad:
+		settings.touch_tips += 1                          # the first games by touch: how to take hold of the piece
+		ui.tip(TOUCH_TIP)
 	settings.save()
 	ses.game.start_level = settings.start_level
 	fresh_game = true
@@ -1163,6 +1166,18 @@ func safe_frac() -> Rect2:
 func pad_room() -> float:
 	var w := Vector2(get_window().size)
 	return minf(0.27, 0.17 * 2.6 * w.x / maxf(w.y, 1.0))        # what the pad needs (Touch.pad_layout), no more
+
+
+## The tip shown at the start of the first few games on a touch screen (until a piece has been grabbed).
+const TOUCH_TIPS := 3
+const TOUCH_TIP := "HOLD THE PIECE TO DRAG IT  ·  DRAG DOWN TO DROP IT FASTER"
+
+
+## A piece has been grabbed by touch: the tip is not needed any more.
+func touch_learned() -> void:
+	if settings.touch_tips < TOUCH_TIPS:
+		settings.touch_tips = TOUCH_TIPS
+		ui.tip_t = minf(ui.tip_t, 0.6)
 
 
 func touch_pause() -> void:

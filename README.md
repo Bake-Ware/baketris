@@ -140,14 +140,17 @@ The CONTROLS screen in the game shows the same. Settings and bests are kept in t
 
 ### Touch (a phone)
 
-The touch controls are those of the original, 2D Android Baketris:
+The touch controls are those of the original, 2D Android Baketris, and since 1.8.1 the piece can be grabbed:
 
 | Touch | |
 |---|---|
+| hold a finger on the piece (or just beside it) | grab it: it lifts and glows; then it goes where the finger takes it, sideways and down (the fast fall), never up nor through anything; let go and it falls on from there (no drop) |
+| drag starting on the piece | grabs it at once (a quick flick from it is still the swipe) |
 | drag left or right | the piece follows the finger, a column a block's width (DRAG SPEED changes how far) |
+| slow drag down | soft drop: the piece comes down with the finger |
 | tap anywhere | rotate |
 | quick swipe up | hold |
-| quick swipe down | hard drop (a slow drag down never drops, nor a flick straight after a sideways move) |
+| quick swipe down | hard drop (not a flick straight after a sideways move); only the hard drop smashes |
 | tap above the well | pause |
 | back gesture | B: back in the menus, pause in play |
 
@@ -159,8 +162,8 @@ Upright, the well fills the height with the hold and next over it; on its side i
 PORTRAIT, LANDSCAPE, AUTO). The phone's own settings: GRAPHICS (FULL; LIGHT has no shadows or MSAA, fewer particles and
 the nine heaviest full-screen passes off), RENDER SCALE (AUTO picks by the frame times, or 50-100 %), FRAME RATE (60, or
 90 and 120 when the screen offers them), HAPTICS. The first start prepares the themes' shaders in the menu (a bar shows how
-far; SKIP leaves it for later). VERSUS and SCORE ATTACK work against CPUs by touch; more people each need a controller,
-four at most on a phone.
+far; SKIP leaves it for later). VERSUS and SCORE ATTACK work against CPUs by touch; more people play on the same screen (◂ ▸ on a
+place on the join screen: TOUCH, each on their own well) or each on a controller, four at most on a phone.
 
 ## Themes
 

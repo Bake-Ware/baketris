@@ -155,14 +155,20 @@ func lobby_button(device: int, b: String) -> bool:
 	return true
 
 
-## The first player changes a place that is not a person's: nobody, or a CPU of a level.
+## The first player changes a place that is not a person's on a pad: nobody, a CPU of a level, or
+## (a touch screen) TOUCH: someone else playing on the same screen, on that place's well.
 func _turn(i: int, d: int) -> void:
 	var s: Dictionary = slots[i]
-	if s.kind == HUMAN:
+	var shared: bool = s.kind == HUMAN and Touch.is_touch(s.device) and s.device != Touch.DEVICE
+	if s.kind == HUMAN and not shared:
 		return
-	var k: int = 0 if s.kind == OFF else 1 + s.cpu      # OFF, EASY.. BRUTAL
-	k = posmod(k + d, 1 + CPU_NAMES.size())
-	slots[i] = {"kind": OFF if k == 0 else CPU, "device": -1, "cpu": maxi(0, k - 1), "level": slots[0].level}
+	var n := 1 + CPU_NAMES.size() + (1 if Touch.available() and i > 0 else 0)
+	var k: int = 0 if s.kind == OFF else (1 + CPU_NAMES.size() if shared else 1 + s.cpu)      # OFF, EASY.. BRUTAL, TOUCH
+	k = posmod(k + d, n)
+	if k == 1 + CPU_NAMES.size():
+		slots[i] = {"kind": HUMAN, "device": Touch.SHARED - i, "cpu": 1, "level": slots[0].level}
+	else:
+		slots[i] = {"kind": OFF if k == 0 else CPU, "device": -1, "cpu": maxi(0, k - 1), "level": slots[0].level}
 	main.audio.play("move", 0.5)
 
 
@@ -470,8 +476,8 @@ func pan(s: Seat) -> float:
 func _buzz(s: Seat, kind: int) -> void:
 	if not main.settings.haptics:
 		return
-	if s.device == Touch.DEVICE and s.cpu < 0:
-		main.vibrate(kind)                                   # the one playing by touch: the phone itself
+	if Touch.is_touch(s.device) and s.cpu < 0:
+		main.vibrate(kind)                                   # the ones playing by touch: the phone itself
 		return
 	if s.device < 0:
 		return
@@ -847,7 +853,7 @@ func draw_lobby(u: GameUI) -> void:
 	u.txt("PLAYERS", 84, 162, 40, u.col("accent"), 0, GameUI.HEAVY)
 	u.txt("A on a controller to join  ·  B to leave", 300, 160, 20, u.col("text", 0.85), 0, GameUI.SEMI)
 	if Touch.available():
-		u.txt("more people: each on a controller (Bluetooth), up to %d" % max_players(), 84, 196, 18, u.col("hot"), 0, GameUI.SEMI)
+		u.txt("more people: ◂ ▸ on a place for TOUCH (on this screen), or a controller each; up to %d" % max_players(), 84, 196, 18, u.col("hot"), 0, GameUI.SEMI)
 	var y := 222.0
 	var step := minf(58.0, 420.0 / (slots.size() + options().size()))
 	var k := step / 64.0
@@ -891,6 +897,8 @@ static func device_name(d: int) -> String:
 		return "KEYBOARD"
 	if d == Touch.DEVICE:
 		return "TOUCH"
+	if Touch.is_touch(d):
+		return "TOUCH, ON THIS SCREEN"
 	var n := Input.get_joy_name(d).to_upper()
 	if n.length() > 26:
 		n = n.substr(0, 26) + "…"

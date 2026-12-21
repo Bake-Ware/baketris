@@ -2,7 +2,11 @@ class_name Touch
 extends Node
 ## A touch screen, as the original Android Baketris played it: in play the piece follows the
 ## finger column for column, a tap anywhere turns it, a swipe up holds and a swipe down drops it,
-## a tap above the well pauses. Or (TOUCH PAD) an on-screen pad: a d-pad and A, B, HOLD, DROP.
+## a slow drag down lets it down with the finger (the soft drop), a tap above the well pauses.
+## A finger kept on the piece (or near it) grabs it: then it goes where the finger takes it,
+## sideways and down (never up), until the finger lets go; a drag that starts on it grabs it at
+## once, unless it is a flick (a swipe still). Or (TOUCH PAD) an on-screen pad: a d-pad and A, B, HOLD, DROP.
+## At a table each touch player's well takes the fingers that start on it.
 ## In the menus a tap picks what it is on (what the UI drew there), a swipe sideways changes the
 ## theme tabs, a drag up or down moves through a list; the system's back is B.
 ##
@@ -19,6 +23,13 @@ const MENU_SWIPE_DP := 70.0
 const MENU_STEP_DP := 44.0       # a drag of this much moves a list one row
 const HUD_X := 12.2             # on its side, the HUD's column and the next panel reach this far from the well's middle
 const DEVICE := -3               # a table's seat played by touch
+const SHARED := -20              # and the others on the same screen: SHARED - their place
+const HOLD_MS := 220.0           # a finger kept still on the piece this long grabs it (a tap on it is quicker)
+const GRAB_DP := 22.0            # the grab zone: the piece's blocks and this much round them ...
+const GRAB_CELL := 0.9           # ... or this much of a block, if more (a finger is wider than a block)
+const FLICK_DPS := 500.0         # from the piece, a stroke up or down this fast is still the swipe; slower grabs
+const ROW_BIAS := 0.35           # held, the piece goes a row down once the finger is 0.65 of a block lower
+const TICK_MS := 45.0            # held, a haptic tick a step at most this often
 
 var main: Node
 var ptrs := {}                   # finger index -> state
@@ -26,6 +37,7 @@ var pad := {}                    # finger index -> the pad action it holds
 var pad_dir := {}                # finger index -> the d-pad direction it holds
 var dp := 1.0                    # UI units in a dp
 var last_rot := ""               # (tests) what the last tap did
+var tick_t := 0
 var log_: Array = []
 
 
@@ -45,6 +57,11 @@ func _measure() -> void:
 
 static func available() -> bool:
 	return DisplayServer.is_touchscreen_available() or OS.get_cmdline_user_args().has("--touch")
+
+
+## A seat played on this screen by touch.
+static func is_touch(d: int) -> bool:
+	return d == DEVICE or (d <= SHARED and d > SHARED - Multi.MAX_P)
 
 
 ## What plays: the session, or at a table the seat played by touch. null: nothing to play now.
@@ -107,10 +124,11 @@ func _side_room(safe: Rect2) -> Vector2:
 
 
 ## Above this the screen is the pause bar: over the top of the well (the HUD's strip).
-func _top_y() -> float:
+func _top_y(me: Variant = null) -> float:
 	var v: BoardView = main.view
 	if v.table_draw != null:                           # a table: over the top of the finger's own well
-		var me: Variant = target()
+		if me == null:
+			me = target()
 		var o: Vector3 = v.table_draw.origins[me.index if me != null else 0]
 		return maxf(v.on_screen(o + Vector3(0, 21.6, 0)).y, main.safe_rect().position.y + 24.0)
 	return maxf(v.on_screen(Vector3(0, 20.6, 0)).y, main.safe_rect().position.y + 48.0 * dp)
@@ -139,15 +157,20 @@ func _down(i: int, p: Vector2) -> void:
 				pad[i] = b[3]
 				_press(s, b[3])
 				return
-	if p.y < _top_y():
-		main.touch_pause()
+	s = _seat_at(p)
+	if s == null:
+		return
+	if p.y < _top_y(s) and not on_piece(s, p, true):
+		main.touch_pause()                                # (a piece just come in may be up in it: on its blocks, still the piece)
 		return
 	var primary := true
 	for q: Dictionary in ptrs.values():
-		if q.get("primary", false):
+		if q.get("primary", false) and q.get("s") == s:
 			primary = false
-	ptrs[i] = {"x0": p.x, "y0": p.y, "ax": p.x, "ay": p.y, "t0": Time.get_ticks_msec(), "ta": Time.get_ticks_msec(), "cols": 0, "tap": true,
-		"swiped": false, "primary": primary, "shift_t": -10000.0}
+	var g: Rules = s.game
+	ptrs[i] = {"x0": p.x, "y0": p.y, "ax": p.x, "ay": p.y, "at": p, "t0": Time.get_ticks_msec(), "ta": Time.get_ticks_msec(), "cols": 0, "tap": true,
+		"swiped": false, "primary": primary, "shift_t": -10000.0, "s": s, "rows": 0,
+		"on": primary and on_piece(s, p), "grab": false, "dead": false, "col0": g.px, "row0": g.py, "id": _piece_id(g)}
 
 
 func _drag(i: int, p: Vector2) -> void:
@@ -162,14 +185,33 @@ func _drag(i: int, p: Vector2) -> void:
 	if q.get("menu", false):
 		_menu_drag(q, p)
 		return
-	var s: Variant = target()
-	if s == null:
+	q.at = p
+	var s: Variant = _live(q)
+	if s == null or q.dead:
+		return
+	if q.grab:
+		_follow(q, s)
 		return
 	if Vector2(p.x - q.x0, p.y - q.y0).length() > TAP_SLOP * dp:
 		q.tap = false
 	if not q.primary or q.swiped:
 		return
 	var now := float(Time.get_ticks_msec())
+	if q.on:                                              # it started on the piece: a grab, or a swipe after all?
+		var dx: float = p.x - q.x0
+		var dy: float = p.y - q.y0
+		if Vector2(dx, dy).length() <= TAP_SLOP * dp:
+			return                                        # a tap yet, or a hold (the timer grabs it)
+		if absf(dy) > absf(dx) * SWIPE_DOM:
+			if absf(dy) < SWIPE_DP * dp:
+				return                                    # up or down: too soon to tell a flick from a drag
+			if absf(dy) / dp / maxf((now - q.t0) / 1000.0, 0.016) < FLICK_DPS:
+				_grab(q, s)
+				return
+			q.on = false                                  # a flick: the swipe, as from anywhere
+		else:
+			_grab(q, s)
+			return
 	var vdx: float = p.x - q.ax
 	var vdy: float = p.y - q.ay
 	var speed := absf(vdy) / dp / maxf((now - q.ta) / 1000.0, 0.016)
@@ -182,6 +224,8 @@ func _drag(i: int, p: Vector2) -> void:
 			_press(s, "hard")
 		return
 	if absf(vdy) > 12.0 * dp and absf(vdy) > absf(vdx) * SWIPE_DOM:
+		if vdy > 0:
+			_soft(q, s, p)                                # down, slowly: the piece comes down with the finger
 		return                                            # going up or down: not sideways
 	var step: float = _cell() * 10.0 / main.settings.drag_speed
 	var off: float = p.x - q.x0
@@ -204,6 +248,156 @@ func _drag(i: int, p: Vector2) -> void:
 		q.ta = now
 		q.tap = false
 		q.shift_t = now
+
+
+## A slow drag down (not on the piece, or not held): a row down for each block the finger has gone.
+func _soft(q: Dictionary, s: Variant, p: Vector2) -> void:
+	var want := int(floorf((p.y - q.y0) / _cell()))
+	while q.rows < want:
+		if not s.step_down():
+			q.rows = want                                  # on the floor or the stack: where it is
+			break
+		q.rows += 1
+		q.tap = false
+
+
+## The touch player whose well the finger is on (a table), or the one playing.
+func _seat_at(p: Vector2) -> Variant:
+	if main.state != main.MULTI:
+		return target()
+	var m: Multi = main.multi
+	if not (m.state == Multi.PLAY or m.state == Multi.READY) or main.view.table_draw == null:
+		return null
+	var mine: Array = m.seats.filter(func(st: Seat) -> bool: return is_touch(st.device) and st.cpu < 0)
+	if mine.size() <= 1:
+		return mine[0] if mine.size() == 1 else null
+	var c := _cell()
+	for st: Seat in mine:
+		if _well_rect(st).grow(c * 0.6).has_point(p):
+			return st
+	return null
+
+
+## A seat's well on the screen (its 10 columns, the floor to the top of the play).
+func _well_rect(st: Variant) -> Rect2:
+	var v: BoardView = main.view
+	var o := _origin(st)
+	var a := v.on_screen(o + Vector3(-5, 21.0, 0))
+	var b := v.on_screen(o + Vector3(5, 0, 0))
+	return Rect2(a, b - a).abs()
+
+
+func _origin(st: Variant) -> Vector3:
+	var v: BoardView = main.view
+	return v.table_draw.origins[st.index] if v.table_draw != null and st is Seat else Vector3.ZERO
+
+
+## The finger is on (or near: a finger is wider than a block) the piece in play. tight: on its
+## blocks (up over the well, where a tap pauses, a piece just come in may be).
+func on_piece(st: Variant, p: Vector2, tight := false) -> bool:
+	var g: Rules = st.game
+	if not st.can_play() or g.cur < 0:
+		return false
+	var c := _cell()
+	var reach := c * 0.75 if tight else c * 0.5 + maxf(GRAB_DP * dp, GRAB_CELL * c)
+	var o := _origin(st)
+	var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
+	for k in range(0, 8, 2):
+		var at: Vector2 = main.view.on_screen(o + Vector3(g.px + cl[k] - 4.5, g.py - cl[k + 1] + 0.5, 0))
+		if absf(p.x - at.x) <= reach and absf(p.y - at.y) <= reach:
+			return true
+	return false
+
+
+func _piece_id(g: Rules) -> int:
+	return g.pieces * 64 + (g.cur + 1) * 8 + (g.hold + 1)
+
+
+## The finger's seat, if it is still in play.
+func _live(q: Dictionary) -> Variant:
+	if main.state == main.MULTI:
+		var m: Multi = main.multi
+		return q.s if (m.state == Multi.PLAY or m.state == Multi.READY) and m.seats.has(q.s) else null
+	return target() if target() == q.s else null
+
+
+func _grab(q: Dictionary, s: Variant) -> void:
+	q.grab = true
+	q.on = false
+	q.tap = false
+	s.grabbed = true
+	log_.append("grab")
+	_tick(s, 0)
+	main.touch_learned()
+	_follow(q, s)
+
+
+## Held: the piece goes to the finger, a step at a time (a step that does not fit stops it there).
+## The block under the finger when it came down stays under it; down only.
+func _follow(q: Dictionary, s: Variant) -> void:
+	var g: Rules = s.game
+	if _piece_id(g) != q.id:                              # locked, or held away: the finger holds nothing now
+		_let_go(q)
+		q.dead = true
+		return
+	var c := _cell()
+	var p: Vector2 = q.at
+	var col: int = q.col0 + int(roundf((p.x - q.x0) / c))
+	var row: int = q.row0 - int(floorf((p.y - q.y0) / c + ROW_BIAS))
+	var steps := 0
+	for k in 12:
+		if g.px == col or not s.nudge(1 if col > g.px else -1):
+			break
+		steps += 1
+	for k in 24:
+		if g.py <= row or not s.step_down():
+			break
+		steps += 1
+	if steps > 0:
+		log_.append("step")
+		_tick(s, 7)
+	q.id = _piece_id(g)
+
+
+func _let_go(q: Dictionary) -> void:
+	q.grab = false
+	if q.s != null and is_instance_valid(q.s):
+		var other := false
+		for o: Dictionary in ptrs.values():
+			if o != q and o.get("grab", false) and o.get("s") == q.s:
+				other = true
+		q.s.grabbed = other
+
+
+## A light tick (HAPTICS on), not more often than TICK_MS for the steps.
+func _tick(s: Variant, kind: int) -> void:
+	var now := Time.get_ticks_msec()
+	if kind != 0 and now - tick_t < TICK_MS:
+		return
+	tick_t = now
+	if main.state == main.MULTI and s is Seat:
+		main.multi._buzz(s, kind)
+	else:
+		main.buzz(kind)
+
+
+func _process(_dt: float) -> void:
+	var now := float(Time.get_ticks_msec())
+	for q: Dictionary in ptrs.values():
+		if q.get("menu", false) or q.dead:
+			continue
+		var s: Variant = _live(q)
+		if s == null:
+			if q.grab:
+				_let_go(q)
+			continue
+		if q.grab:
+			_follow(q, s)                                 # (gravity, a lock, room opening up beside it)
+		elif q.on and not q.swiped and now - q.t0 >= HOLD_MS:
+			if _piece_id(s.game) == q.id and on_piece(s, q.at):
+				_grab(q, s)
+			else:
+				q.on = false
 
 
 ## A block's width on the screen (in UI units): how far a column is.
@@ -232,7 +426,11 @@ func _up(i: int, p: Vector2) -> void:
 	if q.get("menu", false):
 		_menu_up(q, p)
 		return
-	if s == null:
+	if q.grab:
+		_let_go(q)                                        # it stays where it is and falls on from there
+		return
+	s = _live(q)
+	if s == null or q.dead:
 		return
 	_drag_end(q, p, s)
 
@@ -271,6 +469,9 @@ func clear() -> void:
 		for a: String in pad.values() + pad_dir.values():
 			if a != "":
 				s.release(a)
+	for q: Dictionary in ptrs.values():
+		if q.get("grab", false):
+			_let_go(q)
 	ptrs.clear()
 	pad.clear()
 	pad_dir.clear()

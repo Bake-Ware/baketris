@@ -469,6 +469,7 @@ func input() -> void:
 		await act("tap", Vector2(0.5, 0.55))
 		var o := g.cur == Rules.O
 		check(await until(func() -> bool: return main.touch.last_rot != "" and (o or g.rot != r0 or g.pieces != c0), 5.0), "a tap turns it (%s)" % main.touch.last_rot)
+		await grab(g)
 	main.go_menu()
 	await frames(5)
 	var w0: Vector2i = get_window().size
@@ -481,3 +482,45 @@ func input() -> void:
 	await act("insets 0 0 0 0")
 	await act("restore")
 	check(await until(func() -> bool: return main.ui.portrait == tall0, 5.0), "and back (%s)" % get_window().size)
+
+
+## The piece's middle on the page (shares of it).
+func piece_at(g: Rules) -> Vector2:
+	var cl: PackedInt32Array = Rules.CELLS[g.cur][g.rot]
+	var a := Vector2.ZERO
+	for k in range(0, 8, 2):
+		a += main.view.on_screen(Vector3(g.px + cl[k] - 4.5, g.py - cl[k + 1] + 0.5, 0)) / 4.0
+	return a / get_viewport().get_visible_rect().size
+
+
+## A phone: a finger held on the piece grabs it, takes it two columns over and four rows down, lets go.
+func grab(g: Rules) -> void:
+	await until(func() -> bool: return main.ses.can_play() and g.cur >= 0 and g.py >= 15, 10.0)
+	var was := [0.0]                                   # (the camera settled from the menus' framing: the blocks keep their size)
+	await until(func() -> bool:
+		var c: float = main.touch._cell()
+		var still := absf(c - was[0]) < 0.05
+		was[0] = c
+		return still and main.view.menu_k < 0.001, 5.0)
+	await frames(3)
+	var cell: float = main.touch._cell() / get_viewport().get_visible_rect().size.x
+	var cell_y: float = main.touch._cell() / get_viewport().get_visible_rect().size.y
+	var p := piece_at(g)
+	var x := g.px
+	var y := g.py
+	var n: int = g.pieces
+	await act("fdown", p)
+	await until(func() -> bool: return not main.touch.ptrs.is_empty() or main.state != main.PLAY, 2.0)
+	var vp := p * get_viewport().get_visible_rect().size
+	say("the finger at %s (the piece's middle %s): on the piece %s; fingers %s; state %d, top %.0f" % [p, vp, main.touch.on_piece(main.ses, vp), main.touch.ptrs.values().map(func(q: Dictionary) -> String: return "%s on %s grab %s" % [q.get("at"), q.get("on"), q.get("grab")]), main.state, main.touch._top_y(main.ses)])
+	check(await until(func() -> bool: return main.ses.grabbed, 3.0), "a finger kept on the piece grabs it")
+	var dx := 2 if x < 6 else -2
+	for k in 4:
+		await act("fmove", p + Vector2(cell * dx * (k + 1) / 4.0, cell_y * 4.0 * (k + 1) / 4.0))
+		await frames(3)
+	var ok: bool = await until(func() -> bool: return g.px == x + dx and g.py <= y - 4, 3.0)
+	check(ok, "held, it follows the finger: %d columns, down %d rows (%d, %d to %d, %d)" % [dx, 4, x, y, g.px, g.py])
+	if not ok:
+		say("(the finger: %s; a block %.1f; the piece %s rot %d)" % [main.touch.ptrs.values().map(func(q: Dictionary) -> String: return "from %.0f,%.0f at %s col0 %d row0 %d grab %s dead %s" % [q.x0, q.y0, q.at, q.col0, q.row0, q.grab, q.dead]), main.touch._cell(), g.cur, g.rot])
+	await act("fup")
+	check(await until(func() -> bool: return not main.ses.grabbed, 3.0) and g.pieces == n, "let go: it stays, no drop")
