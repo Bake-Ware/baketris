@@ -132,6 +132,10 @@ var wave_k := 1.0
 var wave_at := Vector2(0.5, 0.5)
 var flash := 0.0
 var flash_m := 1.0                  # REDUCE FLASHES: how much of a flash is shown
+var tilt_on := false                # CAMERA TILT: a phone leaned a little leans the picture
+var tilt_mid := Vector3.ZERO        # how it is usually held
+var orbit := Vector2.ZERO           # how far round the well the camera has gone
+var closer := 0.0                   # what stands round the well has come nearer (danger)
 var flash_at := -9.0                # when the last one was
 var flash_col := Color.WHITE
 var aberr := 0.0
@@ -1205,7 +1209,7 @@ func _stack(dt: float) -> void:
 				var was: Transform3D = vis[b]
 				x = Transform3D(Basis(was.basis.orthonormalized().get_rotation_quaternion().slerp(_square(was.basis), ease_)), was.origin.lerp(x.origin, ease_))
 			vis[b] = x
-			bb.add(x, bl.colors[b] - 1, 1.0, fmod(b * 0.377, 1.0), 0, minf(0.985, cool * (heats[b] if b < heats.size() else 0.0)))
+			bb.add(x, bl.colors[b] - 1, 1.0, fmod(b * 0.377, 1.0), 0, minf(0.985, cool * lerpf(0.4, 1.0, flash_m) * (heats[b] if b < heats.size() else 0.0)))
 	else:
 		# rows above a clear hang for a moment, then fall
 		var fall := PackedFloat32Array()
@@ -1552,6 +1556,7 @@ func _camera(dt: float) -> void:
 	var sk := lerpf(scene_k, menu_sk, mk)
 	var pos := fc + Vector3(0, 0.35, fd - heat_s * 0.14 - beat * heat_s * 0.05) + sway
 	var look := fc
+	pos += _lean(dt, mk)
 	cam.position = pos + sh + kick
 	cam.fov = FOV * (1.0 - punch)
 	cam.look_at(look + sh * 0.6 + kick * 0.5 * Vector3(1, 1, 0), Vector3.UP)
@@ -1559,14 +1564,14 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3.RIGHT, sway_a.x)
 	cam.rotate_object_local(Vector3.UP, sway_a.y)
 	theme_root.scale = Vector3.ONE * sk
-	theme_root.position = lurch
+	theme_root.position = lurch + Vector3(0, 0, closer)
 	var moved := absf(sk - 1.0) > 0.001 or fc.distance_to(Vector3(0, CAM_Y, 0)) > 0.001
 	if moved:
 		# framed otherwise than the one well as it always was (a table, upright, the menus): the
 		# surroundings as big round the middle as the camera is far; then, so that what stood beside
 		# the one well does not stand in front of what is framed, all of it pushed away from the
 		# camera and made bigger as it goes: it looks the same
-		var p0 := lurch + fc - Vector3(0, CAM_Y, 0) * sk
+		var p0 := lurch + Vector3(0, 0, closer) + fc - Vector3(0, CAM_Y, 0) * sk
 		var eye := fc + Vector3(0, 0.35, fd)
 		var away := fd / maxf(fd - TABLE_FRONT * sk, 1.0) if sk > 1.0001 else 1.0
 		theme_root.scale = Vector3.ONE * sk * away
@@ -1576,6 +1581,28 @@ func _camera(dt: float) -> void:
 		backs_moved = false
 		for n: Node3D in built[theme].backs if built.has(theme) else []:
 			n.transform = n.get_meta("at")
+
+
+## The camera leans round the well's middle: a little towards the falling piece, down to look up at a stack
+## that towers, with the phone as it is leaned. It looks at the well's middle all the while, so the well
+## itself stays where it is (the board is read, and aimed at); what is behind it moves. And the place
+## closes in as the stack nears the top.
+func _lean(dt: float, menu: float) -> Vector3:
+	var to := Vector2.ZERO
+	var quiet: bool = tdata.get("still", false) or table_draw != null
+	if not quiet:
+		to = Vector2(World.piece_x * 0.16, (World.piece_y - 10.0) * 0.045 - World.danger * 1.5 + 0.4 * World.height)
+		if tilt_on:
+			var g := Input.get_gravity()
+			if g.length_squared() > 1.0:
+				g = g.normalized()
+				tilt_mid = g if tilt_mid == Vector3.ZERO else tilt_mid.lerp(g, 1.0 - exp(-dt * 0.25))
+				var d := g - tilt_mid
+				to += Vector2(d.x, d.y).limit_length(0.30) * 7.0
+	orbit = orbit.lerp(to * (1.0 - 0.7 * menu), 1.0 - exp(-dt * (2.2 if not tilt_on else 4.5)))
+	var near := 0.0 if quiet else 2.4 * smoothstep(0.0, 1.0, World.danger) + 0.5 * World.drive
+	closer = lerpf(closer, near * (1.0 - menu), 1.0 - exp(-dt * 1.3))
+	return Vector3(orbit.x, orbit.y, 0.0)
 
 
 func _noise(k: float) -> float:

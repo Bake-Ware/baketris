@@ -1,11 +1,11 @@
 extends Node
 ## Baketris: the game's states, the pad, and what each event sounds and shows like.
 
-enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI }       # MULTI: a table (multi.gd has it)
+enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI, BENCH }       # MULTI: a table (multi.gd has it); BENCH: the benchmark (bench.gd)
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SCORE ATTACK", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS, Multi.M_SCORE]
 const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
-	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "RUMBLE", "BACK"]
+	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "REDUCE FLASHES", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the start-game wizard (state MENU)
 const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME", "PLAYERS"]
 const TAB_ALL := 1
@@ -23,6 +23,7 @@ const KEYS := {KEY_LEFT: "left", KEY_RIGHT: "right", KEY_DOWN: "soft", KEY_S: "s
 const ALMOST := 0.86                   # the meter's last stretch
 const DANGER := 16                     # rows: near the top
 const SHAKE := [0.0, 0.4, 0.7, 1.0]
+const CALM_FLASH := 0.25                 # REDUCE FLASHES: what is left of one
 const MENU_W := 770.0                   # on its side, how wide the menus' column is (in UI units)
 const WIDEST := 2.4                      # the widest picture (21:9 and a little more); wider screens get bars
 const BUZZ := [[0.35, 0.15, 0.03], [1.0, 0.8, 0.06], [0.6, 1.0, 0.10], [0.8, 1.0, 0.16], [1.0, 1.0, 0.45], [1.0, 1.0, 0.6],
@@ -69,6 +70,7 @@ var nav_t := 0.0
 var pad_dev := 0
 var last_dev := 0                     # the pad (or the keyboard) last used: the first player's on the join screen
 var multi: Multi
+var bench: Bench
 var moved_snd := false
 var demo := false
 var fresh_game := false
@@ -103,6 +105,9 @@ func _ready() -> void:
 	multi = Multi.new()
 	multi.main = self
 	add_child(multi)
+	bench = Bench.new()
+	bench.main = self
+	add_child(bench)
 	touch = Touch.new()
 	touch.main = self
 	add_child(touch)
@@ -114,9 +119,9 @@ func _ready() -> void:
 		rows.erase("HAPTICS")                           # (Safari cannot vibrate, nor a pad's motors)
 		rows.erase("RUMBLE")
 	if phone():
-		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + ["BACK"]
+		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + (["CAMERA TILT"] if mobile() or not OS.has_feature("web") else []) + ["BENCHMARK", "BACK"]
 	else:
-		rows = rows.slice(0, rows.size() - 1) + ["DISPLAY", "BACK"]
+		rows = rows.slice(0, rows.size() - 1) + ["DISPLAY", "BENCHMARK", "BACK"]
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
@@ -142,7 +147,9 @@ func _ready() -> void:
 	view.post = rect.material
 	view.post_rect = rect
 	view.shake_m = SHAKE[settings.shake]
+	view.flash_m = CALM_FLASH if settings.calm_flash else 1.0
 	view.show_ghost = settings.ghost
+	view.tilt_on = settings.tilt and phone()
 	view.setup(ses, theme_now)
 	ses.moved.connect(func() -> void: moved_snd = true)
 	ses.rotated.connect(func() -> void: _snd("rot", 0.5))            # (_snd: never the demo's)
@@ -166,9 +173,12 @@ func _ready() -> void:
 	get_window().size_changed.connect(_orient)
 	_orient()
 	_apply_screen()
-	if phone():
+	if measures():
 		for v: RID in [get_viewport().get_viewport_rid(), view.vp.get_viewport_rid()]:
 			RenderingServer.viewport_set_measure_render_time(v, true)
+	auto.scale = 0.8 if phone() else 1.0
+	auto.miss = phone()
+	if phone():
 		_apply_graphics()
 	ses.zen_topped.connect(_on_zen)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
@@ -670,6 +680,8 @@ func _process(delta: float) -> void:
 			over_t += dt
 		MULTI:
 			multi.tick(dt)
+		BENCH:
+			bench.tick(ms)
 		MENU, SETTINGS, CONTROLS:
 			if demo:
 				bot.tick(ses, ms, 420.0)
@@ -679,7 +691,7 @@ func _process(delta: float) -> void:
 	if state != BOOT:
 		_themes_tick(dt)
 	_auto_scale(dt)
-	var awake := state in [PLAY, READY, PAUSE] or state == MULTI
+	var awake := state in [PLAY, READY, PAUSE, BENCH] or state == MULTI
 	if awake != screen_on and (Touch.available() or OS.has_feature("web")):
 		screen_on = awake
 		if OS.has_feature("web"):
@@ -695,7 +707,7 @@ func _process(delta: float) -> void:
 	view.calm = state != PLAY and (state != MULTI or multi.calm())
 	view.update(dt, state == PLAY or demo or state == MULTI)
 	_charge_feel(dt)
-	if in_game() or state == MULTI and multi.playing():
+	if in_game() or state == BENCH or state == MULTI and multi.playing():
 		_cursor(false)
 	ui.tick(dt)
 
@@ -992,57 +1004,42 @@ static func rates() -> Array:
 
 var screen_on := true
 var away := false                          # a phone: put away (a call, the home screen)
-var auto_scale := 0.8                     # RENDER SCALE AUTO's pick, by what frames take
-var perf_t := 0.0
+var auto := AutoScale.new()               # RENDER SCALE AUTO: its pick, by what frames take
 var tick_t := 0.0                        # s to the next tick of a banked charge in play
-var perf_gpu: Array = []
-var perf_dt: Array = []
-var perf_good := 0
 
 
 func _apply_graphics() -> void:
 	if not phone():
 		return
-	var sc: float = auto_scale if settings.render_scale == 0 else Settings.SCALES[settings.render_scale - 1]
+	var sc: float = auto.scale if settings.render_scale == 0 else Settings.SCALES[settings.render_scale - 1]
 	view.set_graphics(sc, settings.graphics == 1)
 	var r: int = Settings.RATES[settings.fps]
 	Engine.max_fps = r if rates().has(r) else 60
 
 
-## RENDER SCALE AUTO: every few seconds of play, down a step if frames are missed or the GPU is
-## near the budget; up one after two windows well inside it.
+func scale_auto() -> bool:
+	return not phone() or settings.render_scale == 0
+
+
+## What the GPU takes is asked for: the phones' AUTO, and a desktop's or a Deck's safety net (a browser on
+## a desk cannot tell).
+func measures() -> bool:
+	return DisplayServer.get_name() != "headless" and (phone() or not OS.has_feature("web"))
+
+
+## RENDER SCALE AUTO (AutoScale). A desktop has it too, from the full size down, for a GPU that cannot.
 func _auto_scale(dt: float) -> void:
-	if not phone() or settings.render_scale != 0:
+	if not measures() or not scale_auto():
 		return
-	var on := state == PLAY or (state == MULTI and multi.state == Multi.PLAY)
-	if not on:
+	if state != PLAY and not (state == MULTI and multi.state == Multi.PLAY):
 		return
-	perf_t += dt
-	perf_dt.append(dt * 1000.0)
-	perf_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(view.vp.get_viewport_rid()))
-	if perf_t < 2.5:
-		return
-	perf_dt.sort()
-	perf_gpu.sort()
-	var budget := 1000.0 / maxf(Engine.max_fps if Engine.max_fps > 0 else 60, 30)
-	var f: float = perf_dt[perf_dt.size() / 2]
-	var g: float = perf_gpu[perf_gpu.size() / 2]
-	var i := Settings.SCALES.find(auto_scale)
-	if (f > budget * 1.12 or g > budget * 0.9) and i > 0:
-		auto_scale = Settings.SCALES[i - 1]
-		perf_good = 0
-	elif g < budget * 0.5 and f <= budget * 1.05 and i < Settings.SCALES.size() - 1:
-		perf_good += 1
-		if perf_good >= 2:
-			auto_scale = Settings.SCALES[i + 1]
-			perf_good = 0
-	else:
-		perf_good = 0
-	if Settings.SCALES[i] != auto_scale:
-		_apply_graphics()
-	perf_t = 0.0
-	perf_dt.clear()
-	perf_gpu.clear()
+	var hz := float(Engine.max_fps) if Engine.max_fps > 0 else maxf(DisplayServer.screen_get_refresh_rate(), 60.0)
+	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(view.vp.get_viewport_rid())
+	if auto.frame(dt, g, 1000.0 / clampf(hz, 30.0, 90.0 if not phone() else 240.0)):
+		if phone():
+			_apply_graphics()
+		else:
+			view.set_graphics(auto.scale, false)
 
 
 ## SCREEN (a phone): which way up the game is.
@@ -1628,10 +1625,15 @@ func activate() -> void:
 		SETTINGS:
 			if rows[sel] == "BACK":
 				back()
+			elif rows[sel] == "BENCHMARK":
+				start_bench()
 			else:
 				adjust(1)
 		CONTROLS:
 			back()
+		BENCH:
+			if bench.done:
+				back()
 		PAUSE:
 			match sel:
 				0: resume_game()
@@ -1644,6 +1646,17 @@ func activate() -> void:
 					start_game(mode)
 				else:
 					go_menu()
+
+
+## BENCHMARK: from the settings, and back to them.
+func start_bench() -> void:
+	if back_to == PAUSE or multi.table:                   # (it wants the well: a paused game is left alone)
+		ui.toast("FROM THE MAIN MENU ONLY")
+		return
+	settings.save()
+	state = BENCH
+	audio.hush()
+	bench.start()
 
 
 func open_settings(from: int) -> void:
@@ -1679,6 +1692,12 @@ func back() -> void:
 		OVER:
 			if over_t > 0.6:
 				go_menu()
+		BENCH:
+			bench.stop()
+			audio.play("tick", 0.4)
+			go_menu()
+			open_settings(MENU)
+			sel = maxi(0, rows.find("BENCHMARK"))
 
 
 func value(row: String) -> String:
@@ -1705,11 +1724,14 @@ func value(row: String) -> String:
 		"SOFT DROP": return "INSTANT" if settings.sdf_i == 4 else "%dx" % settings.sdf()
 		"D-PAD / STICK UP": return "HARD DROP" if settings.up_drop else "OFF"
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
+		"REDUCE FLASHES": return on.call(settings.calm_flash)
+		"CAMERA TILT": return on.call(settings.tilt)
+		"BENCHMARK": return "A MINUTE" if hint_name("A") == "" else "PRESS " + hint_name("A")
 		"RUMBLE", "HAPTICS": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
 		"SCREEN": return ["PORTRAIT", "LANDSCAPE", "AUTO"][settings.screen]
 		"GRAPHICS": return ["FULL", "LIGHT"][settings.graphics]
-		"RENDER SCALE": return "AUTO (%d%%)" % roundi(auto_scale * 100) if settings.render_scale == 0 else "%d%%" % roundi(Settings.SCALES[settings.render_scale - 1] * 100)
+		"RENDER SCALE": return "AUTO (%d%%)" % roundi(auto.scale * 100) if settings.render_scale == 0 else "%d%%" % roundi(Settings.SCALES[settings.render_scale - 1] * 100)
 		"FRAME RATE": return "%d" % Settings.RATES[settings.fps]
 		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
 		"DISPLAY": return ["FULLSCREEN", "WINDOWED"][(0 if web_full() else 1) if OS.has_feature("web") else settings.window]
@@ -1793,6 +1815,14 @@ func adjust(d: int) -> void:
 			s.shake = clampi(s.shake + d, 0, 3)
 			view.shake_m = SHAKE[s.shake]
 			view.add_trauma(0.6)
+		"REDUCE FLASHES":
+			s.calm_flash = not s.calm_flash
+			view.flash_m = CALM_FLASH if s.calm_flash else 1.0
+		"CAMERA TILT":
+			s.tilt = not s.tilt
+			view.tilt_on = s.tilt
+		"BENCHMARK":
+			return
 		"RUMBLE", "HAPTICS":
 			s.haptics = not s.haptics
 			buzz(1)

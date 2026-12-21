@@ -288,18 +288,14 @@ func graphics() -> void:
 	main.start_game(Rules.ZEN)
 	main.ready_t = 0
 	await frames(3)
-	var was: float = main.auto_scale
-	main.perf_t = 3.0
-	main.perf_dt = [40.0, 40.0, 40.0]
-	main.perf_gpu = [30.0, 30.0, 30.0]
-	main._auto_scale(0.0)
-	TestLib.ok(main.auto_scale < was, "AUTO: missed frames, a step down (%.1f to %.1f)" % [was, main.auto_scale])
-	for k in 2:
-		main.perf_t = 3.0
-		main.perf_dt = [16.6, 16.6, 16.6]
-		main.perf_gpu = [4.0, 4.0, 4.0]
-		main._auto_scale(0.0)
-	TestLib.eq(main.auto_scale, was, "two easy windows: back up a step")
+	main.auto.scale = 0.8
+	for k in 40:
+		if main.auto.frame(0.04, 30.0, 16.67):
+			main._apply_graphics()
+	await frames(2)
+	TestLib.ok(main.auto.scale < 0.8 and is_equal_approx(v.render_scale, main.auto.scale), "AUTO: a GPU over its budget, a size down (%.2f; AutoScale's own tests: test_scale)" % main.auto.scale)
+	main.auto.scale = 0.8
+	main._apply_graphics()
 	main.go_menu()
 	await frames(2)
 	main.cold = [1, 2, 3]

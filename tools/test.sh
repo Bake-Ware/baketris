@@ -6,12 +6,12 @@
 # time, and a busy machine can miss one; a failure that comes back is a failure.
 cd "$(dirname "$0")/.." || exit 1
 GODOT=${GODOT:-godot}
-ALL="rules modes bank table stems music menus game multi layout touch cpu"
+ALL="rules modes scale clock bank table stems music menus game multi layout touch cpu"
 [ $# -gt 0 ] && ALL="$*"
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 args() {
     case "$1" in
-    rules | modes | bank | table | stems | music) echo "-s tests/test_$1.gd" ;;
+    rules | modes | scale | clock | bank | table | stems | music) echo "-s tests/test_$1.gd" ;;
     menus | game | multi | cpu) echo "--fixed-fps 60 -s tests/test_$1.gd" ;;
     layout | touch) echo "--fixed-fps 60 -s tests/test_$1.gd -- --touch" ;;
     *) echo "no suite $1" >&2; exit 2 ;;

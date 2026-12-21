@@ -18,6 +18,8 @@ var sdf_i := 2
 var ghost := true
 var up_drop := true                # d-pad up (and stick up) drops, as the pad mapping has it
 var shake := 3                     # OFF, LOW, MEDIUM, FULL
+var calm_flash := false            # REDUCE FLASHES
+var tilt := true                   # a phone: the picture leans with it
 var haptics := true
 var energy := true
 var smash_all := false             # the smash in Marathon / Sprint / Ultra too
@@ -51,7 +53,7 @@ var mp_slots: Array = []           # the join screen's CPU slots as they were le
 var bests := [0, 0, 0, 0, 0]       # score; Sprint: ms
 var save_fails := 0
 
-const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "cycle_from", "theme_at", "song",
+const KEYS := ["das", "arr_i", "sdf_i", "ghost", "up_drop", "shake", "calm_flash", "tilt", "haptics", "energy", "smash_all", "mode", "start_level", "theme", "theme_cycle", "theme_shuffle", "cycle_from", "theme_at", "song",
 	"vol_master", "vol_music", "vol_sfx", "announcer", "vol_voice", "call_take", "mp_rounds", "mp_reach", "mp_minutes", "touch_pad", "drag_speed", "touch_tips", "screen", "graphics", "render_scale", "fps", "window"]
 static var RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake": [0, 3], "theme": [0, Themes.COUNT - 1], "theme_cycle": [0, 2], "cycle_from": [0, Themes.GROUPS.size() + 1], "theme_at": [0, Themes.COUNT - 1], "song": [0, 102], "mode": [0, 6], "start_level": [1, 20],
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2], "mp_rounds": [1, 9], "mp_reach": [0, 2], "mp_minutes": [1, 10], "drag_speed": [5, 20], "touch_tips": [0, 9], "screen": [0, 2], "graphics": [0, 1], "render_scale": [0, 6], "fps": [0, 2], "window": [0, 1]}

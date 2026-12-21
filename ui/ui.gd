@@ -294,6 +294,8 @@ func _draw() -> void:
 		_scrim(m_oy)
 		_at(m_oy, true)
 		_controls()
+	elif st == M.BENCH:
+		main.bench.draw(self)
 	elif st == M.MULTI:
 		_at(p_oy)
 		_pops()
