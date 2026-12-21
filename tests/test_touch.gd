@@ -203,11 +203,21 @@ func menus() -> void:
 	var sel: int = main.sel
 	await stroke(c, c - Vector2(0, 100 * t.dp), 6, 80)
 	TestLib.ok(main.sel > sel, "a drag up goes down the list (%d to %d)" % [sel, main.sel])
-	await frames(1)
+	await frames(20)                                         # (the wall comes along)
 	p = hit_of("item", main.sel + 1)
+	TestLib.ok(p != null, "the next card is there to tap")
 	await tap(p)
 	var picked: int = main.tab_list(main.tab)[main.sel]
 	TestLib.eq(main.settings.theme, picked, "a tap on a theme picks it")
+	p = hit_of("fav", main.tab_list(main.tab)[main.sel])
+	TestLib.ok(p != null, "a finger has a star on every card")
+	if p != null:
+		var was: int = main.sel
+		await tap(p)
+		TestLib.eq([main.settings.favs.has(picked), main.sel, main.step], [true, was, main.STEP_THEME], "a tap on it: a favourite, and nothing else")
+		await tap(p)
+		TestLib.ok(not main.settings.favs.has(picked), "and off again")
+	await frames(1)
 	p = hit_of("crumb", main.STEP_MODE)
 	await tap(p)
 	TestLib.eq(main.step, main.STEP_MODE, "a tap on MODE in the steps goes back there")

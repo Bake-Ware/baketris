@@ -657,7 +657,29 @@ func _crumbs(y: float) -> void:
 		x += w + 8.0
 
 
+## The same for a finger: buttons that say what they do, the one that goes on at the right, the biggest.
+func _touch_row(list: Array) -> void:
+	var go: Array = list[0]
+	var rest := list.filter(func(h: Array) -> bool: return h != go and h[0] != "X" and not (h[0] == "START" and go[1] == "PLAY"))
+	var gw := 200.0
+	var w := (640.0 - gw - 10.0 * rest.size()) / maxf(1.0, rest.size())
+	var x := 48.0
+	for h: Array in rest:
+		var b := Rect2(x + 6, 744, w - 12, 44)
+		slab(b, col("out", 0.75) if inked() else Color(0.02, 0.02, 0.03, 0.66), 6)
+		hit(Rect2(x, 738, w, 56), "key", h[0])
+		txt(h[1], b.get_center().x, 774, fit(h[1], w - 34.0, 23, HEAVY), col("text", 0.95), 1, HEAVY)
+		x += w + 10.0
+	var g := Rect2(688.0 - gw + 6.0, 742, gw - 12.0, 48)
+	slab(g, col("accent", 0.97), 8)
+	hit(Rect2(688.0 - gw, 736, gw, 58), "key", go[0])
+	txt(go[1], g.get_center().x, 777, 31, on_accent(), 1, HEAVY)
+
+
 func _hints(list: Array) -> void:
+	if main.by_touch():
+		_touch_row(list)
+		return
 	var x := 60.0
 	for h: Array in list:
 		var k: String = main.hint_name(h[0])
@@ -811,11 +833,14 @@ func _card(i: int, th: int, at: Vector2, k: float) -> void:
 	if seen > 0.0:
 		var sz := fit(Themes.NAMES[th], r.size.x - 14.0, 21 + int(3.0 * pop_), HEAVY)
 		txt(Themes.NAMES[th], r.get_center().x, r.end.y - 7.0, sz, Color(1, 1, 1, seen), 1, HEAVY)
-	if M.settings.favs.has(th):
-		var s_at := Vector2(r.end.x - 17.0, r.position.y + 17.0)
+	var fav: bool = M.settings.favs.has(th)
+	if fav or M.by_touch():
+		var s_at := Vector2(r.end.x - 19.0, r.position.y + 19.0)
 		if s_at.y - 13.0 > WALL.position.y - 7.0 and s_at.y + 13.0 < WALL.end.y + 7.0:
-			draw_circle(s_at, 13.0, Color(0, 0, 0, 0.55))
-			star(s_at, 10.0, Color("ffd23a"))
+			draw_circle(s_at, 14.0, Color(0, 0, 0, 0.55 if fav else 0.38))
+			star(s_at, 10.5, Color("ffd23a") if fav else Color(1, 1, 1, 0.42))
+			if M.by_touch():
+				hit(Rect2(s_at - Vector2(29, 21), Vector2(48, 48)), "fav", th)
 	if k > 0.0:                                          # a shine goes over the one under the cursor
 		var x := fposmod(t * 150.0, 640.0) - 60.0
 		if x < r.size.x + 40.0 and v.size == r.size:
@@ -846,7 +871,7 @@ func _step_theme() -> void:
 		txt("FAVOURITES" if k == 0 else tabs[k], tx + s * 204, 147, 18, col("text", 0.75), 1)
 		slab(Rect2(tx + s * 290 - 20, 124, 40, 30), col("text", 0.22), 5)
 		hit(Rect2(tx + s * 250 - (110 if s < 0 else 0), 110, 150, 60), "tab", s)
-		txt("L1" if s < 0 else "R1", tx + s * 290, 146, 19, col("text"), 1, HEAVY)
+		txt(("◂" if s < 0 else "▸") if M.by_touch() else "L1" if s < 0 else "R1", tx + s * 290, 146, 19, col("text"), 1, SEMI if M.by_touch() else HEAVY)
 	for k in tabs.size():                                    # where it is among them
 		var dx := tx + (k - (tabs.size() - 1) * 0.5) * 20.0
 		draw_circle(Vector2(dx, 173), 4.5 if k == M.tab else 2.5, col("accent") if k == M.tab else col("text", 0.5))
@@ -856,7 +881,7 @@ func _step_theme() -> void:
 	var list: Array = M.tab_list(M.tab)
 	if list.is_empty():
 		txt("No favourites yet.", tx, 360, 30, col("text"), 1, HEAVY)
-		txt("X marks the theme under the cursor as one.", tx, 400, 22, col("text", 0.8), 1)
+		txt("The star on a theme's picture makes it one." if M.by_touch() else "X marks the theme under the cursor as one.", tx, 400, 22, col("text", 0.8), 1)
 		return
 	if thumbs == null:
 		thumbs = load("res://assets/themes.webp")
@@ -983,7 +1008,7 @@ func _over() -> void:
 	if main.ses.smashes or main.ses.blasts:
 		txt("%d SMASHES    %d BLASTS" % [main.ses.smashes, main.ses.blasts], cx, 426, 24, col("hot"), 1, SEMI, 6)
 	if main.over_t > 0.6:
-		_items(main.OVER_ITEMS, cx, 608 if main.story.size() >= 8 else 510, 66, 44, 1)
+		_items(main.OVER_ITEMS, cx, 622 if main.story.size() >= 8 else 510, 66, 44, 1)
 	if main.story.size() >= 8:
 		_story(456.0, clampf((main.over_t - 0.25) / 1.1, 0.0, 1.0))
 

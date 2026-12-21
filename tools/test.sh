@@ -28,7 +28,8 @@ for t in $ALL; do
         out=$($LIMIT "$GODOT" --headless --path . $a 2>&1)
         rc=$?
         line=$(echo "$out" | grep -E "^$t: [0-9]+ checks" | tail -1)
-        if [ $rc -eq 0 ] && [ -n "$line" ] && echo "$line" | grep -q " 0 failed"; then
+        # (a script error ends the function it happens in: the checks after it are not run, and nothing else says so)
+        if [ $rc -eq 0 ] && [ -n "$line" ] && echo "$line" | grep -q " 0 failed" && ! echo "$out" | grep -q "SCRIPT ERROR"; then
             echo "ok    $line$([ $try = 2 ] && echo ' (the second time)')"
             break
         fi

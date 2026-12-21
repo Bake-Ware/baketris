@@ -599,7 +599,8 @@ static func _cosmos(root: Node3D, env: Environment, out: Dictionary) -> void:
 		{"col": Color("8a5aff"), "col2": Color("ffd2a0"), "lit": 1.6, "grav": 0.0, "drag": 1.2, "out_": Vector3(22, 16, 4)}, -40.0, 3.2)
 	out.dusk = Vector3(0.62, 0.70, 1.05)
 	out.fear = Vector4(1.0, 0.52, 0.30, 0.7)
-	out.grade = Vector4(0.20, 0.66, 0.30, 1.0)
+	out.grade = Vector4(0.42, 0.46, 0.34, 1.0)
+	out.haze_k = 0.34
 	out.well = {"base": Color(0.012, 0.008, 0.035, 0.95), "line": Color("3a3488"), "style": 1, "line_w": 0.045}
 	out.frame = {"base": Color("2c2848"), "glow": Color("a06aff"), "metal": 0.8, "rough": 0.2, "lit": 0.35}
 	out.vignette = 0.3

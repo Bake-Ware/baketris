@@ -424,11 +424,11 @@ func _to_theme() -> void:
 	sel = maxi(0, l.find(_shown())) if l else 0
 
 
-func mark_favourite() -> void:
+func mark_favourite(t := -1) -> void:
 	var l := tab_list(tab)
 	if state != MENU or step != STEP_THEME or l.is_empty():
 		return
-	var on := settings.favourite(l[sel])
+	var on := settings.favourite(t if t >= 0 else l[sel])
 	audio.play("level" if on else "tick", 0.4)
 	if tab == 0:                               # taken off the list: the cursor is on another, shown
 		sel = clampi(sel, 0, maxi(0, settings.favs.size() - 1))
@@ -1241,6 +1241,8 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 			if state == MENU and all.find(arg) >= 0 and all.find(arg) < all.find(step):
 				while step != arg:
 					step_back()
+		"fav":                                        # the star on a theme's card
+			mark_favourite(arg)
 		"tab":
 			if state == MENU and step == STEP_THEME:
 				change_tab(arg)
@@ -1397,6 +1399,11 @@ func hint_name(b: String) -> String:
 	if last_dev == Multi.KEYBOARD or Input.get_connected_joypads().is_empty():
 		return KEY_HINTS.get(b, b)
 	return b
+
+
+## A finger has the menus: what is on the screen says what it does, not which button does it.
+func by_touch() -> bool:
+	return last_dev == Touch.DEVICE or (Touch.available() and Input.get_connected_joypads().is_empty() and phone())
 
 
 func _cursor(on: bool) -> void:

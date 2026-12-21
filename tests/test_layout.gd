@@ -84,13 +84,13 @@ func one(sh: Array, tall: bool, notch: bool, pad: bool) -> void:
 		var hr: Rect2 = parts.hold
 		parts.score = Rect2(hr.position.x, hr.position.y - 70, parts.next.end.x - hr.position.x, 66)
 	else:
-		var lx: float = main.ui.cx - 8.75 * GameUI.U
-		parts.score = Rect2(lx - 106, 220, 212, 545)
+		parts.score = v.panel_rect(2)                       # (the score's own plate, and the standings' under it)
+		parts.stand = v.panel_rect(3)
 	for k: String in parts:
 		TestLib.ok(inside(parts[k], safe), "%s: the %s inside the safe part (%s in %s)" % [what, k, parts[k], safe])
-	for a: String in ["well", "hold", "next", "score"]:
-		for b: String in ["well", "hold", "next", "score"]:
-			if a < b and not (a == "hold" and b == "well") and not (a == "next" and b == "well"):
+	for a: String in parts:
+		for b: String in parts:
+			if a != "meter" and b != "meter" and a < b and not (a == "hold" and b == "well") and not (a == "next" and b == "well"):
 				TestLib.ok(not (parts[a] as Rect2).grow(-1.0).intersects(parts[b]), "%s: %s clear of %s" % [what, a, b])
 	if tall:
 		for k: String in ["hold", "next"]:

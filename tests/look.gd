@@ -170,6 +170,8 @@ func _initialize() -> void:
 			match s:
 				"menu", "theme", "music", "level", "mode":
 					main.mode = Rules.MARATHON
+					if main.view.portrait:
+						main.last_dev = Touch.DEVICE            # (a phone: a finger has the menus)
 					main.go_menu()
 					main.ui.fade = 0
 					main.view.menu_k = 1.0

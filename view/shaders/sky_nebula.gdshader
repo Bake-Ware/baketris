@@ -1,12 +1,9 @@
 shader_type sky;
-global uniform float clock;
-global uniform float heat_t;
-global uniform float heat;
-global uniform float beat;
-float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-float fb(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 11.0; a *= 0.5; } return s; }
+#include "common.gdshaderinc"
+// (the noise out of its texture: four hashes a time were most of what the sky cost)
+float h21(vec2 p) { return ihash(p); }
+float vn(vec2 p) { return vnoise(p); }
+float fb(vec2 p) { return fbm(p); }
 void sky() {
 	vec2 p = EYEDIR.xy / (abs(EYEDIR.z) + 0.25);
 	vec2 q = vec2(p.x * 0.9 + p.y * 0.35, p.y * 1.4 - p.x * 0.25);
