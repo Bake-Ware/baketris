@@ -24,7 +24,8 @@ From the [Releases page](https://github.com/Bake-Ware/baketris/releases), or fro
 | Linux x86_64 | `baketris-<version>-linux-x86_64.tar.gz` | `tar xf baketris-*-linux-x86_64.tar.gz && baketris/baketris.sh`, or `baketris/install.sh` to put it in `~/Games/Baketris` and the desktop's menu. Vulkan needed. |
 | Steam Deck | `baketris-<version>-deck.tar.gz` | In Desktop Mode, `tar xf baketris-*-deck.tar.gz && baketris/install.sh`; it tells you how to add it to Steam (no Proton). |
 | Android 7+, arm64 | `baketris-<version>-android.apk` | Open it on the phone and allow installing from that app, or `adb install`. It is `systems.bake.baketris3d`; Vulkan, or OpenGL ES 3 where there is none. |
-| iPhone | none yet | Build it yourself from source with Xcode (see [Building](#building)); there is no App Store or TestFlight build yet. |
+| A browser (iPhone and iPad too) | <https://baketris.bake.systems/play/> | Nothing to install; about 12 MB to start, each theme's sounds fetched as it comes. See [below](#in-a-browser). |
+| iPhone | none yet | Play in Safari (above), or build it yourself from source with Xcode (see [Building](#building)); there is no App Store or TestFlight build yet. |
 
 ### macOS, the first time
 
@@ -37,6 +38,14 @@ first time. Unzip it and drag **Baketris.app** to Applications, then either:
 - in Terminal: `xattr -dr com.apple.quarantine /Applications/Baketris.app`
 
 After that it opens normally.
+
+### In a browser
+
+The same game, built for the web (`baketris-<version>-web.zip` is the folder served at `/play/`). It differs from the
+downloads: it draws with WebGL 2 (Godot's Compatibility renderer), the blocks' chunks and sparks are worked out on the
+CPU, the sound effects have no panning or limiter, and a theme can stutter the first time it comes on while its shaders
+compile. An iPhone or iPad starts on LIGHT graphics at 70% resolution. Settings and bests are kept in the browser's
+storage; fetched themes stay cached, so it plays offline once they have been fetched. Only Chromium has been tried.
 
 ## Pictures
 
@@ -175,7 +184,7 @@ the group (favourites, all, the groups, the cycle), X marks a favourite.
 **THEME CYCLE**: OFF (the picked theme), EACH GAME, EVERY 10 LINES (the default, in SHUFFLE order, since 1.6.1); FROM all of them, the favourites or a group; IN ORDER
 or SHUFFLE. A theme is loaded when it is wanted (a cycle's next one ahead of time), four stay in memory. One turns into the
 next in 1.3 s, the blocks in place, the middle of it on the music's bar line, where the music crosses to the new style.
-A new install compiles each theme's shaders the first time; the menu does that by itself while nothing is pressed.
+A new install compiles each theme's shaders the first time; the menu does that by itself while nothing is pressed (not in a browser, where each theme readies its own as it comes).
 
 ## Building
 
@@ -192,6 +201,12 @@ editor and press Play, or:
 
 All of them build on Linux. With `BAKE=1` and a display the Linux builds' shaders go in compiled (a quicker first
 start); after adding a shader run `tools/make_baked.sh`.
+
+For a browser: `packaging/build_web.sh` (with the 4.7.1 `web_nothreads_release.zip` template, and `brotli`) builds
+`dist/web`: the engine, a core pack and a pack per theme's sounds and per song in each style (`tools/make_packs.gd`),
+with hashed names and gzip and brotli copies. `python3 tests/web_serve.py dist/web 8060` serves it at
+<http://127.0.0.1:8060/play/>; `node tests/web_smoke.mjs dist/web` runs it in headless Chromium (`?smoke` in the page's
+address: themes, a game, a blast, a table, real input, packs failing, saves kept over a reload).
 
 For an iPhone: `packaging/build_ios.sh` (with the 4.7.1 iOS export template) writes the Xcode project to
 `build/ios`, from any OS. On a Mac with Xcode: open `build/ios/Baketris.xcodeproj`, pick your team under Signing &

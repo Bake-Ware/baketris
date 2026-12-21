@@ -51,7 +51,17 @@ for t in $TARGETS; do
         f=baketris-$V-web.zip
         packaging/build_web.sh
         rm -f "dist/$f"
-        (cd dist/web && zip -q -r -X "../$f" .)
+        if command -v zip >/dev/null; then
+            (cd dist/web && zip -q -r -X "../$f" .)
+        else
+            python3 -c 'import os, sys, zipfile
+z = zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED)
+for d, _, fs in sorted(os.walk(sys.argv[1])):
+    for n in sorted(fs):
+        p = os.path.join(d, n)
+        z.write(p, os.path.relpath(p, sys.argv[1]))
+z.close()' dist/web "dist/$f"
+        fi
         ;;
     ios)
         f=baketris-$V-ios-unsigned.ipa

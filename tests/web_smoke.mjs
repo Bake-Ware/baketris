@@ -108,6 +108,9 @@ async function act(line) {
 		await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc });
 		await sleep(90);
 		await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc });
+	} else if (a[0] === "offline") {
+		const off = a[1] === "1";
+		await send("Network.emulateNetworkConditions", { offline: off, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 	} else if (a[0] === "insets") {          // the notch's and the home bar's, in CSS px: top right bottom left
 		const [top, right, bottom, left] = a.slice(1).map(Number);
 		await send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right, bottom, left } });

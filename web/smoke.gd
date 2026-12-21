@@ -325,7 +325,7 @@ func packs() -> void:
 	var ok: bool = await until(func() -> bool:
 		if said[0] == "" and main.loading_text() != "":
 			said[0] = main.loading_text()
-		return main.theme_now == t2, 120.0)              # (without a GPU, at a few frames a second, it takes a while)
+		return main.theme_now == t2, 240.0)              # (without a GPU, at a few frames a second, it takes a while)
 	check(ok, "a theme not fetched yet comes on once it has been, in %d ms" % (Time.get_ticks_msec() - t1))
 	check(said[0].begins_with("LOADING"), "and the corner said so (%s)" % said[0])
 	check(await until(func() -> bool: return main.audio.style == t2, 15.0), "its style of the song plays")
@@ -334,6 +334,8 @@ func packs() -> void:
 	say("outage on (pack errors expected)")
 	JavaScriptBridge.eval("fetch('/__packs?fail=1')", true)
 	await until(func() -> bool: return false, 0.5)
+	await act("offline 1")                            # (and the browser off the network too)
+	check(await until(func() -> bool: return not bool(JavaScriptBridge.eval("navigator.onLine", true)), 5.0), "the browser offline")
 	var t3 := -1
 	for t in range(1, Themes.COUNT):
 		if t != t2 and t != up and not Packs.here(Packs.theme_pack(t)):
@@ -341,10 +343,12 @@ func packs() -> void:
 			break
 	main.next_theme = t3
 	var t4 := Time.get_ticks_msec()
-	ok = await until(func() -> bool: return main.theme_now != t2, 30.0)
+	ok = await until(func() -> bool: return main.theme_now != t2, 180.0)
 	check(ok and main.theme_now != t3 and Packs.here(Packs.theme_pack(main.theme_now)), "the server down: the cycle goes to one that is here instead (%s, not %s), in %d ms" % [Themes.NAMES[main.theme_now], Themes.NAMES[t3], Time.get_ticks_msec() - t4])
 	check(Packs.failed(Packs.theme_pack(t3)), "and the one that could not be fetched is marked so")
 	check(main.audio.playing(), "the music goes on")
+	await act("offline 0")
+	await until(func() -> bool: return bool(JavaScriptBridge.eval("navigator.onLine", true)), 5.0)
 	JavaScriptBridge.eval("fetch('/__packs?fail=0')", true)
 	await until(func() -> bool: return false, 0.3)
 	say("outage off")
