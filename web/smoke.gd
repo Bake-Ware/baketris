@@ -350,7 +350,7 @@ func packs() -> void:
 	await act("offline 0")
 	await until(func() -> bool: return bool(JavaScriptBridge.eval("navigator.onLine", true)), 5.0)
 	JavaScriptBridge.eval("fetch('/__packs?fail=0')", true)
-	await until(func() -> bool: return false, 0.3)
+	await until(func() -> bool: return false, 2.0)      # (a retry made between the two may still come back failed: CI saw one land 0.9 s on)
 	say("outage off")
 	var fetched := []
 	for n: String in Packs.state:

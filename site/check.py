@@ -15,8 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "dist", "site")
 HOST = "https://baketris.bake.systems/"
 SOURCE = "https://github.com/Bake-Ware/baketris"           # the only links off the site: plain links, nothing loaded
-ON_SERVER = {"baketris-1.8.0-android.apk", "baketris.apk", "baketris-1.8.0-windows-x86_64.exe", "baketris-1.8.0-macos.zip",
-             "baketris-1.8.0-linux-x86_64.tar.gz", "baketris-1.8.0-deck.tar.gz"}
+ON_SERVER = {"baketris-1.8.1-android.apk", "baketris.apk", "baketris-1.8.1-windows-x86_64.exe", "baketris-1.8.1-macos.zip",
+             "baketris-1.8.1-linux-x86_64.tar.gz", "baketris-1.8.1-deck.tar.gz"}
 
 bad = []
 html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
