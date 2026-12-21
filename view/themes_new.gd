@@ -275,22 +275,67 @@ static func _hive(root: Node3D, env: Environment, out: Dictionary) -> void:
 static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._sky(env, "sky_dusk", {}, 0.7)
 	env.glow_intensity = 0.5
-	env.fog_enabled = true
-	env.fog_light_color = Color("3a2a3c")
-	env.fog_density = 0.010
-	env.fog_sky_affect = 0.0
-	Themes._sun(root, Color("e8dcff"), 0.95, Vector3(-46, 30, 0))
-	Themes._mesh(root, Themes._quad(Vector2(110, 60)), _m("bg_sand"), Vector3(0, -2.0, -18), Vector3(-PI / 2, 0, 0))
-	var stone := Themes._std(Color("2c2c30"), 0.0, 0.9)
-	var moss := Themes._std(Color("2a3a1c"), 0.0, 1.0)
-	for d: Array in [[-11.5, -4.0, 1.8, 1.5], [12.5, -5.5, 2.2, 1.9], [-18, -13, 2.6, 2.4], [19, -15, 3.0, 3.2], [9.0, -14, 1.6, 1.2]]:
-		Themes._mesh(root, BlockMesh.rock(int(d[0] * 5) + 80, Vector3(d[2], d[3], d[2] * 0.8), 0.5, 10), stone, Vector3(d[0], -1.6, d[1]))
-		Themes._mesh(root, BlockMesh.rock(int(d[0] * 3) + 30, Vector3(d[2] * 1.3, 0.35, d[2]), 0.4, 8), moss, Vector3(d[0], -2.0, d[1]))
-	var bark := Themes._std(Color("1e1512"), 0.0, 0.95)
-	var fol := []
+	Themes._sun(root, Color("ffd8b0"), 0.95, Vector3(-46, 30, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
-	for t: Array in [[-14.5, -8.0, 1.0, 1], [17.5, -9.5, 1.1, -1]]:                          # two trees, leaning in
+	var green := []                      # the tufts, and what each is
+	var gc := []
+	var grow := func(at: Vector3, face: Vector3, size: float, kind: int, deep: float, far: float) -> void:
+		var f := (face + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), 0.15)).normalized()
+		var x := Vector3.UP.cross(f)
+		x = x.normalized() if x.length() > 0.05 else Vector3.RIGHT
+		green.append(Transform3D(Basis(x, f.cross(x), f).scaled(Vector3.ONE * size), at))
+		gc.append(Color(kind, deep, rng.randf(), far))
+	# a round bush: tufts over the half of a ball that is seen, flowers among them
+	var bush := func(c: Vector3, r: Vector3, n: int, size: float, flower: int, many: float, far: float) -> void:
+		for k in n:
+			var z := rng.randf_range(-0.1, 1.0)
+			var a := rng.randf() * TAU
+			var o := Vector3(cos(a) * sqrt(maxf(0.0, 1.0 - z * z)), sin(a) * sqrt(maxf(0.0, 1.0 - z * z)), z)
+			var fl := rng.randf() < many
+			var low := clampf(0.42 - o.y * 0.42, 0.0, 0.75)
+			grow.call(c + o * r * (1.03 if fl else rng.randf_range(0.86, 1.02)), (o / r).normalized(), size * (0.8 if fl else 1.0) * rng.randf_range(0.8, 1.25), flower if fl else 0, low * (0.5 if fl else 1.0), far)
+	# roses climb up both sides of the well and meet over it
+	var arch: Array[Vector3] = []
+	for k in 46:
+		var y := -2.0 + k * 0.54
+		arch.append(Vector3(6.35 + 0.28 * sin(y * 0.9), y, -3.0))
+	for k in 15:
+		var a := (k + 1) / 15.0 * PI * 0.5
+		arch.append(Vector3(6.4 * cos(a), 22.9 + 3.9 * sin(a), -3.0))
+	var wood := Themes._std(Color("2a1a12"), 0.0, 0.95)
+	for s in [-1, 1]:
+		for q: Vector3 in arch:
+			var p := q * Vector3(s, 1, 1)
+			for j in 9:
+				var a := rng.randf() * TAU
+				var d := rng.randf_range(0.35, 1.25)
+				var o := Vector3(cos(a), sin(a) * 0.9, 0.0) * d
+				grow.call(p + o + Vector3(0, 0, 0.5 - d * 0.5), Vector3(o.x, o.y, 1.1), rng.randf_range(0.75, 1.1), 0, clampf(0.45 - o.y * 0.3 - (0.3 if d < 0.6 else 0.0), 0.0, 0.7), 0.0)
+			if rng.randf() < 0.55:
+				var o := Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.5, 0.5), 0.75)
+				grow.call(p + o, Vector3(o.x, 0.2, 1.4), rng.randf_range(1.3, 2.1), 1 if rng.randf() < 0.75 else 2, 0.0, 0.0)
+		Themes._mesh(root, _cyl(0.16, 0.22, 26, 7), wood, Vector3(s * 6.6, 10.5, -3.7))
+	# wisteria hangs from the arch
+	for k in 9:
+		var x := -6.4 + k * 1.6
+		var top := 22.6 + 3.6 * sqrt(maxf(0.0, 1.0 - x * x / 49.0))
+		var n := 7 + int(rng.randf() * 7)
+		for j in n:
+			for i in 2:
+				grow.call(Vector3(x + rng.randf_range(-1, 1) * 0.42 * (1.0 - float(j) / n), top - j * 0.42, -2.4), Vector3(rng.randf_range(-1, 1), -0.3, 1.0), 1.5 * (1.0 - 0.5 * j / n), 4, 0.1, 0.0)
+	# clipped hedges down both sides, bushes in flower before them
+	for s in [-1, 1]:
+		for k in 5:
+			bush.call(Vector3(s * (10.2 + k * 3.6), 0.6 + (k % 2) * 0.5, -5.5 - k * 0.5), Vector3(2.5, 3.6 + (k % 2) * 0.8, 1.6), 150, 1.25, [1, 2, 3, 5, 2][(k + (0 if s < 0 else 2)) % 5], 0.16, 0.05 + 0.03 * k)
+			bush.call(Vector3(s * (9.0 + k * 3.1), -1.6, -2.6 - k * 0.3), Vector3(1.7, 1.3, 1.1), 60, 0.9, [3, 5, 2, 1, 3][(k + (0 if s < 0 else 1)) % 5], 0.42, 0.0)
+		bush.call(Vector3(s * 12.4, 8.4, -8.5), Vector3(2.1, 2.1, 2.0), 120, 1.2, 2, 0.05, 0.12)             # clipped into balls
+		bush.call(Vector3(s * 12.4, 11.6, -8.5), Vector3(1.3, 1.3, 1.3), 60, 1.1, 2, 0.05, 0.12)
+	for k in 9:                                                                              # the wood behind
+		var x := -36.0 + k * 9.0
+		bush.call(Vector3(x, 6.0 + 4.0 * sin(k * 2.4), -30), Vector3(6.4, 9.0, 3.0), 90, 3.6, 5, 0.04, 0.42)
+	var bark := Themes._std(Color("2e1c16"), 0.0, 0.95)
+	for t: Array in [[-15.5, -9.0, 1.05, 1], [17.5, -10.0, 1.15, -1]]:                       # two cherry trees, leaning in
 		var p := Vector3(t[0], -2, t[1])
 		var dir := Vector3(0.16 * t[3], 1, 0)
 		for k in 7:
@@ -300,22 +345,19 @@ static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
 			p = q
 			dir = (dir + Vector3(0.20 * t[3] * sin(k * 1.3), 0.05, 0.1 * cos(k * 2.0))).normalized()
 			if k >= 3:
-				for j in 95:
-					var off := Vector3(rng.randfn() * 2.6, rng.randfn() * 1.2, rng.randfn() * 1.6)
-					fol.append(Transform3D(Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)).scaled(Vector3.ONE * (0.7 + rng.randf() * 0.5)), q + off))
-	var leaves := _m("foliage")
-	Themes._multi(root, Themes._quad(Vector2(1.05, 1.05)), leaves, fol)
-	var red := Themes._std(Color("8a1e14"), 0.0, 0.5)
+				bush.call(q + Vector3(rng.randf_range(-1.5, 1.5), 0.4, 0), Vector3(4.2, 2.1, 2.4), 190, 1.5, 5, 0.94, 0.06)
+	var leaves := _m("verdure")
+	Themes._multi(root, BlockMesh.tuft(9), leaves, green, gc)
+	var lawn := _m("bg_lawn")
+	Themes._mesh(root, Themes._quad(Vector2(110, 60)), lawn, Vector3(0, -2.0, -18), Vector3(-PI / 2, 0, 0))
+	var red := Themes._std(Color("a8261a"), 0.0, 0.5, Color("7a1408"), 0.35)
 	for s in [-1, 1]:                                                                        # a gate far back
 		Themes._mesh(root, _cyl(0.7, 0.85, 20, 14), red, Vector3(s * 8.4, 7.5, -24))
 	Themes._mesh(root, BlockMesh.box(Vector3(25, 1.3, 1.6)), red, Vector3(0, 18.4, -24))
 	Themes._mesh(root, BlockMesh.box(Vector3(21, 0.9, 1.2)), red, Vector3(0, 15.0, -24))
-	var bam := Themes._std(Color("3a4a22"), 0.0, 0.5)
-	for k in 14:
-		var s := -1 if k % 2 else 1
-		Themes._mesh(root, _cyl(0.22, 0.24, 30, 8), bam, Vector3(s * (20 + (k * 1.37)), 12, -10 - k % 5), Vector3(0, 0, s * 0.02 * (k % 4)))
+	var stone := Themes._std(Color("5a5650"), 0.0, 0.9)
 	var lan := []
-	for d: Array in [[-9.4, 2.4, -2.2], [9.6, 2.4, -2.4], [-13.2, 7.0, -6.0], [15.2, 8.0, -7.0]]:
+	for d: Array in [[-9.6, 2.4, -2.0], [9.8, 2.4, -2.2], [-13.2, 7.0, -6.0], [15.2, 8.0, -7.0]]:
 		var n := Node3D.new()
 		n.position = Vector3(d[0], d[1], d[2])
 		root.add_child(n)
@@ -326,25 +368,38 @@ static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
 		else:                                                                                 # of paper, hung
 			Themes._mesh(n, BlockMesh.box(Vector3(0.04, 10, 0.04)), bark, Vector3(0, 5.6, 0))
 		var lamp := Themes._mesh(n, _ball(0.78, 14), Themes._std(Color("ffe2b0"), 0, 0.9, Color("ff9a3a"), 1.4), Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.95, 1))
-		lan.append([n, lamp.material_override, Themes._omni(n, Color("ffa050"), 1.3, Vector3(0, 0, 1.4), 11.0)])
-	Themes._motes(root, 150, {"col": Color("ffb8c4"), "col2": Color("ff8aa0"), "size": 0.15, "power": 0.5, "drift": Vector3(0.7, -0.8, 0.1), "sway": 1.1})
+		lan.append([n, lamp.material_override])
+	var bees := []
+	var bc := []
+	for k in 9:
+		bees.append(Transform3D())
+		bc.append(Color((k + 0.5) / 9.0, 0, 0, 0))
+	var bee := _m("bee")
+	Themes._multi(root, Themes._quad(Vector2.ONE), bee, bees, bc)
+	(root.get_child(root.get_child_count() - 1) as MultiMeshInstance3D).custom_aabb = AABB(Vector3(-20, -10, -10), Vector3(40, 50, 20))
+	Themes._motes(root, 150, {"col": Color("ffd890"), "col2": Color("ff9ab0"), "size": 0.15, "power": 0.6, "drift": Vector3(0.7, -0.8, 0.1), "sway": 1.1})
+	var st := {"away": 0.0}
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in lan.size():
 			var f := 0.9 + 0.1 * sin(time * 6.0 + i * 2.0) * sin(time * 3.7)
 			(lan[i][1] as StandardMaterial3D).emission_energy_multiplier = (1.2 + 0.55 * heat + 0.3 * beat * heat) * f
-			(lan[i][2] as OmniLight3D).light_energy = (1.1 + 0.7 * heat) * f
 			if i >= 2:
 				var q := Act.blast(3.0)
 				lan[i][0].rotation.z = sin(time * 0.9 + i) * (0.04 + 0.04 * heat) + sin(World.boom_t * 4.2 + i) * 0.45 * q * q * World.boom_side
+		st.away = Act.ease_to(st.away, 1.0 if World.boom_t < 3.0 or World.danger > 0.6 else 0.0, 1.4, 0.25)      # (they come back)
+		bee.set_shader_parameter("away", st.away)
 		leaves.set_shader_parameter("wind", World.danger * 0.8 + Act.blast(1.6)))
 	# the stack near the top is a wind that strips the trees; a blast shakes them bare for a moment
 	Act.weather(root, out, 420, {"col": Color("ffc4d0"), "col2": Color("ff7a98"), "size": 0.17, "power": 0.6, "drift": Vector3(9.0, -2.0, 0.6), "sway": 1.8, "centre": Vector3(0, 9, -3), "box": Vector3(44, 26, 14)}, func() -> float: return smoothstep(0.05, 0.9, World.danger))
-	Act.shaken(root, out, Themes._quad(Vector2(0.55, 0.42)), 220, [[Vector3(-13, 13, -8), Vector3(5, 4, 3)], [Vector3(15, 13, -9), Vector3(5, 4, 3)]],
+	Act.shaken(root, out, Themes._quad(Vector2(0.55, 0.42)), 260, [[Vector3(-13, 13, -8), Vector3(5, 4, 3)], [Vector3(15, 13, -9), Vector3(5, 4, 3)], [Vector3(0, 25, -1.4), Vector3(7, 1.5, 0.4)]],
 		{"col": Color("ff9ab0"), "col2": Color("ffd4dc"), "lit": 0.35, "grav": 9.0, "drag": 3.0, "out_": Vector3(7, 3, 6)}, -1.9, 4.5)
 	out.dusk = Vector3(0.50, 0.42, 0.78)
+	out.haze = Color(0.030, 0.045, 0.030)
+	out.haze_k = 0.10
+	out.grade = Vector4(0.06, 0.92, 0.22, 1.0)
 	out.well = {"base": Color(0.022, 0.016, 0.024, 0.94), "line": Color("4a3a44"), "style": 2, "line_w": 0.026}
-	out.frame = {"base": Color("3a0f0c"), "glow": Color("ff9a4a"), "metal": 0.0, "rough": 0.2, "lit": 0.10}
-	out.vignette = 0.32
+	out.frame = {"base": Color("4a2214"), "glow": Color("ff9a4a"), "metal": 0.0, "rough": 0.2, "lit": 0.10}
+	out.vignette = 0.22
 
 
 static func _disco(root: Node3D, env: Environment, out: Dictionary) -> void:

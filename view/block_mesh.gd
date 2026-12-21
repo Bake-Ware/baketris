@@ -383,6 +383,22 @@ static func plant(h: float, r: float, n: int) -> ArrayMesh:
 	return _welds(st.commit(), h, h - r, h - r)
 
 
+## n leaves (or petals) by themselves, for the scenery's shaders to put: UV along and across, UV2.x which.
+static func tuft(n: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	const L := [[0.0, 0.0], [0.42, -1.0], [0.42, 1.0], [0.78, -1.0], [0.78, 1.0], [1.0, 0.0]]
+	for i in n:
+		st.set_uv2(Vector2(i, 0))
+		for c: Array in L:
+			st.set_uv(Vector2(c[0], c[1]))
+			st.add_vertex(Vector3(c[0] - 0.5, c[1] * 0.1, 0))
+		for k: int in [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5]:
+			st.add_index(i * L.size() + k)
+	return st.commit()
+
+
 ## A soft cube and, for each stream of grains that may run off its underside, n tiny ones (UV2: where across
 ## it, and their number; red 1).
 static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> ArrayMesh:

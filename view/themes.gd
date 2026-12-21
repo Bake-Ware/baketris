@@ -21,7 +21,7 @@ const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 # solid thing and stays apart from its neighbours, C every block by itself
 const JOIN := [P, P, F, F, C, P,          # GARAGE NEON FORGE GLACIER VOXEL TUBE TOYBOX
 	F, P, P, F, P, P, C,                  # ABYSS PAPER CLOCKWORK CIRCUIT TEMPLE BAKERY COSMOS
-	P, C, C, F, C, P, P,                  # STORM PINBALL HIVE GARDEN DISCO CATHEDRAL DESERT
+	P, C, C, F, C, P, F,                  # STORM PINBALL HIVE GARDEN DISCO CATHEDRAL DESERT
 	C, C, C, P, C,                        # 8-BIT 16-BIT 32-BIT 64-BIT DOT LCD
 	C, C, P, F, P,                        # TERMINAL NIXIE COMIC CLAY STUDS
 	P, P, P, P, P,                        # KAIJU RETROWAVE DESKTOP TOON SQUIGGLE

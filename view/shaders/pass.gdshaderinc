@@ -51,6 +51,8 @@ uniform vec4 next_r = vec4(0.0);
 uniform vec4 score_r = vec4(0.0);
 uniform vec4 stand_r = vec4(0.0);
 uniform vec4 best_r = vec4(0.0);
+uniform vec4 meter = vec4(-1.0);       // the energy meter's lower and upper end, and half its width
+uniform float meter_w = 0.0;
 float in_r(vec4 r, vec2 uv) {
 	vec2 a = max(r.xy - uv, uv - r.zw);
 	return step(max(a.x, a.y), 0.0);
@@ -92,8 +94,9 @@ vec3 world(vec3 c, vec2 uv) {
 	float out_ = smoothstep(0.18, 0.55, d);                        // (its frame and the meter are its own)
 	if (nwells == 0) {
 		out_ *= 1.0 - in_plates(uv);
-		float m = (well.x - uv.x) * 10.1 / max(well.z - well.x, 0.0001) - 0.80;
-		out_ *= 1.0 - smoothstep(0.26, 0.17, abs(m)) * step(well.y, uv.y);       // the meter
+		vec2 a = uv - meter.xy, b = meter.zw - meter.xy;               // the meter
+		float at = clamp(a.y / min(b.y, -0.0001), 0.0, 1.0);
+		out_ *= 1.0 - smoothstep(meter_w * 1.25, meter_w * 0.95, abs(a.x - b.x * at)) * step(meter.w, uv.y) * step(uv.y, meter.y);
 	}
 	vec3 w = c;
 	float near = exp(-max(d, 0.0) / 4.2);

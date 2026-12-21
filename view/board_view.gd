@@ -1120,6 +1120,10 @@ func _wells_to(m: ShaderMaterial) -> void:
 	var p0 := on_screen(Vector3(-5.05, 20.6, 0.5)) / vs
 	var p1 := on_screen(Vector3(5.05, 0.0, 0.5)) / vs
 	m.set_shader_parameter("well", Vector4(p0.x, p0.y, p1.x, p1.y))
+	var m0 := on_screen(Vector3(-5.85, 1.0, 0.2)) / vs
+	var m1 := on_screen(Vector3(-5.85, 19.0, 0.2)) / vs
+	m.set_shader_parameter("meter", Vector4(m0.x, m0.y, m1.x, m1.y))
+	m.set_shader_parameter("meter_w", absf(on_screen(Vector3(-5.70, 1.0, 0.2)).x / vs.x - m0.x))
 	for k in 5:
 		var pr := panel_rect(k) if panels[k].visible else Rect2()
 		m.set_shader_parameter(["hold_r", "next_r", "score_r", "stand_r", "best_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y) if pr.size.x > 0 else Vector4.ZERO)
