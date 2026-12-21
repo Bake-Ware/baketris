@@ -89,7 +89,7 @@ float well_far(vec2 uv) {
 }
 vec3 world(vec3 c, vec2 uv) {
 	float d = well_far(uv);
-	float out_ = smoothstep(0.35, 0.70, d);                        // (its frame and the meter are its own)
+	float out_ = smoothstep(0.18, 0.55, d);                        // (its frame and the meter are its own)
 	if (nwells == 0) {
 		out_ *= 1.0 - in_plates(uv);
 		float m = (well.x - uv.x) * 10.1 / max(well.z - well.x, 0.0001) - 0.80;
@@ -122,9 +122,9 @@ vec3 world(vec3 c, vec2 uv) {
 		vec2 e = (uv - boom_uv.xy) * vec2(10.1, 20.6) / z * (nwells > 0 ? 0.4 : 1.0);
 		float r = length(e);
 		float reach = smoothstep(boom_uv.z * 40.0 + 6.0, boom_uv.z * 40.0 - 6.0, r);
-		float k = boom_uv.w * reach / (1.0 + r * r * 0.007);
+		float k = boom_uv.w * reach / (1.0 + r * r * 0.014);
 		vec3 bc = sqrt(boom_col.rgb);
-		c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * exp(-bc * k * (0.17 + 1.7 * lum(c)) * (0.22 + 0.78 * out_));
+		c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * exp(-bc * k * (0.03 + 2.1 * lum(c)) * (0.22 + 0.78 * out_));
 	}
 	return c;
 }

@@ -251,6 +251,11 @@ vec3 block_in(vec3 p) {
 	}
 	return vec3(x ? 0.0 : p.x, y ? 0.0 : p.y, p.z);
 }
+// how near the skin of its body, 0 in the middle, 0.5 at the edge, on the face it is looked at on
+float block_rim(vec3 p, vec3 n) {
+	vec3 q = abs(block_in(p)) * (1.0 - step(0.6, abs(n)));
+	return max(q.x, max(q.y, q.z));
+}
 // how far from the line that runs through the middles of a body's blocks
 float block_spine(vec2 p) {
 	float d = length(p);

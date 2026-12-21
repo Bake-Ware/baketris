@@ -48,7 +48,9 @@ void fragment() {
 	vec2 u = (fp + 0.5) * 8.0 - 0.5;
 	vec2 i = floor(u), f = fract(u);
 	float ta = txl(i, kind), tb = txl(i + vec2(1.0, 0.0), kind), tc = txl(i + vec2(0.0, 1.0), kind), td = txl(i + vec2(1.0, 1.0), kind);
+	f = clamp((f - 0.5) * 1.7 + 0.5, 0.0, 1.0);       // (smeared, but not out of focus)
 	float t = f.x + f.y < 1.0 ? ta + f.x * (tb - ta) + f.y * (tc - ta) : td + (1.0 - f.x) * (tc - td) + (1.0 - f.y) * (tb - td);
+	if (!block_first() && abs(on.z) > 0.5) t = 0.0;      // its badge once, the rest plain
 	vec3 k = mix(col * 0.72, mix(col, vec3(1.0), 0.62), t);
 	float lm = 0.40 + 0.60 * clamp(dot(normalize(on), normalize(vec3(-0.35, 0.8, 0.5))), 0.0, 1.0);
 	ALB = k * 0.35;

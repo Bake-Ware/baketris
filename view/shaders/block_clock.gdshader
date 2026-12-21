@@ -11,7 +11,16 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = COLOR.r > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
+	if (COLOR.r > 0.5) {                                // one wheel a case, and it goes: a tooth a tick
+		float tick = (clock * 1.0 + heat_t * 0.7) + inst.a * 7.0;
+		float a = (floor(tick) + smoothstep(0.0, 0.18, fract(tick))) * 0.3927 * (bk_kind % 2 == 0 ? 1.0 : -1.0);
+		if (abs(VERTEX.z) > 0.42) {
+			mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+			VERTEX.xy = m * VERTEX.xy * 1.30;
+			bn.xy = m * bn.xy;
+		}
+		VERTEX = block_first() ? block_top(VERTEX) : vec3(0.0);
+	} else VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);

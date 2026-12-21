@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, fog_disabled;
+render_mode cull_disabled, fog_disabled, unshaded;
 #include "common.gdshaderinc"
 #include "morph.gdshaderinc"
 #include "block.gdshaderinc"
@@ -15,6 +15,7 @@ varying flat float leaf_;     // 0 the bush, 1 a petal, 2 a green leaf, 3 a flow
 varying vec2 luv;             // along it 0..1, across it -1..1
 varying flat float lh;        // its own number
 varying float lz;             // how far out of the bush
+varying vec3 lit;             // the light on it, worked out at its corners: so many small leaves are dear any other way
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 
 void petal(int i, float u, float v, out vec3 at, out vec3 nn, out float what, out vec3 root, out float far, vec3 mid) {
@@ -157,6 +158,10 @@ void vertex() {
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
 	VERTEX = block_die(morph_shape(VERTEX, MODEL_MATRIX[3].xyz), bn, bit, inst.a, MODEL_MATRIX[3].xyz);
 	NORMAL = bn;
+	vec3 wn = normalize(mat3(MODEL_MATRIX) * bn);
+	if (leaf_ > 0.5 && wn.z < 0.0) wn = -wn;
+	float sun = max(dot(wn, vec3(0.36, 0.72, 0.60)), 0.0);
+	lit = vec3(0.30, 0.27, 0.36) * (0.75 + 0.25 * wn.y) + vec3(0.98, 0.93, 1.04) * sun + vec3(0.34, 0.20, 0.09) * max(-wn.x * sign(MODEL_MATRIX[3].x) * -1.0, 0.0);
 	bk_light.a = 0.0;
 	bk_light.rgb = block_lights((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * bn), step(0.9, piece));
 }
@@ -194,23 +199,18 @@ void fragment() {
 	} else if (leaf_ < 2.5) c = mix(green * 0.8, green * 1.7 + col * 0.10, luv.x) * (0.75 + 0.5 * lh);
 	else c = mix(vec3(0.02, 0.012, 0.02), vec3(0.75, 0.60, 0.20), smoothstep(0.7, 0.9, luv.x));
 	ALBEDO = c;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
-	if (NORMAL.z < 0.0) NORMAL = -NORMAL;
-	ROUGHNESS = bk_kind == 3 ? 0.45 : 0.75;
-	SPECULAR = 0.3;
-	EMISSION = c * (0.16 + 0.10 * glow + 0.04 * heat + 0.05 * beat * heat * 0.4) + col * piece * 0.10 * glow;
+	vec3 EMI = c * (0.16 + 0.10 * glow + 0.04 * heat + 0.05 * beat * heat * 0.4) + col * piece * 0.10 * glow;
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
 		float edge = block_edge(op);
 		float f = fbm(face_uv(op, on) * 3.0 + vec2(inst.a * 57.0, -clock * 3.0));
 		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
-		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
+		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}
-	EMISSION = mix(EMISSION, inst.rgb * 1.6 + 0.35, turn * 0.8);
-	vec3 alb = ALBEDO, emi = EMISSION;
+	EMI = mix(EMI, inst.rgb * 1.6 + 0.35, turn * 0.8);
+	vec3 alb = ALBEDO, emi = EMI;
 	block_end(alb, emi, op, on);
-	ALBEDO = alb;
-	EMISSION = emi;
+	ALBEDO = alb * lit + emi;
 }

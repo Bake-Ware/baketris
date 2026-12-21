@@ -362,13 +362,14 @@ static func _welds(m: ArrayMesh, h: float, o: float, panel: float) -> ArrayMesh:
 	return m
 
 
-## A bush with what grows on it: a soft cube, and n leaves of eight corners each that the shader puts where
+## A bush with what grows on it: a soft cube, and n leaves of six corners each that the shader puts where
 ## its kind of plant has them. A leaf's corners: UV how far along it and across it, UV2.x its number, red 1.
+## The leaves come first: the bush is mostly behind them, and need not be shaded there.
 static func plant(h: float, r: float, n: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
-	var base := _start(st, rounded(h, r, 2))
-	const L := [[0.0, 0.0], [0.34, -1.0], [0.34, 0.0], [0.34, 1.0], [0.72, -1.0], [0.72, 0.0], [0.72, 1.0], [1.0, 0.0]]
-	const T := [0, 2, 1, 0, 3, 2, 1, 2, 5, 1, 5, 4, 2, 3, 6, 2, 6, 5, 4, 5, 7, 5, 6, 7]
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const L := [[0.0, 0.0], [0.36, -1.0], [0.36, 1.0], [0.74, -1.0], [0.74, 1.0], [1.0, 0.0]]
+	const T := [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5]
 	st.set_color(Color(1, 0, 0))
 	st.set_normal(Vector3.BACK)
 	for i in n:
@@ -377,8 +378,8 @@ static func plant(h: float, r: float, n: int) -> ArrayMesh:
 			st.set_uv(Vector2(c[0], c[1]))
 			st.add_vertex(Vector3(c[0] - 0.5, c[1] * 0.1, 0.5))
 		for k: int in T:
-			st.add_index(base + k)
-		base += L.size()
+			st.add_index(i * L.size() + k)
+	_cube_of(st, rounded(h, r, 2), n * L.size())
 	return _welds(st.commit(), h, h - r, h - r)
 
 
@@ -386,7 +387,8 @@ static func plant(h: float, r: float, n: int) -> ArrayMesh:
 ## it, and their number; red 1).
 static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
-	var base := _start(st, rounded(h, r, 2))
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := _cube_of(st, rounded(h, r, 2), 0)
 	st.set_color(Color(1, 0, 0))
 	st.set_normal(Vector3.BACK)
 	st.set_uv(Vector2.ZERO)
@@ -401,9 +403,9 @@ static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> Ar
 	return _welds(st.commit(), h, h - r, h - r)
 
 
-static func _start(st: SurfaceTool, m: ArrayMesh) -> int:
+## The block itself among them, its corners numbered from `from`; gives how many there are then.
+static func _cube_of(st: SurfaceTool, m: ArrayMesh, from: int) -> int:
 	var arr := m.surface_get_arrays(0)
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_color(Color(0, 0, 0))
 	st.set_uv2(Vector2.ZERO)
 	for i in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
@@ -411,8 +413,8 @@ static func _start(st: SurfaceTool, m: ArrayMesh) -> int:
 		st.set_uv(arr[Mesh.ARRAY_TEX_UV][i])
 		st.add_vertex(arr[Mesh.ARRAY_VERTEX][i])
 	for i: int in arr[Mesh.ARRAY_INDEX]:
-		st.add_index(i)
-	return arr[Mesh.ARRAY_VERTEX].size()
+		st.add_index(from + i)
+	return from + arr[Mesh.ARRAY_VERTEX].size()
 
 
 ## A cube in pieces: cut by the planes half way between the seeds (in -0.5..0.5). Each corner carries

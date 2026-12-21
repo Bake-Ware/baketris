@@ -13,7 +13,8 @@ void fragment() {
 		+ textureLod(TEXTURE, uv + o * vec2(-0.6, 2.0), 0.0).rgb + textureLod(TEXTURE, uv - o * vec2(-0.6, 2.0), 0.0).rgb;
 	vec3 w = textureLod(TEXTURE, uv + o * vec2(5.0, 3.0), 0.0).rgb + textureLod(TEXTURE, uv + o * vec2(-5.0, 3.0), 0.0).rgb
 		+ textureLod(TEXTURE, uv + o * vec2(5.0, -3.0), 0.0).rgb + textureLod(TEXTURE, uv + o * vec2(-5.0, -3.0), 0.0).rgb;
-	c = m * 0.34 + s * 0.165;
+	float ins = in_play(uv, 0.02);                        // (over the well a smear of half that: it is read, not looked at)
+	c = mix(m * 0.34 + s * 0.165, m * 0.74 + s * 0.065, ins);
 	c += max(w * 0.25 - 0.55, 0.0) * 0.5;                // light runs over
 	c = c * 0.97 + 0.012;
 	c += bayer(px * 0.5) / 42.0;

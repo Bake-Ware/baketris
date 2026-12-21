@@ -32,7 +32,7 @@ void fragment() {
 	vec3 wood = mix(vec3(0.66, 0.44, 0.24), vec3(0.86, 0.66, 0.42), grain);
 	float worn = smoothstep(0.84, 1.02, edge + (fbm(tq * 5.0) - 0.5) * 0.18);
 	float d = length(uv - round(uv));
-	float inlay = smoothstep(0.235, 0.22, d) - smoothstep(0.165, 0.15, d);
+	float inlay = !block_first() ? 0.0 : smoothstep(0.235, 0.22, d) - smoothstep(0.165, 0.15, d);
 	vec3 paint = col * (0.88 + 0.12 * grain);
 	ALBEDO = mix(paint, wood, clamp(worn + inlay * 0.85, 0.0, 1.0));
 	ROUGHNESS = 0.55;

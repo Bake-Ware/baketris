@@ -28,9 +28,10 @@ void fragment() {
 	float pin = COLOR.r;
 	float body = 1.0 - pin;
 	vec2 p = uv;
-	float lbl = step(abs(p.x), 0.22) * (step(abs(p.y - 0.07), 0.022) + step(abs(p.y - 0.0), 0.022) * step(p.x, 0.10) + step(abs(p.y + 0.07), 0.022) * step(p.x, 0.16));
-	float dot_ = smoothstep(0.045, 0.035, length(p - vec2(-0.24, 0.24)));
-	float frame_ = smoothstep(0.02, 0.012, abs(max(abs(p.x), abs(p.y)) - 0.335));
+	bool one = block_first();              // a chip has one name and one dot, however long it is
+	float lbl = !one ? 0.0 : step(abs(p.x), 0.22) * (step(abs(p.y - 0.07), 0.022) + step(abs(p.y - 0.0), 0.022) * step(p.x, 0.10) + step(abs(p.y + 0.07), 0.022) * step(p.x, 0.16));
+	float dot_ = !one ? 0.0 : smoothstep(0.045, 0.035, length(p - vec2(-0.24, 0.24)));
+	float frame_ = smoothstep(0.02, 0.012, abs(0.5 - block_rim(op, on) - 0.165));
 	float run = smoothstep(0.80, 1.0, fract(atan(p.y, p.x) / 6.2832 + (clock * 0.35 + heat_t * 0.35) + inst.a));
 	ALBEDO = mix(col * (0.55 + 0.10 * vnoise(uv * 60.0)), vec3(0.75, 0.76, 0.74), pin);
 	ALBEDO = mix(ALBEDO, vec3(0.92), lbl * body * 0.75);
