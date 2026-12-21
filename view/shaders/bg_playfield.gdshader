@@ -18,7 +18,7 @@ void fragment() {
 		float sx = mod(fi, 2.0) < 1.0 ? -1.0 : 1.0;
 		vec2 c = vec2(sx * (8.6 + 2.2 * mod(fi * 0.5, 5.0) * 0.9 + sin(fi * 1.7)), -1.0 + fi * 1.15);
 		float d = length(p - c);
-		float on = step(0.5, fract(TIME * (0.7 + 0.9 * heat) - fi * 0.13)) * (0.35 + 0.35 * heat) + 0.18 + 0.25 * beat * heat * 0.4;
+		float on = step(0.5, fract((clock * 0.7 + heat_t * 0.9) - fi * 0.13)) * (0.35 + 0.35 * heat) + 0.18 + 0.25 * beat * heat * 0.4;
 		float disc = smoothstep(0.52, 0.46, d);
 		base = mix(base, cols[i % 4] * 0.5, disc);
 		base = mix(base, vec3(0.9), ring(p, c, 0.56, 0.07));

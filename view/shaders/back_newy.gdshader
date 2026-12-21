@@ -10,10 +10,10 @@ void fragment() {
 	float wat = step(q.y, hor);
 	if (wat > 0.5) {
 		u.y = 2.0 * hor - q.y;
-		u.x += (inoise(vec2(q.x * 6.0, q.y * 60.0 + TIME * 2.0)) - 0.5) * 0.10 * (hor - q.y) * 2.0;
+		u.x += (inoise(vec2(q.x * 6.0, q.y * 60.0 + clock * 2.0)) - 0.5) * 0.10 * (hor - q.y) * 2.0;
 	}
 	c = mix(vec3(0.075, 0.035, 0.12), vec3(0.006, 0.008, 0.035), smoothstep(hor, 0.8, u.y));
-	float T = TIME * (0.42 + 0.22 * heat);
+	float T = clock * 0.42 + heat_t * 0.22;
 	// rockets, one after another
 	int cnt = 4 + int(heat * 1.4);
 	for (int i = 0; i < 9; i++) {
@@ -40,7 +40,7 @@ void fragment() {
 			float sg = abs(fract(an * N / 6.2832) - 0.5) / N * 6.2832 * r;
 			float str = exp(-sg * 110.0) * smoothstep(rr + 0.006, rr - 0.01, r) * smoothstep(rr * (ty > 2.5 ? 0.1 : 0.55), rr, r);
 			float pt = exp(-length(vec2(sg, r - rr)) * 95.0);
-			float tw = ty > 1.5 ? 0.4 + 0.6 * step(0.4, fract(jit * 7.0 + TIME * 6.0)) : 1.0;
+			float tw = ty > 1.5 ? 0.4 + 0.6 * step(0.4, fract(jit * 7.0 + clock * 6.0)) : 1.0;
 			c += (col_ * str * 0.8 + mix(col_, vec3(1.0), 0.45) * pt * 1.3 * tw) * pow(1.0 - g, 1.1) * 1.25;
 			c += col_ * exp(-r * 5.0) * exp(-g * 6.0) * 0.45;
 		}
@@ -54,7 +54,7 @@ void fragment() {
 		vec2 wg = vec2(fx * 9.0, u.y * 60.0);
 		c += vec3(1.0, 0.75, 0.4) * step(0.62, ihash(floor(wg) + id * 5.0)) * step(abs(fract(wg.x) - 0.5), 0.28) * step(abs(fract(wg.y) - 0.5), 0.28) * 0.55;
 	}
-	if (wat > 0.5) { c *= vec3(0.50, 0.55, 0.72) * (0.7 + 0.5 * inoise(vec2(q.x * 9.0, q.y * 90.0 - TIME * 1.5))); }
+	if (wat > 0.5) { c *= vec3(0.50, 0.55, 0.72) * (0.7 + 0.5 * inoise(vec2(q.x * 9.0, q.y * 90.0 - clock * 1.5))); }
 	c += vec3(1.0, 0.7, 0.35) * exp(-abs(q.y - hor) * 90.0) * 0.25;
 	ALBEDO = c;
 }

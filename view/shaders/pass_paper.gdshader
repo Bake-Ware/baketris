@@ -26,6 +26,6 @@ void fragment() {
 	float cut = min(e.x, e.y) - 0.020 - 0.012 * sin(uv.x * 40.0 + sin(uv.y * 23.0)) * 0.5 - 0.010 * pn(px / 24.0);
 	c = mix(vec3(0.93, 0.87, 0.75) * (1.0 + tooth), c, smoothstep(-0.002, 0.002, cut));
 	c *= 1.0 - 0.35 * smoothstep(0.016, 0.0, cut) * step(0.0, cut);
-	c *= 1.0 + 0.03 * sin((uv.x + uv.y) * 5.0 + TIME * (0.4 + 0.3 * heat));
+	c *= 1.0 + 0.03 * sin((uv.x + uv.y) * 5.0 + (clock * 0.4 + heat_t * 0.3));
 	COLOR = vec4(world(c, UV), 1.0);
 }

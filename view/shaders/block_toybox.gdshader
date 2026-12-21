@@ -24,12 +24,13 @@ void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
+	vec2 tq = face_uv(op + bk_org, on);
 	float edge = block_edge(op);
 	float ring = length(vec2(op.y, op.z) * vec2(1.0, 1.0) + (vnoise(vec2(op.x * 2.0, sd)) - 0.5) * 0.2);
 	float grain = fract((op.y + sd) * 7.0 + fbm(vec2(op.x * 1.6 + sd, op.y * 9.0 + op.z * 9.0)) * 2.2);
 	grain = smoothstep(0.0, 0.5, grain) * smoothstep(1.0, 0.6, grain);
 	vec3 wood = mix(vec3(0.66, 0.44, 0.24), vec3(0.86, 0.66, 0.42), grain);
-	float worn = smoothstep(0.84, 1.02, edge + (fbm(uv * 5.0 + sd) - 0.5) * 0.18);
+	float worn = smoothstep(0.84, 1.02, edge + (fbm(tq * 5.0) - 0.5) * 0.18);
 	float d = length(uv - round(uv));
 	float inlay = smoothstep(0.235, 0.22, d) - smoothstep(0.165, 0.15, d);
 	vec3 paint = col * (0.88 + 0.12 * grain);
@@ -40,8 +41,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

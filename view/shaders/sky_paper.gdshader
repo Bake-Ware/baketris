@@ -1,4 +1,6 @@
 shader_type sky;
+global uniform float clock;
+global uniform float heat_t;
 global uniform float heat;
 global uniform float beat;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -11,7 +13,7 @@ void sky() {
 	vec3 col = mix(a, b, band);
 	vec2 sp = p - vec2(0.0, 0.30);
 	float r = length(sp), an = atan(sp.y, sp.x);
-	float ray = step(0.0, sin(an * 24.0 + TIME * (0.08 + 0.25 * k)));
+	float ray = step(0.0, sin(an * 24.0 + clock * 0.08 + heat_t * 0.083));
 	col = mix(col, mix(col, vec3(0.97, 0.80, 0.45), 0.55), ray * smoothstep(0.9, 0.2, r) * (0.25 + 0.5 * k));
 	float sunr = 0.26 + 0.03 * heat + 0.012 * beat * heat;
 	col = mix(col, vec3(0.30, 0.12, 0.08), smoothstep(sunr + 0.03, sunr - 0.01, length(sp + vec2(-0.010, 0.014))) * 0.35);

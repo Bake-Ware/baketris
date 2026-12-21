@@ -8,7 +8,7 @@ void fragment() {
 	vec3 c;
 	// thrown by three lamps not quite together, a line at a time
 	float w = in_play(uv, 0.015);
-	float T = TIME * (1.0 + 0.4 * heat);
+	float T = clock + heat_t * 0.4;
 	float row = floor(px.y / 2.0);
 	float st = floor(T * 11.0);
 	float band = floor(uv.y * 26.0);

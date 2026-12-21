@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled;
 varying float h;
 varying float far;
 void vertex() {
-	vec2 w = VERTEX.xz + vec2(0.0, -TIME * (3.0 + 4.0 * heat));
+	vec2 w = VERTEX.xz + vec2(0.0, -(clock * 3.0 + heat_t * 4.0));
 	float m = smoothstep(5.0, 18.0, abs(VERTEX.x));
 	h = (inoise(w * 0.14) + 0.5 * inoise(w * 0.33)) * m;
 	VERTEX.y += h * (7.0 + heat * beat);

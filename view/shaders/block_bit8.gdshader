@@ -52,15 +52,15 @@ void fragment() {
 	k = mix(k, hi, min(frame_, 1.0));
 	k = mix(k, lo, min(dark, 1.0));
 	if (p.x < 0.5 && p.y > 5.5) k = vec3(1.0);            // the glint
-	float run = step(0.5, fract((p.x + p.y) * 0.1 - TIME * (0.5 + heat) + inst.a));
+	float run = step(0.5, fract((p.x + p.y) * 0.1 - (clock * 0.5 + heat_t) + inst.a));
 	k += hi * 0.10 * heat * run * step(0.5, heat);
 	float side = abs(on.z) > 0.5 ? 1.0 : on.y > 0.5 ? 0.75 : 0.35;
 	EMI = k * side;
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

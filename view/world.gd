@@ -5,6 +5,9 @@ extends RefCounted
 ## smoothed: nothing here jumps but the blast.
 
 static var time := 0.0
+static var heat_t := 0.0          # the energy step, summed over the clock: a speed that follows it is
+                                  # time * a + heat_t * b, never time * (a + b * heat) (common.gdshaderinc)
+static var danger_t := 0.0        # the same of danger
 static var danger := 0.0          # 0..1: how near the top the stack is (from 11 rows up to 18)
 static var height := 0.0          # 0..1: how high the stack is
 static var level := 0.0           # 0..1: level 1 to 15

@@ -13,7 +13,7 @@ void fragment() {
 	vec2 o = d * r2 * 0.014 * (1.0 - w);
 	c = vec3(textureLod(TEXTURE, uv + o, 0.0).r, textureLod(TEXTURE, uv, 0.0).g, textureLod(TEXTURE, uv - o, 0.0).b);
 	vec2 p = uv * vec2(9.6, 6.0);
-	float t = TIME * 0.35 * (1.0 + 0.5 * heat);
+	float t = (clock + heat_t * 0.5) * 0.35;
 	float ca = 0.0;
 	for (int i = 0; i < 3; i++) {
 		float fi = float(i + 1);

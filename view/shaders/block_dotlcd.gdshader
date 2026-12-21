@@ -45,7 +45,7 @@ void fragment() {
 	else s = m < 2.0 && m > 0.9 ? 0.62 : 0.02;
 	if (m > 3.0) s = 0.0;
 	if (p.x > 6.5 || p.y > 6.5) s = 1.0;                  // the gap between
-	float blink = step(0.5, fract(TIME * 4.0)) * step(0.9, piece) * armed;
+	float blink = step(0.5, fract(clock * 4.0)) * step(0.9, piece) * armed;
 	s = mix(s, 1.0 - s, blink);
 	float side = abs(on.z) > 0.5 ? 1.0 : 0.0;
 	EMI = vec3(pow(side > 0.5 ? s : 0.1, 2.2));

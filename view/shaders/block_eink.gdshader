@@ -48,7 +48,7 @@ void fragment() {
 	float m = max(abs(c_.x), abs(c_.y));
 	if (m > 0.405) v = 0.98;
 	if (m > 0.445) v = 0.02;
-	float b = armed * step(0.9, piece) * step(0.5, fract(TIME * 3.0));
+	float b = armed * step(0.9, piece) * step(0.5, fract(clock * 3.0));
 	v = mix(v, 1.0 - v, b);
 	EMI = vec3(pow(v, 2.2)) * (abs(on.z) > 0.5 ? 1.0 : 0.25);
 	

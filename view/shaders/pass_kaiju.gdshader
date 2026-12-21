@@ -6,7 +6,7 @@ void fragment() {
 	vec2 uv = UV;
 	vec2 px = UV * vec2(1280.0, 800.0);
 	vec3 c;
-	float st = floor(TIME * 18.0);                           // an old reel: it weaves, it is scratched, its lamps flare sideways
+	float st = floor(clock * 18.0);                           // an old reel: it weaves, it is scratched, its lamps flare sideways
 	vec2 j = (vec2(ph(vec2(st, 1.0)), ph(vec2(st, 2.0))) - 0.5) * vec2(0.0012, 0.0016) * (1.0 + heat * 0.8);
 	vec2 u = uv + j;
 	c = textureLod(TEXTURE, u, 0.0).rgb;

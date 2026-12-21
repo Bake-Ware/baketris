@@ -68,10 +68,10 @@ static func _lunar(root: Node3D, env: Environment, out: Dictionary) -> void:
 		var a := u * TAU
 		return Vector3(sin(a) * 21.0, 10.0 + sin(a * 2.0) * 6.5 + sin(a * 5.0) * 1.2, -8.5 + cos(a) * 4.5 - 2.5 * absf(cos(a * 0.5)))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		var u := time * (0.035 + 0.025 * heat)
+		var u := (time * 0.035 + World.heat_t * 0.025)
 		for i in body.size():
 			var p: Vector3 = path.call(u - i * 0.0125 - 0.012)
-			p.y += sin(time * (3.0 + heat) - i * 0.5) * 0.4
+			p.y += sin((time * 3.0 + World.heat_t) - i * 0.5) * 0.4
 			body[i].position = p
 			body[i].look_at_from_position(p, (path.call(u - i * 0.0125 - 0.002) as Vector3) + Vector3(0, 0.001, 0), Vector3.UP)
 		var h: Vector3 = path.call(u)
@@ -154,12 +154,12 @@ static func _summer(root: Node3D, env: Environment, out: Dictionary) -> void:
 			umb[i].rotation.y = time * 0.2
 			umb[i].rotation.z = 0.10 + sin(time * 1.3 + i) * 0.02 * (1.0 + heat)
 		for i in balls.size():
-			var h := absf(sin(time * (1.6 + 0.6 * heat) + i)) * (0.6 + 1.8 * heat)
+			var h := absf(sin((time * 1.6 + World.heat_t * 0.6) + i)) * (0.6 + 1.8 * heat)
 			balls[i].position = Vector3(float(balls[i].get_meta("x")) + sin(time * 0.5 + i) * 0.8, -1.2 + h, -1.6)
 			balls[i].rotation = Vector3(time * 1.2, 0, time)
 			balls[i].scale = Vector3(1.0, 1.0 - 0.12 * maxf(0.0, 1.0 - h * 3.0), 1.0) * (1.0 + 0.04 * beat * heat)
 		for i in gulls.size():
-			var u := time * (0.2 + 0.08 * heat) + i * 1.3
+			var u := (time * 0.2 + World.heat_t * 0.08) + i * 1.3
 			gulls[i].position = Vector3(cos(u) * (14 + i * 2), 16.0 + (i % 3) * 1.6 + sin(u * 3.0) * 0.5, -20.0 + sin(u) * 5.0)
 			gulls[i].rotation.y = -u
 			for w in gulls[i].get_children():
@@ -217,15 +217,15 @@ static func _witch(root: Node3D, env: Environment, out: Dictionary) -> void:
 		gl.light_energy = 1.5 + heat * 0.6 + beat * heat * 0.5
 		brew.emission_energy_multiplier = 0.9 + 0.35 * heat + 0.4 * beat * heat * 0.4
 		for i in bubs.size():
-			var u := fposmod(time * (0.5 + 0.25 * heat) + i * 0.083, 1.0)
+			var u := fposmod((time * 0.5 + World.heat_t * 0.25) + i * 0.083, 1.0)
 			bubs[i].position = Vector3(cos(i * 2.4) * (0.4 + 0.1 * i) * (1.0 - u * 0.4), 1.4 + u * (1.0 + 2.2 * heat), sin(i * 2.4) * (0.4 + 0.1 * i))
 			bubs[i].scale = Vector3.ONE * maxf(0.01, sin(u * PI))
 		for i in books.size():
 			var s := -1.0 if i % 2 else 1.0
-			var a := time * (0.22 + 0.12 * heat) + i * 0.9
+			var a := (time * 0.22 + World.heat_t * 0.12) + i * 0.9
 			books[i].position = Vector3(s * (12.0 + sin(a) * 4.0 + (i / 2) * 1.4), 8.5 + (i % 4) * 3.2 + sin(a * 1.7) * 0.9, -7.0 + cos(a) * 1.5)
 			books[i].rotation = Vector3(0.7 + sin(a) * 0.2, a * 0.6, sin(a * 1.3) * 0.3)
-			books[i].scale = Vector3(1.0 + 0.16 * sin(time * (4.0 + 2.0 * heat) + i), 1.0, 1.0)
+			books[i].scale = Vector3(1.0 + 0.16 * sin((time * 4.0 + World.heat_t * 2.0) + i), 1.0, 1.0)
 		for i in flames.size():
 			flames[i].scale = Vector3(1.0, 1.9 + 0.5 * sin(time * 9.0 + i * 2.0) + 0.4 * heat * 0.5, 1.0)
 		orb.rotation.y = time * 0.5)
@@ -268,9 +268,9 @@ static func _holo(root: Node3D, env: Environment, out: Dictionary) -> void:
 		Kit.put(n, Kit.ring(3.8, 4.0, 48), Kit.m("holowire", {"col": Color("80ffff"), "grid": Vector2(48, 1)}), Vector3(0, -0.15, 0))
 	Themes._motes(root, 200, {"col": Color("60e0ff"), "col2": Color("a0fff0"), "size": 0.06, "power": 1.0, "drift": Vector3(0, 1.2, 0), "sway": 0.2, "square": true})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		globe.rotation = Vector3(0.35, time * (0.35 + 0.25 * heat), 0)
+		globe.rotation = Vector3(0.35, (time * 0.35 + World.heat_t * 0.25), 0)
 		ring.rotation = Vector3(0.5 + sin(time * 0.4) * 0.3, time * 0.3, 0.2)
-		hel.rotation.y = time * (0.6 + 0.4 * heat)
+		hel.rotation.y = (time * 0.6 + World.heat_t * 0.4)
 		city.rotation.y = time * 0.2
 		city2.rotation.y = -time * 0.2
 		for n: Node3D in [globe, hel]:

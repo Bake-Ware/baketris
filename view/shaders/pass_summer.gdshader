@@ -9,7 +9,7 @@ void fragment() {
 	// noon: the air shakes over the sand, the lens has the sun in it, whites run over
 	float w = in_play(uv, 0.02);
 	vec2 u = uv;
-	u.x += (pn(vec2(uv.x * 34.0, uv.y * 70.0 - TIME * 4.0)) - 0.5) * 0.0042 * smoothstep(0.40, 0.95, uv.y) * (1.0 - w) * (0.7 + 0.5 * heat);
+	u.x += (pn(vec2(uv.x * 34.0, uv.y * 70.0 - clock * 4.0)) - 0.5) * 0.0042 * smoothstep(0.40, 0.95, uv.y) * (1.0 - w) * (0.7 + 0.5 * heat);
 	vec2 o = vec2(1.0) / vec2(1280.0, 800.0);
 	c = textureLod(TEXTURE, u, 0.0).rgb;
 	vec3 s = vec3(0.0);

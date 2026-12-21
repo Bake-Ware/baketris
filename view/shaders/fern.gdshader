@@ -11,7 +11,7 @@ void vertex() {
 	float k = 1.0 - UV.y;
 	VERTEX.z += k * k * bend * 3.0;
 	VERTEX.y -= k * k * bend * 1.6;
-	VERTEX.x += sin(TIME * (1.2 + heat * 0.8) + MODEL_MATRIX[3].x * 1.3 + k * 2.0) * 0.14 * k * (1.0 + 0.6 * heat);
+	VERTEX.x += sin((clock * 1.2 + heat_t * 0.8) + MODEL_MATRIX[3].x * 1.3 + k * 2.0) * 0.14 * k * (1.0 + 0.6 * heat);
 }
 void fragment() {
 	vec2 p = vec2((u.x - 0.5) * 2.0, 1.0 - u.y);

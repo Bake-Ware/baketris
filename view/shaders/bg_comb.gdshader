@@ -3,7 +3,7 @@ shader_type spatial;
 varying flat vec4 inst;
 varying vec3 on;
 varying vec3 op;
-void vertex() { inst = INSTANCE_CUSTOM; on = NORMAL; op = VERTEX; VERTEX.z += inst.x * 1.2 + sin(TIME * (0.8 + heat) + inst.y * 20.0) * 0.06 * (1.0 + heat); }
+void vertex() { inst = INSTANCE_CUSTOM; on = NORMAL; op = VERTEX; VERTEX.z += inst.x * 1.2 + sin((clock * 0.8 + heat_t) + inst.y * 20.0) * 0.06 * (1.0 + heat); }
 void fragment() {
 	float n = fbm(op.xy * 3.0 + inst.y * 20.0);
 	float lit = step(0.52, inst.z);
@@ -15,6 +15,6 @@ void fragment() {
 	ALBEDO = mix(wax, honey * 0.6, cell * lit);
 	ALBEDO = mix(ALBEDO, vec3(0.05, 0.025, 0.005), cell * (1.0 - lit) * 0.85);
 	ROUGHNESS = mix(0.7, 0.08, cell * lit);
-	float pulse = 0.5 + 0.5 * sin(TIME * (1.2 + heat) + inst.y * 30.0);
+	float pulse = 0.5 + 0.5 * sin((clock * 1.2 + heat_t) + inst.y * 30.0);
 	EMISSION = mix(honey, vec3(1.0, 0.25, 0.02), heat / 5.0) * cell * lit * (0.10 + 0.14 * heat * pulse + 0.12 * beat * heat * 0.4);
 }

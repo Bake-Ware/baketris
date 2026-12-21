@@ -5,17 +5,17 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.05 + 0.05 * heat);
+	float T = clock * 0.05 + heat_t * 0.05;
 	float hor = -0.12 + 0.05 * sin(q.x * 1.3 + 0.6);
 	vec2 p = q;
 	if (q.y > hor) {
-		// a sky that goes round and round
+		// a sky that is stirred round, and back (wound up for ever it would be all hairlines)
 		vec2 cs[3] = {vec2(-0.95, 0.55), vec2(1.05, 0.42), vec2(0.1, 0.85)};
 		float sg[3] = {1.0, -1.0, 1.0};
 		for (int i = 0; i < 3; i++) {
 			vec2 d = p - cs[i];
 			float r = length(d);
-			float a = sg[i] * 2.4 * exp(-r * 2.1) * (1.0 + 0.3 * heat) + sg[i] * T * exp(-r * 2.6) * 6.0;
+			float a = sg[i] * 2.4 * exp(-r * 2.1) * (1.0 + 0.3 * heat) + sg[i] * 3.2 * sin(T * 1.9) * exp(-r * 2.6);
 			p = cs[i] + mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * d;
 		}
 		float b = fract(p.y * 5.0 + ifbm(p * vec2(2.0, 5.0)) * 0.9 + p.x * 0.8);
@@ -26,7 +26,7 @@ void fragment() {
 		c *= 0.80 + 0.40 * n;
 		for (int i = 0; i < 3; i++) {
 			float r = length(q - cs[i]);
-			float rg = 0.5 + 0.5 * sin(r * 70.0 - TIME * (1.0 + heat));
+			float rg = 0.5 + 0.5 * sin(r * 70.0 - (clock + heat_t));
 			c = mix(c, mix(vec3(1.0, 0.72, 0.18), vec3(1.0, 0.96, 0.66), rg), smoothstep(0.17, 0.05, r) * (0.75 + 0.25 * rg));
 			c = mix(c, vec3(1.0, 0.98, 0.82), smoothstep(0.06, 0.04, r));
 		}
@@ -44,9 +44,9 @@ void fragment() {
 		vec2 o = vec2(i % 2 == 0 ? -1.30 + fi * 0.16 : 1.0 + fi * 0.14, -0.62 + 0.10 * fi);
 		vec2 d = q - o;
 		float h = 0.85 - 0.16 * fi;
-		float sw = 0.04 * sin(d.y * 7.0 + TIME * (0.8 + heat) + fi) * d.y;
+		float sw = 0.04 * sin(d.y * 7.0 + (clock * 0.8 + heat_t) + fi) * d.y;
 		float w = 0.11 * sin(clamp(d.y / h, 0.0, 1.0) * 3.0) * (1.0 + 0.35 * inoise(vec2(d.y * 14.0, fi * 7.0 + floor(d.x * 9.0))));
-		if (d.y > 0.0 && d.y < h && abs(d.x - sw) < w) c = mix(vec3(0.02, 0.09, 0.07), vec3(0.16, 0.30, 0.10), inoise(vec2(d.x * 60.0 - d.y * 12.0, d.y * 9.0 - TIME * 0.3)));
+		if (d.y > 0.0 && d.y < h && abs(d.x - sw) < w) c = mix(vec3(0.02, 0.09, 0.07), vec3(0.16, 0.30, 0.10), inoise(vec2(d.x * 60.0 - d.y * 12.0, d.y * 9.0 - clock * 0.3)));
 	}
 	ALBEDO = c;
 }

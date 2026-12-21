@@ -7,7 +7,7 @@ uniform float scale = 0.7;
 varying vec3 op;
 varying vec3 wn;
 void vertex() {
-	float st = floor(TIME * 6.0);
+	float st = floor(clock * 6.0);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float n = inoise(w.xy * scale + st * 0.9) + inoise(w.yz * scale + 5.0 + st * 0.6) - 1.0;
 	VERTEX += NORMAL * n * lumpy;

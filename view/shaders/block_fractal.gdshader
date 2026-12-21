@@ -48,7 +48,7 @@ void fragment() {
 			vec2 in_ = f - par * 0.30 / lev;                   // seen into at an angle
 			float wall = step(0.0, in_.x) * step(in_.x, 1.0) * step(0.0, in_.y) * step(in_.y, 1.0);
 			float d = max(abs(in_.x - 0.5), abs(in_.y - 0.5)) * 2.0;
-			vec3 deep = mix(col * 0.02, col * (0.5 + 0.5 * sin(TIME * (1.5 + heat) - float(i) * 1.3 + sd)) * 0.55, smoothstep(0.3, 1.0, d));
+			vec3 deep = mix(col * 0.02, col * (0.5 + 0.5 * sin((clock * 1.5 + heat_t) - float(i) * 1.3 + sd)) * 0.55, smoothstep(0.3, 1.0, d));
 			k = mix(col * 0.20, deep, wall);
 			glow_ = smoothstep(0.80, 1.0, max(abs(f.x - 0.5), abs(f.y - 0.5)) * 2.0) * (1.0 / (1.0 + float(i) * 0.5));
 			break;
@@ -63,8 +63,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

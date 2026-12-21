@@ -24,17 +24,19 @@ void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
+	vec2 tq = face_uv(op + bk_org, on);
 	float edge = block_edge(op);
 	vec2 q = uv - round(uv / 7.3) * 0.0;
-	float m = max(abs(op.x * (1.0 - abs(on.x))), max(abs(op.y * (1.0 - abs(on.y))), abs(op.z * (1.0 - abs(on.z)))));
+	vec3 oq = block_in(op);
+	float m = max(abs(oq.x * (1.0 - abs(on.x))), max(abs(oq.y * (1.0 - abs(on.y))), abs(oq.z * (1.0 - abs(on.z)))));
 	float glaze = smoothstep(0.31, 0.29, m);
-	float n = fbm(uv * 5.0 + sd);
+	float n = fbm(tq * 5.0);
 	vec3 copper = mix(vec3(0.48, 0.22, 0.11), vec3(0.72, 0.40, 0.22), n);
-	copper = mix(copper, vec3(0.16, 0.42, 0.36), smoothstep(0.50, 0.70, fbm(uv * 3.0 + sd * 2.0)) * 0.75);
-	float crackle = 1.0 - smoothstep(0.0, 0.02, abs(vnoise(uv * 9.0 + sd) - 0.5));
+	copper = mix(copper, vec3(0.16, 0.42, 0.36), smoothstep(0.50, 0.70, fbm(tq * 3.0 + 2.0 * 3.7)) * 0.75);
+	float crackle = 1.0 - smoothstep(0.0, 0.02, abs(vnoise(tq * 9.0) - 0.5));
 	vec3 porc = col * (0.72 + 0.25 * n) - crackle * 0.03;
-	float arc_n = abs(vnoise(uv * 3.0 + vec2(sd, floor(TIME * 14.0) * 1.7)) - 0.5);
-	float zap = step(0.93 - 0.09 * heat, hash21(vec2(floor(TIME * 9.0), inst.a * 91.0)));
+	float arc_n = abs(vnoise(tq * 3.0 + vec2(0.0, floor(clock * 14.0) * 1.7)) - 0.5);
+	float zap = step(0.93 - 0.09 * heat, hash21(vec2(floor(clock * 9.0), inst.a * 91.0)));
 	float arc = (1.0 - smoothstep(0.0, 0.045, arc_n)) * zap;
 	ALBEDO = mix(copper, porc, glaze);
 	METALLIC = mix(0.85, 0.0, glaze);
@@ -43,8 +45,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

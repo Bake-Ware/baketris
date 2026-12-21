@@ -2,6 +2,8 @@
 global uniform float heat;
 global uniform float beat;
 global uniform float armed;
+global uniform float clock;
+global uniform float heat_t;
 float ph(vec2 p) {
 	ivec2 i = ivec2(floor(p)) + 32768;
 	uint n = uint(i.x) * 1597334677u ^ uint(i.y) * 3812015801u;
@@ -105,7 +107,7 @@ vec3 world(vec3 c, vec2 uv) {
 	w *= mix(vec3(1.0), dusk, mood.y * m);
 	float edge = smoothstep(0.12, 0.62, dot(q, q) * 1.9);
 	w = mix(w, vec3(lum(w)) * vec3(1.0, 0.42, 0.34), mood.x * m * (0.30 + 0.45 * edge));
-	w += vec3(0.30, 0.03, 0.01) * mood.x * m * edge * (0.75 + 0.25 * sin(TIME * 4.2));
+	w += vec3(0.30, 0.03, 0.01) * mood.x * m * edge * (0.75 + 0.25 * sin(clock * 4.2));
 	w *= 1.0 - 0.62 * mood.z;
 	w *= 1.0 + 0.16 * mood.w;
 	c = mix(c * (1.0 - 0.30 * mood.z * step(0.0, d)), w, out_);

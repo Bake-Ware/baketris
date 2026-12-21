@@ -10,7 +10,7 @@ void vertex() { y = VERTEX.y / 18.0 + 0.5; }
 void fragment() {
 	vec3 c = y < 0.5 ? mix(c0, c1, y * 2.0) : mix(c1, c2, y * 2.0 - 1.0);
 	float on = smoothstep(fill + 0.004, fill - 0.004, y);
-	float flow = 0.7 + 0.3 * sin(y * 70.0 - TIME * (4.0 + heat * 5.0));
+	float flow = 0.7 + 0.3 * sin(y * 70.0 - (clock * 4.0 + heat_t * 5.0));
 	float tick = 0.0;
 	tick += smoothstep(0.004, 0.002, abs(y - 0.25)) + smoothstep(0.004, 0.002, abs(y - 0.55));
 	float tip = smoothstep(0.03, 0.0, abs(y - fill)) * step(0.005, fill);

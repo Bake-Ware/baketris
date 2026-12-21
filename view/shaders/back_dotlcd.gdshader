@@ -5,14 +5,14 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = floor(TIME * (4.0 + heat * 5.0)) / 4.0;
+	float T = floor((clock * 4.0 + heat_t * 5.0)) / 4.0;
 	vec2 g = floor(q * 100.0);
 	float y = g.y, s = 1.0;
 	// a sun over hills, clouds, a paper plane: drawn in three inks
 	vec2 su = g - vec2(104.0, 58.0);
 	float r = length(su);
 	if (r < 13.0) s = 0.66;
-	if (r > 16.0 && r < 22.0 && mod(floor(atan(su.y, su.x) * 2.55 + T * 0.5 * (1.0 + heat)), 2.0) < 1.0) s = 0.66;
+	if (r > 16.0 && r < 22.0 && mod(floor(atan(su.y, su.x) * 2.55 + T * 0.8), 2.0) < 1.0) s = 0.66;
 	for (int i = 0; i < 4; i++) {
 		float fi = float(i);
 		vec2 cp = g - vec2(mod(-T * (2.0 + fi * 1.5) + fi * 97.0 + 1000.0, 380.0) - 190.0, 70.0 - fi * 19.0);

@@ -5,8 +5,8 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.6 + 0.5 * heat);
-	float st = floor(TIME * 6.0);
+	float T = clock * 0.6 + heat_t * 0.5;
+	float st = floor(clock * 6.0);
 	vec2 w = (vec2(inoise(q * 3.0 + st * 2.0), inoise(q * 3.0 + 7.0 + st * 2.0)) - 0.5) * 0.02;
 	vec2 p = q + w;
 	// four colours of wall, in wonky bands

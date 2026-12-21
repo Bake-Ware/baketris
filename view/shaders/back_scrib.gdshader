@@ -5,8 +5,8 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float st = floor(TIME * 4.0);
-	float T = floor(TIME * 4.0) / 4.0 * (1.0 + heat * 0.7);
+	float st = floor(clock * 4.0);
+	float T = floor((clock + heat_t * 0.7) * 4.0) / 4.0;
 	vec2 wob = (vec2(inoise(q * 6.0 + st * 3.0), inoise(q * 6.0 + 30.0 + st * 3.0)) - 0.5) * 0.012;
 	vec3 paper = vec3(0.90, 0.90, 0.85);
 	c = paper * (0.97 + 0.03 * ihash(floor(q * 260.0)));

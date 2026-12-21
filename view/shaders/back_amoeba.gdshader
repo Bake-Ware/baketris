@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.20 + 0.12 * heat);
+	float T = clock * 0.20 + heat_t * 0.12;
 	float n = ifbm(q * 2.6 + T * 0.1);
 	c = mix(vec3(0.60, 0.72, 0.56), vec3(0.78, 0.80, 0.66), n);
 	// out of focus, behind
@@ -45,14 +45,14 @@ void fragment() {
 		float fi = float(i);
 		float an = ihash(vec2(fi, 7.0)) * 6.28 + sin(T * 1.5 + fi * 2.0) * 0.8;
 		vec2 dir = vec2(cos(an), sin(an));
-		vec2 o = vec2(ihash(vec2(fi, 8.0)), ihash(vec2(fi, 9.0))) * vec2(4.0, 2.6) + vec2(cos(fi), sin(fi * 1.7)) * T * (0.35 + 0.3 * heat);
+		vec2 o = vec2(ihash(vec2(fi, 8.0)), ihash(vec2(fi, 9.0))) * vec2(4.0, 2.6) + vec2(cos(fi), sin(fi * 1.7)) * T * 0.5;
 		o = mod(o, vec2(4.0, 2.6)) - vec2(2.0, 1.3);
 		vec2 d = q - o;
 		vec2 l = vec2(dot(d, dir), d.x * -dir.y + d.y * dir.x);
-		if (i % 3 == 0) l.y += 0.014 * sin(l.x * 70.0 - TIME * 12.0) * step(abs(l.x), 0.10);
+		if (i % 3 == 0) l.y += 0.014 * sin(l.x * 70.0 - clock * 12.0) * step(abs(l.x), 0.10);
 		float k = length(vec2(max(abs(l.x) - 0.045, 0.0), l.y)) - 0.017;
 		if (i % 3 == 0) k = length(vec2(max(abs(l.x) - 0.09, 0.0), l.y)) - 0.006;
-		float tail = abs(l.y - 0.010 * sin(l.x * 90.0 + TIME * 18.0)) + step(0.0, l.x + 0.055) + step(l.x, -0.16);
+		float tail = abs(l.y - 0.010 * sin(l.x * 90.0 + clock * 18.0)) + step(0.0, l.x + 0.055) + step(l.x, -0.16);
 		vec3 cc = i % 2 == 0 ? vec3(0.35, 0.16, 0.42) : vec3(0.12, 0.34, 0.36);
 		c = mix(c, cc, smoothstep(0.004, -0.004, k) * 0.85);
 		c = mix(c, cc, smoothstep(0.005, 0.001, tail) * 0.5 * step(0.5, mod(fi, 3.0)));

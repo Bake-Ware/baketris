@@ -14,17 +14,17 @@ void fragment() {
 	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 8.0 : 16.0) * o, 0.0).rgb - 0.55, 0.0); }
 	c += s * vec3(0.075, 0.045, 0.018) * (1.0 + 0.2 * heat) * (1.0 - 0.4 * w);
 	float wv = sin(px.x * 1.5708) * sin(px.y * 1.5708);
-	float sh_ = 0.5 + 0.5 * sin((uv.x * 1.6 - uv.y * 0.9) * 7.0 + pn(uv * 5.0) * 3.0 - TIME * 0.5);
+	float sh_ = 0.5 + 0.5 * sin((uv.x * 1.6 - uv.y * 0.9) * 7.0 + pn(uv * 5.0) * 3.0 - clock * 0.5);
 	c *= 1.0 + (0.030 * wv + 0.10 * (pow(sh_, 3.0) - 0.3)) * (1.0 - 0.85 * w);
 	c = mix(c, c * vec3(1.10, 0.96, 0.86), 0.6 * (1.0 - 0.6 * w));
 	for (int L = 0; L < 2; L++) {
 		float sz = L == 0 ? 34.0 : 21.0;
 		vec2 p = px / sz;
-		p.y += TIME * (0.5 + 0.4 * float(L)) * (1.0 + 0.6 * heat) * (L == 0 ? -1.0 : 1.0) * 0.6;
-		p.x += sin(p.y * 0.7 + float(L) * 2.0 + TIME * 0.3) * 0.6;
+		p.y += (clock + heat_t * 0.6) * (0.5 + 0.4 * float(L)) * (L == 0 ? -1.0 : 1.0) * 0.6;
+		p.x += sin(p.y * 0.7 + float(L) * 2.0 + clock * 0.3) * 0.6;
 		vec2 id = floor(p), f = fract(p) - 0.5;
 		float on = step(0.955 - 0.02 * heat, ph(id + float(L) * 23.0));
-		float a = TIME * (1.0 + 2.0 * ph(id)) + ph(id + 2.0) * 6.28;
+		float a = clock * (1.0 + 2.0 * ph(id)) + ph(id + 2.0) * 6.28;
 		f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
 		float fl = abs(cos(a * 1.7 + ph(id) * 5.0));
 		float m = step(abs(f.x) + abs(f.y) * 1.4, 0.16) * on * step(0.1, fl);

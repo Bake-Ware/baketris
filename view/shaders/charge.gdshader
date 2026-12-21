@@ -26,7 +26,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * 2.0;                       // -1..1
 	vec2 w = q * half_size;                          // in units
 	float r = length(w / half_size);
-	float t = TIME + seed * 13.0;
+	float t = clock + seed * 13.0;
 	float epoch = floor(t * 12.0);
 	float a = 0.0;
 	// three bolts across the piece, at new angles every epoch, not all of them every time

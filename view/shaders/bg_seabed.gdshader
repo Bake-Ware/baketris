@@ -4,7 +4,7 @@ render_mode unshaded;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float caus(vec2 p) {
-	float t = TIME * (0.5 + 0.25 * heat);
+	float t = clock * 0.5 + heat_t * 0.25;
 	vec2 q = p + vec2(vnoise(p * 0.9 + t), vnoise(p * 0.9 - t + 7.0)) * 1.4;
 	float a = abs(vnoise(q * 1.3 + t * 0.4) - 0.5), b = abs(vnoise(q * 1.7 - t * 0.5 + 3.0) - 0.5);
 	return pow(1.0 - min(a, b) * 2.0, 7.0);

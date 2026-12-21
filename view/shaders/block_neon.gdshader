@@ -37,8 +37,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

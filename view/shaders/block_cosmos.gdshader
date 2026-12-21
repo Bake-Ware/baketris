@@ -30,7 +30,7 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, vd), 0.0, 1.0), 1.8);
 	vec2 par = uv - vd.xy * 0.35;
 	float shard = abs(fract(par.x * 2.3 + par.y * 1.1 + sd) - 0.5) + abs(fract(par.y * 2.7 - par.x * 1.6 + sd * 2.0) - 0.5);   // facets seen through it
-	float star = step(0.985, hash21(floor(par * 26.0 + sd))) * (0.5 + 0.5 * sin(TIME * 5.0 + sd * 9.0 + par.x * 40.0));
+	float star = step(0.985, hash21(floor(par * 26.0 + sd))) * (0.5 + 0.5 * sin(clock * 5.0 + sd * 9.0 + par.x * 40.0));
 	vec3 deep = col * col * 0.30;
 	ALBEDO = mix(deep, col * 0.95, clamp(f1 * 0.65 + (shard - 0.35) * 0.55, 0.0, 1.0));
 	METALLIC = 0.25;
@@ -40,8 +40,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

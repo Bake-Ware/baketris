@@ -6,7 +6,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
 	// the foam that space is, down here
-	float T = TIME * (0.25 + 0.2 * heat);
+	float T = clock * 0.25 + heat_t * 0.2;
 	vec2 p = q * 2.2;
 	float v = 0.0, a = 0.55;
 	float d1 = 9.0, d2 = 9.0;

@@ -15,7 +15,7 @@ void fragment() {
 	vec2 i = floor(g), f = fract(g) - 0.5;
 	float d = length(f * vec2(1.0, 1.0));
 	vec3 lc = 0.5 + 0.5 * cos(6.2832 * (ihash(i) + vec3(0.0, 0.33, 0.67)));
-	float on_ = 0.35 + 0.65 * step(0.5, fract(ihash(i + 3.0) + TIME * (0.8 + 0.7 * heat)));
+	float on_ = 0.35 + 0.65 * step(0.5, fract(ihash(i + 3.0) + (clock * 0.8 + heat_t * 0.7)));
 	k += lc * (smoothstep(0.16, 0.08, d) * 1.5 + exp(-d * 7.0) * 0.5) * on_ * (1.0 + 0.5 * beat * heat * 0.4);
 	ALBEDO = k;
 }

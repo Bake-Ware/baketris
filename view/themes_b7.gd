@@ -134,7 +134,7 @@ static func _quant(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for n: Node3D in pairs:
 			var m: Array = n.get_meta("k")
-			var a := time * (0.8 + 0.4 * heat) + float(m[0]) * 1.4
+			var a := (time * 0.8 + World.heat_t * 0.4) + float(m[0]) * 1.4
 			n.rotation = Vector3(a, a * 0.7, 0) if m[1] < 0 else Vector3(-a, a * 0.7, PI)
 			n.scale = Vector3.ONE * (1.0 + 0.15 * sin(a * 2.0) + 0.1 * beat * heat))
 	out.pass = Kit.m("pass_quant")

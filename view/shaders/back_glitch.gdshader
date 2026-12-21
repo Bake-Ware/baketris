@@ -5,7 +5,7 @@ uniform sampler2D font : filter_nearest;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (1.0 + 0.8 * heat);
+	float T = clock + heat_t * 0.8;
 	// source, going up the screen, in four windows; some of it not what was written
 	vec2 px = (q / 1.12 * vec2(0.625, 1.0) * 0.5 + 0.5) * vec2(1280.0, 800.0);
 	float col_ = floor(px.x / 320.0);

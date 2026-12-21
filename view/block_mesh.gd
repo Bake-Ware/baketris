@@ -184,7 +184,7 @@ static func origami(h: float, out := 0.05, fold := 0.045) -> ArrayMesh:
 			_tri(st, c1, m, mid)
 			_tri(st, m, c2, mid)
 	st.generate_normals()
-	return st.commit()
+	return _welds(st.commit(), h, h - fold - 0.001, h)
 
 
 ## Half a ball, flat side down the z axis, radius r: segs round, rings up, smooth.
@@ -349,7 +349,10 @@ static func merge(parts: Array) -> ArrayMesh:
 			for i in vs.size():
 				st.add_index(base + i)
 		base += vs.size()
-	return st.commit()
+	var m := st.commit()
+	if (parts[0][0] as Mesh).has_meta("join") and (parts[0][1] as Transform3D) == Transform3D():     # (what lies on it, a part with a colour, is moved out of the way: block_join)
+		m.set_meta("join", parts[0][0].get_meta("join"))
+	return m
 
 
 ## Two of these side by side can be one thing (block.gdshaderinc's join): half its size, half its flat

@@ -71,9 +71,9 @@ static func _zombie(root: Node3D, env: Environment, out: Dictionary) -> void:
 		low.light_energy = 1.4 + heat * 0.6 + beat * heat * 0.4
 		for h: Node3D in hands:
 			var p: float = h.get_meta("p")
-			var up := 0.5 + 0.5 * sin(time * (0.5 + 0.35 * heat) + p)
+			var up := 0.5 + 0.5 * sin((time * 0.5 + World.heat_t * 0.35) + p)
 			h.position.y = -3.6 + 1.5 * up + 0.2 * heat
-			h.rotation = Vector3(sin(time * 1.7 + p) * 0.2, time * 0.3 + p, sin(time * (1.2 + heat) + p * 2.0) * 0.35))
+			h.rotation = Vector3(sin(time * 1.7 + p) * 0.2, time * 0.3 + p, sin((time * 1.2 + World.heat_t) + p * 2.0) * 0.35))
 	out.pass = Kit.m("pass_zombie")
 	out.pass_well = true
 	out.take = 4
@@ -122,7 +122,7 @@ static func _dino(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 260, {"col": Color("ffb060"), "col2": Color("ff6a2a"), "size": 0.09, "power": 0.9, "drift": Vector3(0.35, -0.7, 0.1), "sway": 0.9})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for k in 4:
-			(eggs.get_child(k) as Node3D).rotation.z = 0.3 * k + maxf(0.0, sin(time * (0.8 + heat) + k * 1.9) - 0.7) * sin(time * 30.0) * 0.5
+			(eggs.get_child(k) as Node3D).rotation.z = 0.3 * k + maxf(0.0, sin((time * 0.8 + World.heat_t) + k * 1.9) - 0.7) * sin(time * 30.0) * 0.5
 		eggs.scale = Vector3.ONE * (1.0 + 0.03 * beat * heat))
 	out.pass = Kit.m("pass_dino")
 	out.pass_well = true
@@ -187,8 +187,8 @@ static func _alien(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in drift.size():
 			var s := -1.0 if i % 2 else 1.0
-			drift[i].position = Vector3(s * (10.5 + (i / 2) * 3.0 + sin(time * 0.2 + i) * 1.4), 7.0 + (i * 2.7) + sin(time * (0.5 + 0.2 * heat) + i * 2.0) * 1.2, -7.0 - i)
-			var p := 0.5 + 0.5 * sin(time * (2.0 + heat) + i)
+			drift[i].position = Vector3(s * (10.5 + (i / 2) * 3.0 + sin(time * 0.2 + i) * 1.4), 7.0 + (i * 2.7) + sin((time * 0.5 + World.heat_t * 0.2) + i * 2.0) * 1.2, -7.0 - i)
+			var p := 0.5 + 0.5 * sin((time * 2.0 + World.heat_t) + i)
 			drift[i].scale = Vector3(1.0 + 0.15 * p, 1.15 - 0.2 * p, 1.0 + 0.15 * p) * (1.0 + 0.08 * beat * heat))
 	out.pass = Kit.m("pass_alien")
 	out.pass_well = true
@@ -210,7 +210,7 @@ static func _deco(root: Node3D, env: Environment, out: Dictionary) -> void:
 		Kit.put(blimp, Kit.box(0.9, 1.1, 0.06), grey, Vector3(-3.0, cos(a * PI / 2) * 0.7, sin(a * PI / 2) * 0.7), Vector3(a * PI / 2, 0, 0))
 	Kit.put(blimp, Kit.box(1.4, 0.4, 0.5), grey, Vector3(0.2, -1.15, 0))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		blimp.position.x = fposmod(time * (0.6 + 0.4 * heat), 56.0) - 28.0
+		blimp.position.x = fposmod((time * 0.6 + World.heat_t * 0.4), 56.0) - 28.0
 		blimp.position.y = 16.3 + sin(time * 0.5) * 0.4)
 	out.pass = Kit.m("pass_deco")
 	out.pass_well = true
@@ -276,7 +276,7 @@ static func _cyber(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, _beat: float) -> void:
 		for i in cars.size():
 			var sd := 1.0 if i % 2 else -1.0
-			var u := fposmod(i / 14.0 + time * (0.045 + 0.04 * heat), 1.0)
+			var u := fposmod(i / 14.0 + (time * 0.045 + World.heat_t * 0.04), 1.0)
 			if i % 2 == 0:
 				cars[i].position = Vector3(-6.6 - (i % 5) * 0.5, 12.0 + (i % 4) * 2.2, lerpf(-70.0, 6.0, u))
 			else:

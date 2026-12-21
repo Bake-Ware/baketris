@@ -60,10 +60,10 @@ void fragment() {
 	vec3 rf = reflect(-normalize(vl), fn);
 	// inside: the back of the stone, seen through the front
 	vec2 bq = q * 1.35 + rf.xy * 0.5;
-	float ba = floor(atan(bq.y, bq.x) / (seg * 0.5) + TIME * 0.06);
+	float ba = floor(atan(bq.y, bq.x) / (seg * 0.5) + clock * 0.06);
 	float br = floor(length(bq) * 3.0);
 	float fire = ihash(vec2(ba + fa * 3.0, br + row * 5.0 + floor(sd)));
-	float tw = 0.5 + 0.5 * sin(TIME * (1.2 + fire * 2.0) * (1.0 + 0.4 * heat) + fire * 40.0 + MODEL_MATRIX[3].x * 1.3 + MODEL_MATRIX[3].y);
+	float tw = 0.5 + 0.5 * sin((clock + heat_t * 0.4) * (1.2 + fire * 2.0) + fire * 40.0 + MODEL_MATRIX[3].x * 1.3 + MODEL_MATRIX[3].y);
 	vec3 disp = 0.5 + 0.5 * cos(6.2832 * (fire + rf.x * 0.6 + vec3(0.0, 0.33, 0.67)));
 	vec3 k = col * (0.20 + 0.75 * pow(fire, 1.4) + 0.30 * tw * fire);
 	k = mix(k, disp * 1.1, pow(tw, 10.0) * step(0.55, fire) * 0.75);
@@ -83,8 +83,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

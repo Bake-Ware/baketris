@@ -30,11 +30,13 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 p = fp;
-	vec2 wob = vec2(inoise(uv * 4.0 + floor(TIME * 6.0) * 3.0), inoise(uv * 4.0 + 9.0 + floor(TIME * 6.0) * 2.0)) - 0.5;
-	p += wob * 0.025;                                        // the line boils
+	vec2 wob = vec2(inoise(uv * 4.0 + floor(clock * 6.0) * 3.0), inoise(uv * 4.0 + 9.0 + floor(clock * 6.0) * 2.0)) - 0.5;
+	p += wob * 0.025;
+	fq += wob * 0.025;                                        // the line boils
 	vec3 base = mix(col, vec3(1.0), 0.16);
 	vec3 ink = vec3(0.02, 0.015, 0.04);
 	vec3 alt = kind == 0 ? vec3(1.0, 0.85, 0.15) : kind == 1 ? vec3(1.0, 0.45, 0.65) : kind == 2 ? vec3(0.05, 0.65, 0.65) : kind == 3 ? vec3(0.45, 0.15, 0.75) : kind == 4 ? vec3(0.35, 0.95, 0.55) : kind == 5 ? vec3(1.0, 0.35, 0.25) : vec3(0.15, 0.35, 0.95);
@@ -48,15 +50,15 @@ void fragment() {
 	else if (kind == 5) f = mod(floor((p.x + 0.5) * 4.0) + floor((p.y + 0.5) * 4.0), 2.0);       // a check
 	else f = step(abs(length(p) - 0.20), 0.055);                                         // a ring
 	k = mix(k, alt, min(f, 1.0));
-	float m = max(abs(p.x), abs(p.y));
+	float m = max(abs(fq.x), abs(fq.y));
 	k = mix(k, ink, step(0.425, m));
-	if (p.x > 0.375 && m > 0.375 || p.y < -0.375 && m > 0.375) k = ink;        // thicker below and right
+	if (fq.x > 0.375 && m > 0.375 || fq.y < -0.375 && m > 0.375) k = ink;        // thicker below and right
 	EMI = k * (abs(on.z) > 0.5 ? 1.0 : 0.5);
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

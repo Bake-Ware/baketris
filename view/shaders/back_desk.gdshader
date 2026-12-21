@@ -9,7 +9,7 @@ void fragment() {
 	c = vec3(0.0, 0.133, 0.133);
 	float pt = mod(g.x + g.y, 4.0) < 1.0 && mod(g.x, 2.0) < 1.0 ? 1.0 : 0.0;
 	
-	float T = floor(TIME * (3.0 + heat * 3.0)) / 3.0;
+	float T = floor((clock * 3.0 + heat_t * 3.0)) / 3.0;
 	int wins = 7;
 	for (int i = 0; i < wins; i++) {
 		float fi = float(i);
@@ -63,7 +63,7 @@ void fragment() {
 					} else if (i == 3) {                       // something round a black box that never stops
 						c = vec3(0.0);
 						for (int k = 0; k < 4; k++) {
-							float kt = TIME * 0.7 - float(k) * 0.25;
+							float kt = clock * 0.7 - float(k) * 0.25;
 							vec2 p1 = abs(fract(vec2(kt * 0.31, kt * 0.43)) * 2.0 - 1.0), p2 = abs(fract(vec2(kt * 0.37 + 0.4, kt * 0.29 + 0.2)) * 2.0 - 1.0);
 							vec2 pa = n - p1, ba = p2 - p1;
 							float dd = length((pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) * is);
@@ -84,7 +84,7 @@ void fragment() {
 		}
 	}
 	// the pointer, busy
-	vec2 mp = g - floor(vec2(sin(TIME * 0.5) * 190.0, cos(TIME * 0.37) * 120.0));
+	vec2 mp = g - floor(vec2(sin(clock * 0.5) * 190.0, cos(clock * 0.37) * 120.0));
 	vec2 mo = vec2(mp.x, -mp.y);
 	if (mo.x >= 0.0 && mo.y >= 0.0 && mo.x <= mo.y * 0.72 && mo.y < 17.0 - mo.x * 0.5) c = mo.x < 1.0 || mo.x > mo.y * 0.72 - 1.2 || mo.y > 16.0 - mo.x * 0.5 ? vec3(0.0) : vec3(1.0);
 	ALBEDO = c;

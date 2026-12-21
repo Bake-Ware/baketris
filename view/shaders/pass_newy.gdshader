@@ -25,11 +25,11 @@ void fragment() {
 	for (int i = 0; i < 2; i++) {
 		float sz = i == 0 ? 46.0 : 30.0;
 		vec2 p = px / sz;
-		p.y -= TIME * (1.6 + float(i)) * (1.0 + 0.5 * heat);
+		p.y -= (clock + heat_t * 0.5) * (1.6 + float(i));
 		p.x += sin(p.y * 0.8 + float(i) * 3.0) * 0.5;
 		vec2 id = floor(p), f = fract(p) - 0.5;
 		float on = step(0.955 - 0.03 * heat, ph(id + float(i) * 19.0));
-		float a = TIME * (2.0 + 3.0 * ph(id)) + ph(id + 3.0) * 6.28;
+		float a = clock * (2.0 + 3.0 * ph(id)) + ph(id + 3.0) * 6.28;
 		f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
 		float m = step(abs(f.x), 0.16) * step(abs(f.y), 0.09 * abs(cos(a * 1.3)) + 0.015) * on;
 		vec3 cc = 0.5 + 0.5 * cos(6.2832 * (ph(id + 8.0) + vec3(0.0, 0.33, 0.67)));

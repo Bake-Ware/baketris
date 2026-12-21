@@ -7,13 +7,13 @@ varying vec2 u;
 void vertex() {
 	inst = INSTANCE_CUSTOM;
 	u = UV;
-	float T = TIME * (0.5 + 0.35 * heat) + inst.a * 60.0;
+	float T = (clock * 0.5 + heat_t * 0.35) + inst.a * 60.0;
 	vec3 w = VERTEX;
 	float a = T * (0.7 + inst.b);
 	w.yz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * w.yz;
 	float b = T * (0.4 + inst.g * 0.5);
 	w.xz = mat2(vec2(cos(b), sin(b)), vec2(-sin(b), cos(b))) * w.xz;
-	vec3 at = vec3((inst.r - 0.5) * 44.0, mod(inst.g * 30.0 - TIME * (0.9 + 0.7 * heat) * (0.4 + inst.b * 0.6), 30.0) - 5.0, -4.0 - inst.b * 10.0);
+	vec3 at = vec3((inst.r - 0.5) * 44.0, mod(inst.g * 30.0 - (clock * 0.9 + heat_t * 0.7) * (0.4 + inst.b * 0.6), 30.0) - 5.0, -4.0 - inst.b * 10.0);
 	at.x += sign(at.x) * 6.0 * (1.0 - smoothstep(5.0, 9.0, abs(at.x)));
 	at.x += sin(T * 0.6) * 1.2;
 	VERTEX = w + at;

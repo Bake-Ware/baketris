@@ -7,7 +7,7 @@ void fragment() {
 	vec2 px = UV * vec2(1280.0, 800.0);
 	vec3 c;
 	float w = in_play(uv, 0.01);
-	float T = TIME * (1.0 + 0.4 * heat);
+	float T = clock + heat_t * 0.4;
 	float st = floor(T * 10.0);
 	float hot = 0.25 + 0.25 * heat;
 	// blocks of it from another place or another moment

@@ -134,7 +134,7 @@ static func _abyss(root: Node3D, env: Environment, out: Dictionary) -> void:
 		var i := 0
 		for j: Node3D in jellies:
 			var p: Vector3 = j.get_meta("p")
-			j.position = p + Vector3(sin(time * 0.3 + i) * 1.0, sin(time * (0.55 + heat * 0.15) + i * 2.0) * (1.2 + heat * 0.4), 0)
+			j.position = p + Vector3(sin(time * 0.3 + i) * 1.0, sin((time * 0.55 + World.heat_t * 0.15) + i * 2.0) * (1.2 + heat * 0.4), 0)
 			j.rotation.z = sin(time * 0.4 + i) * 0.2
 			i += 1)
 	out.well = {"base": Color(0.002, 0.026, 0.034, 0.86), "line": Color("12586a"), "style": 1, "line_w": 0.05}
@@ -199,12 +199,12 @@ static func _paper(root: Node3D, env: Environment, out: Dictionary) -> void:
 			clouds[i].rotation.z = sin(time * 0.6 + i * 2.0) * (0.04 + heat * 0.03)
 		for b: Node3D in birds:
 			var k: int = b.get_meta("k")
-			var ph := time * (0.10 + 0.05 * heat) + k * 0.9
+			var ph := (time * 0.10 + World.heat_t * 0.05) + k * 0.9
 			b.position = Vector3(sin(ph) * (19 + k), 13.5 + sin(ph * 2.0 + k) * 5.0, -9.0 - 3.0 * cos(ph))
 			b.rotation.y = 0.0 if cos(ph) > 0 else PI
 			for w: Node3D in b.get_children():
 				if w.has_meta("s"):
-					w.rotation.x = float(w.get_meta("s")) * (1.15 + 0.5 * sin(time * (4.0 + heat * 2.0) + k)))
+					w.rotation.x = float(w.get_meta("s")) * (1.15 + 0.5 * sin((time * 4.0 + World.heat_t * 2.0) + k)))
 	out.well = {"base": Color(0.17, 0.135, 0.125, 0.96), "line": Color("5c4a40"), "style": 0, "line_w": 0.022}
 	out.frame = {"base": Color("d8c6a2"), "glow": Color("e8502c"), "metal": 0.0, "rough": 1.0, "lit": 0.0}
 	out.vignette = 0.16
@@ -275,12 +275,10 @@ static func _clockwork(root: Node3D, env: Environment, out: Dictionary) -> void:
 	dial.add_child(hand)
 	Themes._mesh(hand, BlockMesh.box(Vector3(0.12, 1.4, 0.06)), Themes._std(Color("8a1a10"), 0, 0.5), Vector3(0, 0.5, 0.2))
 	Themes._motes(root, 170, {"col": Color("ffcf90"), "col2": Color("c8b8a8"), "size": 0.16, "power": 0.20, "drift": Vector3(0.1, 0.9, 0.0), "sway": 0.8})
-	var ang := [0.0]                 # (not in out: that would hold itself, and never be freed)
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for g: Node3D in gears:
-			g.rotation.z = float(g.get_meta("w")) * ang[0]
-		ang[0] += (0.006 + 0.010 * heat) * (1.0 + beat * heat * 0.8)
-		pend.rotation.z = sin(time * (2.0 + heat * 0.8)) * (0.16 + heat * 0.05)
+			g.rotation.z = float(g.get_meta("w")) * (time * 0.36 + World.heat_t * 0.70)
+		pend.rotation.z = sin((time * 2.0 + World.heat_t * 0.8)) * (0.16 + heat * 0.05)
 		hand.rotation.z = 2.1 - 4.2 * heat / 3.0 + sin(time * 23.0) * 0.03 * heat
 		warm.light_energy = 3.6 + 0.8 * heat + 0.5 * beat * heat
 		hot.light_energy = maxf(0.0, heat - 0.6) * 4.0 * (0.7 + 0.5 * beat))
@@ -505,7 +503,7 @@ static func _bakery(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		glow.light_energy = 1.2 + 1.6 * heat + 0.8 * beat * heat
 		glow.omni_range = 16.0 + heat * 2.0
-		cake.rotation.y = time * (0.15 + 0.3 * heat)
+		cake.rotation.y = (time * 0.15 + World.heat_t * 0.3)
 		cake.scale = Vector3(1 + 0.03 * beat * heat, 1 - 0.04 * beat * heat, 1 + 0.03 * beat * heat)
 		env.ambient_light_color = Color("fff0dc").lerp(Color("ff9a50"), heat / 3.6))
 	out.well = {"base": Color(0.20, 0.115, 0.07, 0.96), "line": Color("6a4228"), "style": 2, "line_w": 0.03}
@@ -563,7 +561,7 @@ static func _cosmos(root: Node3D, env: Environment, out: Dictionary) -> void:
 		var i := 0
 		for n: Node3D in rocks:
 			var v: Vector3 = n.get_meta("v")
-			n.rotation = v * time * (0.6 + 0.5 * heat)
+			n.rotation = v * (time * 0.6 + World.heat_t * 0.5)
 			n.position = (n.get_meta("p") as Vector3) + Vector3(0, sin(time * 0.4 + i) * (0.5 + 0.35 * heat), beat * heat * 0.25)
 			i += 1)
 	out.well = {"base": Color(0.012, 0.008, 0.035, 0.95), "line": Color("3a3488"), "style": 1, "line_w": 0.045}

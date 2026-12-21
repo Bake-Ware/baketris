@@ -11,7 +11,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = block_join(VERTEX, bn);
+	VERTEX = COLOR.r > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
@@ -24,11 +24,12 @@ void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
+	vec2 tq = face_uv(op + bk_org, on);
 	float edge = block_edge(op);
 	float brass = COLOR.r;
 	float sc = vnoise(uv * vec2(70.0, 6.0) + sd);
 	vec3 br = mix(vec3(0.62, 0.42, 0.13), vec3(0.86, 0.66, 0.28), sc);
-	float tarn = smoothstep(0.45, 0.75, fbm(uv * 4.0 + sd));
+	float tarn = smoothstep(0.45, 0.75, fbm(tq * 4.0));
 	br = mix(br, vec3(0.16, 0.20, 0.13), tarn * 0.35);
 	float rimm = max(brass, smoothstep(0.72, 0.76, edge));
 	float guil = 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 24.0 + length(uv) * 60.0);           // engine turning under the enamel
@@ -40,8 +41,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

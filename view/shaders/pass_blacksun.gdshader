@@ -10,7 +10,7 @@ void fragment() {
 	float w = in_play(uv, 0.04);
 	vec2 d = (uv - vec2(0.818, 0.31)) * vec2(1.6, 1.0);
 	float r = length(d);
-	float T = TIME * (0.5 + 0.3 * heat);
+	float T = clock * 0.5 + heat_t * 0.3;
 	float sw = 0.055 * sin(r * 7.0 - T * 2.0) * smoothstep(0.1, 0.8, r) * (0.6 + 0.4 * heat * 0.5);
 	float pull = 0.018 * sin(T * 1.3) + 0.012 * heat * beat;
 	vec2 e = mat2(vec2(cos(sw), sin(sw)), vec2(-sin(sw), cos(sw))) * d * (1.0 + pull);

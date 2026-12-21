@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.5 + heat * 0.5);
+	float T = clock * 0.5 + heat_t * 0.5;
 	vec2 g = floor(q * 100.0) / 100.0;                     // its pixels
 	float hor = -0.02;
 	if (g.y > hor) {
@@ -30,7 +30,7 @@ void fragment() {
 		// the world under it, turned and laid flat a line at a time
 		float ln = hor - g.y + 0.012;
 		float z = 0.22 / ln;
-		float wav = sin(g.y * 90.0 + TIME * 3.0) * 0.004 * (1.0 + heat);
+		float wav = sin(g.y * 90.0 + clock * 3.0) * 0.004 * (1.0 + heat);
 		vec2 w = vec2((g.x + wav) * z, z) * 2.2;
 		float an = sin(T * 0.13) * 0.8;
 		w = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * w + vec2(0.0, T * 1.6);
@@ -38,7 +38,7 @@ void fragment() {
 		float land = ifbm(wg * 0.55 + 40.0);
 		float tile = mod(floor(w.x * 4.5) + floor(w.y * 4.5), 2.0);
 		c = mix(vec3(0.05, 0.16, 0.50), vec3(0.08, 0.26, 0.62), tile);
-		c += vec3(0.5, 0.35, 0.3) * step(0.80, ihash(floor(w * 9.0) + floor(TIME * 3.0))) * 0.15;
+		c += vec3(0.5, 0.35, 0.3) * step(0.80, ihash(floor(w * 9.0) + floor(clock * 3.0))) * 0.15;
 		if (land > 0.50) c = vec3(0.86, 0.70, 0.36);
 		if (land > 0.54) c = mix(vec3(0.10, 0.44, 0.16), vec3(0.14, 0.54, 0.20), tile);
 		if (land > 0.66) c = mix(vec3(0.34, 0.26, 0.20), vec3(0.46, 0.36, 0.26), tile);

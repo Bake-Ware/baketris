@@ -9,9 +9,9 @@ void fragment() {
 	float w = in_play(uv, 0.02);
 	vec2 R = vec2(1280.0, 800.0);
 	// a photocopied flyer under a lamp that swings
-	float T = TIME;
+	float T = clock;
 	c = textureLod(TEXTURE, uv, 0.0).rgb;
-	vec2 lp = vec2(0.22 + 0.07 * sin(T * (1.1 + heat * 0.25)), 0.25);
+	vec2 lp = vec2(0.22 + 0.07 * sin(T * 1.1 + heat_t * 0.25), 0.25);
 	float r = length((uv - lp) * vec2(1.6, 1.0));
 	float pool = exp(-r * 1.5);
 	float l = lum(c);

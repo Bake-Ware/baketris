@@ -17,7 +17,7 @@ void fragment() {
 	vec2 e = min(uv, 1.0 - uv) * vec2(1.6, 1.0);
 	float k = smoothstep(0.27, 0.05, min(e.x, e.y) + 0.10 * (ph(id + 3.0) - 0.5)) * (1.0 - w);
 	vec2 tl = (vec2(ph(id + 5.0), ph(id + 8.0)) - 0.5) * 0.050 * k;
-	float sh_ = 0.5 + 0.5 * sin(TIME * 0.7 + ph(id) * 6.28 + heat);
+	float sh_ = 0.5 + 0.5 * sin(clock * 0.7 + ph(id) * 6.28 + heat);
 	c = vec3(textureLod(TEXTURE, uv + tl * 1.25, 0.0).r, textureLod(TEXTURE, uv + tl, 0.0).g, textureLod(TEXTURE, uv + tl * 0.75, 0.0).b);
 	c = mix(c, c * vec3(0.80, 0.97, 1.10) + vec3(0.04, 0.08, 0.11), k * 0.8);
 	vec3 irid = 0.5 + 0.5 * cos(6.2832 * (ph(id + 2.0) + sh_ * 0.3 + vec3(0.0, 0.33, 0.67)));

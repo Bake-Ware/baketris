@@ -8,7 +8,7 @@ void fragment() {
 	float hor = -0.26;
 	float y = q.y - hor;
 	c = mix(vec3(0.55, 0.88, 0.98), vec3(0.05, 0.34, 0.86), smoothstep(0.0, 1.1, y));
-	float T = TIME * 0.02 * (1.0 + heat * 1.5);
+	float T = (clock + heat_t * 1.5) * 0.02;
 	for (int i = 0; i < 3; i++) {                            // great heaped clouds, in two tones
 		float fi = float(i);
 		float x = q.x * (1.0 + 0.35 * fi) + T * (1.0 + fi) + fi * 4.1;
@@ -27,13 +27,13 @@ void fragment() {
 	if (y < 0.0) {
 		c = mix(vec3(0.10, 0.62, 0.78), vec3(0.02, 0.26, 0.66), smoothstep(0.0, -0.6, y));
 		float d = 0.10 / (-y + 0.02);
-		float wv = sin(q.x * 9.0 * d + sin(d * 6.0 + TIME) * 2.0) * sin(d * 16.0 - TIME * 2.0);
+		float wv = sin(q.x * 9.0 * d + sin(d * 6.0 + clock) * 2.0) * sin(d * 16.0 - clock * 2.0);
 		if (wv > 0.86) c = vec3(0.85, 0.98, 1.0);
 	}
 	if (abs(y) < 0.004) c = vec3(0.9, 1.0, 1.0);
 	// when it is hot, lines rushing in
 	float an = atan(q.y - 0.05, q.x);
-	float ray = ihash(vec2(floor(an * 40.0), floor(TIME * 14.0)));
+	float ray = ihash(vec2(floor(an * 40.0), floor(clock * 14.0)));
 	float rr = length(q * vec2(0.75, 1.0));
 	if (ray > 0.72 && rr > 0.62 + ray * 0.35 - 0.1 * beat) c = mix(c, vec3(1.0), smoothstep(1.2, 3.0, heat) * 0.85);
 	ALBEDO = c;

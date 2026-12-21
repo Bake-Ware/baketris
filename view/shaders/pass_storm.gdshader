@@ -9,14 +9,14 @@ void fragment() {
 	float w = in_play(uv, 0.02);
 	vec2 R = vec2(1280.0, 800.0);
 	// rain across the glass, and lightning: drawn, branched, the sky with it
-	float T = TIME * (0.55 + 0.30 * heat);
+	float T = clock * 0.55 + heat_t * 0.30;
 	float id = floor(T), f = fract(T);
 	float go = step(ph(vec2(id, 3.0)), 0.55 + 0.12 * heat);
 	float fl = (exp(-f * 9.0) + 0.6 * exp(-abs(f - 0.16) * 40.0)) * go;
 	vec2 p = px / vec2(6.0, 90.0);
 	p.x += px.y * 0.012;
 	float col_ = floor(p.x);
-	float y = p.y - TIME * (5.0 + 3.0 * ph(vec2(col_, 1.0)));
+	float y = p.y - clock * (5.0 + 3.0 * ph(vec2(col_, 1.0)));
 	float drop = step(0.90 - 0.03 * heat, ph(vec2(col_, floor(y)))) * smoothstep(0.0, 0.8, fract(y)) * step(abs(fract(p.x) - 0.5), 0.14);
 	vec2 u = uv + vec2(0.0025, 0.004) * drop * (1.0 - w);
 	c = textureLod(TEXTURE, u, 0.0).rgb;

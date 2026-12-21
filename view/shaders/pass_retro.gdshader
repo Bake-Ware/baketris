@@ -7,8 +7,8 @@ void fragment() {
 	vec2 px = UV * vec2(1280.0, 800.0);
 	vec3 c;
 	// a tape played once too often
-	float st = floor(TIME * 30.0);
-	float tr = fract(uv.y - TIME * 0.11);
+	float st = floor(clock * 30.0);
+	float tr = fract(uv.y - clock * 0.11);
 	float band = smoothstep(0.035, 0.0, abs(tr - 0.5) - 0.004);
 	vec2 u = uv;
 	float w = in_play(uv, 0.02);

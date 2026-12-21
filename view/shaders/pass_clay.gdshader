@@ -6,7 +6,7 @@ void fragment() {
 	vec2 uv = UV;
 	vec2 px = UV * vec2(1280.0, 800.0);
 	vec3 c;
-	float st = floor(TIME * 12.0);                          // twelve pictures a second
+	float st = floor(clock * 12.0);                          // twelve pictures a second
 	vec2 j = (vec2(ph(vec2(st, 1.0)), ph(vec2(st, 2.0))) - 0.5) * 0.0014 * (1.0 + heat * 0.5);
 	c = textureLod(TEXTURE, uv + j, 0.0).rgb;
 	vec2 o = vec2(1.0) / vec2(1280.0, 800.0);

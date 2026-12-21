@@ -5,8 +5,8 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.35 + 0.25 * heat);
-	c = mix(vec3(0.62, 0.70, 0.96), vec3(0.95, 0.74, 0.90), smoothstep(-1.0, 1.0, q.y * 0.8 + q.x * 0.35 + 0.2 * sin(TIME * 0.2)));
+	float T = clock * 0.35 + heat_t * 0.25;
+	c = mix(vec3(0.62, 0.70, 0.96), vec3(0.95, 0.74, 0.90), smoothstep(-1.0, 1.0, q.y * 0.8 + q.x * 0.35 + 0.2 * sin(clock * 0.2)));
 	vec2 gp = fract(q * 5.5 + vec2(0.0, 0.5 * mod(floor(q.x * 5.5), 2.0))) - 0.5;         // small drawings on the wall
 	vec2 gi = floor(q * 5.5 + vec2(0.0, 0.5 * mod(floor(q.x * 5.5), 2.0)));
 	float gk = ihash(gi), gd = 9.0;
@@ -43,7 +43,7 @@ void fragment() {
 				float rl = 2.0 * wd - 0.09 - 0.10 * ihash(vec2(row, i2)) * step(row, -0.5);
 				float l = step(abs(fract(tx.y / 0.042) - 0.5), 0.18) * step(0.0, tx.x) * step(tx.x, rl) * step(abs(tx.y), ht - 0.022) * step(0.14, inoise(vec2(tx.x * 46.0, row * 7.0 + i2)));
 				if (h1 > 0.86) { vec2 hp = vec2(abs(d.x), d.y) * 9.0; l = step(min(length(hp - vec2(0.25, 0.15)) - 0.30, max(hp.x * 0.8 - hp.y * 0.62 - 0.40, hp.y - 0.15)), 0.0); c = mix(c, vec3(0.95, 0.12, 0.30), l); l = 0.0; }
-				else if (h1 < 0.12) { l = 0.0; for (int j = 0; j < 3; j++) l = max(l, step(length(d - vec2((float(j) - 1.0) * 0.06, 0.015 * max(0.0, sin(TIME * 5.0 - float(j))))), 0.018)); }
+				else if (h1 < 0.12) { l = 0.0; for (int j = 0; j < 3; j++) l = max(l, step(length(d - vec2((float(j) - 1.0) * 0.06, 0.015 * max(0.0, sin(clock * 5.0 - float(j))))), 0.018)); }
 				c = mix(c, mine > 0.5 ? vec3(1.0) : vec3(0.30, 0.32, 0.42), l * 0.85);
 			}
 		}

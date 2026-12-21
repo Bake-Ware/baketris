@@ -26,10 +26,10 @@ void fragment() {
 	vec2 uv = face_uv(op, on);
 	float edge = block_edge(op);
 	vec3 rv = reflect(-normalize(VIEW), NORMAL);
-	float spin = TIME * (0.5 + 0.5 * heat);
+	float spin = clock * 0.5 + heat_t * 0.5;
 	float g1 = pow(max(0.0, sin(rv.x * 11.0 + spin * 2.0) * sin(rv.y * 13.0 - spin * 1.6)), 6.0);
 	float cell = hash21(floor((uv + 0.5) * 4.0) + sd);
-	float on_ = step(0.72 - 0.14 * heat, fract(cell + floor(TIME * (2.0 + 2.0 * heat)) * 0.37));
+	float on_ = step(0.72 - 0.14 * heat, fract(cell + floor((clock * 2.0 + heat_t * 2.0)) * 0.37));
 	ALBEDO = mix(col * 0.75, col, cell);
 	ALBEDO *= 1.0 - 0.75 * smoothstep(0.86, 0.97, edge);
 	METALLIC = 0.55;
@@ -38,8 +38,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALBEDO = mix(ALBEDO, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

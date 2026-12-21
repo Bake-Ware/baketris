@@ -10,7 +10,7 @@ void fragment() {
 	float w = in_play(uv, 0.02);
 	float hot = smoothstep(0.5, 3.0, heat);
 	float k = beat * hot;
-	float cut = floor(TIME * 2.2);
+	float cut = floor(clock * 2.2);
 	float a = ph(vec2(cut, 1.0)), b = ph(vec2(cut, 2.0));
 	vec2 u = uv;
 	vec2 z = (uv - 0.5) * (1.0 - 0.06 * k * step(0.4, a)) + 0.5;
@@ -28,7 +28,7 @@ void fragment() {
 	float on = step(0.55, b) * (0.30 + 0.5 * hot) * step(0.4, ph(vec2(cut, 5.0)));
 	c = mix(c, b > 0.78 ? two : so, on * 0.55 * (1.0 - w));
 	// a scrawl of light round the edge of the frame
-	float st = floor(TIME * 10.0);
+	float st = floor(clock * 10.0);
 	vec2 e = abs(uv - 0.5);
 	float fr = max(e.x * 1.0, e.y * 1.0) - 0.472 + 0.012 * (pn(px / 60.0 + st * 3.0) - 0.5);
 	c = mix(c, mix(vec3(1.0, 0.9, 0.2), vec3(1.0, 0.2, 0.6), pn(px / 200.0 + st)), smoothstep(0.004, 0.0, abs(fr)) * 0.9);

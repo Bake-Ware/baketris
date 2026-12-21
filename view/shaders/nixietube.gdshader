@@ -25,7 +25,7 @@ float seven(vec2 p, int n) {                              // of bent wire
 }
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(1.0, -1.6);
-	float t = TIME * rate * (1.0 + heat * 1.5);
+	float t = (clock + heat_t * 1.5) * rate;
 	int n = int(mod(floor(t + id * 3.7), 10.0));
 	float body = max(abs(q.x) - 0.40, abs(q.y) - 0.72);
 	vec2 dm = vec2(max(abs(q.x) - 0.20, 0.0), max(abs(q.y) - 0.52, 0.0));
@@ -33,7 +33,7 @@ void fragment() {
 	float a = smoothstep(0.215, 0.20, r);
 	float d = seven(q * 0.92, n);
 	float prev = seven(q * 0.92 + 0.01, int(mod(floor(t + id * 3.7) + 3.0, 10.0)));
-	float fl = 0.94 + 0.06 * sin(TIME * 41.0 + id * 11.0);
+	float fl = 0.94 + 0.06 * sin(clock * 41.0 + id * 11.0);
 	vec3 k = vec3(1.0, 0.33, 0.05) * (exp(-d * 13.0) * 0.8 + exp(-d * 4.0) * 0.30) + vec3(1.0, 0.75, 0.45) * smoothstep(0.035, 0.018, d) * 1.4;
 	k *= fl * (1.0 + 0.4 * beat * heat * 0.5);
 	k += vec3(0.07, 0.045, 0.03) * smoothstep(0.03, 0.012, prev);

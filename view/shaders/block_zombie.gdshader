@@ -29,18 +29,19 @@ void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
+	vec2 tq = face_uv(op + bk_org, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 p = fp * 2.0;
-	float m = ifbm(uv * 4.0 + sd);
-	float rot = smoothstep(0.48, 0.66, ifbm(uv * 2.2 + sd * 2.0));
+	float m = ifbm(tq * 4.0);
+	float rot = smoothstep(0.48, 0.66, ifbm(tq * 2.2 + 2.0 * 3.7));
 	vec3 skin = mix(col * 0.85, vec3(0.36, 0.42, 0.28), 0.22) * (0.55 + 0.75 * m);
-	float vein = smoothstep(0.05, 0.0, abs(inoise(uv * 3.5 + sd) - 0.5)) * 0.6;
+	float vein = smoothstep(0.05, 0.0, abs(inoise(tq * 3.5) - 0.5)) * 0.6;
 	skin = mix(skin, col * 0.22 + vec3(0.03, 0.0, 0.05), vein);
 	skin = mix(skin, vec3(0.30, 0.05, 0.06) * (0.6 + 0.8 * m), rot * 0.60);
 	vec3 k = skin;
-	float T = TIME;
+	float T = clock;
 	float wet = 0.0;
 	if (kind == 0 || kind == 3) {                               // an eye, that looks about
 		vec2 look = vec2(sin(T * 0.7 + sd), cos(T * 0.53 + sd * 2.0)) * 0.16 * step(0.3, fract(T * 0.21 + sd));
@@ -58,7 +59,7 @@ void fragment() {
 		} else k *= 0.55 + 0.45 * smoothstep(0.56, 0.75, e);
 	} else if (kind == 1 || kind == 6) {                        // a mouth, all teeth
 		float w = abs(p.x);
-		float op_ = 0.30 + 0.09 * sin(T * (2.0 + heat) + sd);
+		float op_ = 0.30 + 0.09 * sin(T * 2.0 + heat_t + sd);
 		float y = abs(p.y) - op_ * (1.0 - w * w * 1.4);
 		if (w < 0.80 && y < 0.0) {
 			k = vec3(0.07, 0.0, 0.015);
@@ -89,8 +90,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

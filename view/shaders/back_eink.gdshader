@@ -7,7 +7,7 @@ void fragment() {
 	vec3 c = vec3(0.0);
 	// a page of a thing being read; it turns every so often, black first
 	float per = 9.0 / (1.0 + 0.6 * heat);
-	float T = TIME / per;
+	float T = (clock + heat_t * 0.6) / 9.0;
 	float pg = floor(T), f = fract(T) * per;
 	float v = 0.93;
 	vec2 px = (q / 1.12 * vec2(0.625, 1.0) * 0.5 + 0.5) * vec2(1280.0, 800.0);

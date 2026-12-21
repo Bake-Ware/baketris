@@ -53,14 +53,14 @@ void fragment() {
 	else if (kind == 5) e = step(min(g.x, g.y), 1.0) * step(max(g.x, g.y), 4.2);
 	else e = step(abs(fp.y * 16.0 + g.x * 0.9 - 1.0), 1.4) * step(g.x, 4.4);
 	k = mix(k, st > 0.55 ? col * 0.5 : hi, e * step(0.6, abs(on.x) + abs(on.y) > 0.8 && abs(on.z) < 0.5 ? 0.0 : 1.0) * 0.75);
-	float gl = fract((fp.x + fp.y) * 0.6 - TIME * 0.45 + inst.a * 0.6 + MODEL_MATRIX[3].x * 0.06 - MODEL_MATRIX[3].y * 0.06);
+	float gl = fract((fp.x + fp.y) * 0.6 - clock * 0.45 + inst.a * 0.6 + MODEL_MATRIX[3].x * 0.06 - MODEL_MATRIX[3].y * 0.06);
 	k += hi * step(0.93, gl) * 0.6;
 	EMI = k * (0.92 + 0.10 * heat * beat);
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

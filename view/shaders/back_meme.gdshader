@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = TIME * (0.5 + 0.4 * heat);
+	float T = clock * 0.5 + heat_t * 0.4;
 	// a wall of posts: white cards on grey, pictures in them
 	c = vec3(0.60, 0.62, 0.68);
 	vec2 g = vec2(abs(q.x) - 1.08, q.y + (q.x > 0.0 ? 1.0 : -1.0) * 0.0);
@@ -34,7 +34,7 @@ void fragment() {
 			vec3 b = 0.5 + 0.35 * cos(6.2832 * (ihash(vec2(sd, 2.0)) + vec3(0.1, 0.4, 0.7)));
 			float st = ihash(vec2(sd, 3.0));
 			c = st < 0.33 ? mix(a, b, step(0.5, fract(atan(u.y + 0.2, u.x) * 1.91 + T * 0.4))) : st < 0.66 ? mix(a, b, u.y * 0.5 + 0.5) : mix(a, b, step(0.0, u.y + 0.3 + 0.1 * sin(u.x * 5.0)));
-			float bob = 0.05 * sin(TIME * (2.0 + heat * 2.0) + sd);
+			float bob = 0.05 * sin((clock * 2.0 + heat_t * 2.0) + sd);
 			vec2 w = u - vec2(0.25 * (ihash(vec2(sd, 4.0)) - 0.5), -0.28 + bob);
 			float bd = length(w * vec2(0.9 + 0.3 * ihash(vec2(sd, 5.0)), 1.0)) - 0.52 - 0.06 * sin(atan(w.y, w.x) * 4.0 + sd);
 			vec3 sk = mix(vec3(1.0, 0.90, 0.70), 0.5 + 0.4 * cos(6.2832 * (ihash(vec2(sd, 6.0)) + vec3(0.0, 0.33, 0.67))), 0.5);

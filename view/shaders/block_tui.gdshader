@@ -45,15 +45,15 @@ void fragment() {
 	vec3 k = mix(col * 0.82, col * 0.10, ink);
 	k = mix(k, mix(col, vec3(1.0), 0.45), rim);
 	k *= 0.90 + 0.10 * step(1.0, mod(p.y, 2.0));
-	float cur = step(0.5, fract(TIME * 1.6)) * step(0.9, piece) * step(p.y, 2.0) * 0.5;
+	float cur = step(0.5, fract(clock * 1.6)) * step(0.9, piece) * step(p.y, 2.0) * 0.5;
 	k = mix(k, vec3(1.0), cur * 0.6);
 	k *= 1.0 + 0.25 * heat * 0.33 * beat;
 	EMI = k * (abs(on.z) > 0.5 ? 1.0 : 0.30);
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

@@ -59,10 +59,10 @@ func add(x: Transform3D, kind: int, dim: float, sd: float, nb := 0, deep := 0.0,
 	n += 1
 
 
-## A stack: every block knows what is beside it, and how deep it lies. fall: how far down each row has
-## still to come (after a clear), or empty. field: 12 x 24 cells of colour and cover for the wall behind
-## (WellField), or null.
-func grid(g: PackedByteArray, at: Vector3, dim := 1.0, fall := PackedFloat32Array(), hide := {}, field: WellField = null) -> void:
+## A stack: every block knows what is beside it, what it is one with (j, way: Joins), and how deep it
+## lies. fall: how far down each row has still to come (after a clear), or empty. field: 12 x 24 cells of
+## colour and cover for the wall behind (WellField), or null.
+func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array, hide: Dictionary, field: WellField, j: Joins, way: int) -> void:
 	var w := Rules.W
 	var size_ := g.size()
 	var top := PackedFloat32Array()
@@ -80,6 +80,17 @@ func grid(g: PackedByteArray, at: Vector3, dim := 1.0, fall := PackedFloat32Arra
 	var o := n * S
 	var ax := at.x + 0.5 - w * 0.5
 	var ay := at.y + 0.5
+	# what makes two of them one: their piece, or their colour
+	var key := j.ids
+	if way == Joins.FUSE:
+		key = PackedInt32Array(Array(g))
+	var joins := way != Joins.CELLS and key.size() == size_
+	var melt := way == Joins.FUSE and j.fuse_t < Joins.FUSE_T
+	var melt_k := clampf(j.fuse_t / Joins.FUSE_T, 0.0, 0.985)
+	var cuts := way == Joins.PIECE or (way == Joins.FUSE and falls)
+	var cool := 0.0
+	if cuts:
+		cool = 0.9 * exp(-j.cut_t * 4.0) if way == Joins.PIECE and j.cut_t < Joins.COOL_T else 0.0
 	for i in last:
 		var v := g[i]
 		if v == 0:
@@ -94,30 +105,61 @@ func grid(g: PackedByteArray, at: Vector3, dim := 1.0, fall := PackedFloat32Arra
 		var dn := g[i - w] if r > 0 else 9
 		var lf := g[i - 1] if c > 0 else 9
 		var rt := g[i + 1] if c < w - 1 else 9
+		var torn := 0.0
+		if falls:                                          # (the row above, or below, is still on its way)
+			if up and r + 1 < fall.size() and fall[r + 1] != fall[r]:
+				up = 0
+				torn = fall[r + 1] - fall[r]
+			if r > 0 and dn and fall[r - 1] != fall[r]:
+				dn = 0
+				torn = fall[r] - fall[r - 1]
 		var nb := 0
 		var cn := 0
 		if up:
-			nb = 17 if up == v else 1
+			nb = 1
 		if dn:
-			nb += 34 if dn == v else 2
+			nb += 2
 		if lf:
-			nb += 68 if lf == v else 4
+			nb += 4
 		if rt:
-			nb += 136 if rt == v else 8
-		if nb > 48 and i + w < size_:                      # welded round a corner, perhaps: is the corner filled?
-			if up == v:
-				if lf == v and g[i + w - 1] == v:
+			nb += 8
+		if joins:
+			var k := key[i]
+			var u := up != 0 and key[i + w] == k
+			var d := r > 0 and dn != 0 and key[i - w] == k
+			var l := c > 0 and lf != 0 and key[i - 1] == k
+			var t := c < w - 1 and rt != 0 and key[i + 1] == k
+			if u:
+				nb += 16
+				if l and key[i + w - 1] == k:
 					cn = 1
-				if rt == v and g[i + w + 1] == v:
+				if t and key[i + w + 1] == k:
 					cn += 2
-			if dn == v:
-				if lf == v and g[i - w - 1] == v:
+			if d:
+				nb += 32
+				if l and key[i - w - 1] == k:
 					cn += 4
-				if rt == v and g[i - w + 1] == v:
+				if t and key[i - w + 1] == k:
 					cn += 8
+			if l:
+				nb += 64
+			if t:
+				nb += 128
 		var deep := clampi(int((top[c] + 2.0 * top[c + 1] + top[c + 2]) * 0.25 - r - 0.6), 0, 7)
 		if top[c + 1] - r - 1 < deep and up == 0:
 			deep = mini(deep, 2)                          # it has the open air over it
+		var z := float(deep)
+		if melt and j.met[i]:
+			z += j.met[i] * 8 + melt_k
+		elif cuts and j.cut[i]:
+			if way == Joins.PIECE:
+				var q := j.cut[i] & 3
+				nb += q * 256
+				if q:
+					z += cool
+			elif torn > 0.0:                               # it is being pulled apart: a neck, till it lets go
+				nb += (j.cut[i] >> 2) * 256
+				z += clampf(torn * 0.7, 0.0, 0.98) if torn < 1.0 else 0.98 * clampf(torn, 0.0, 1.0)
 		buf[o] = 1.0
 		buf[o + 1] = 0.0
 		buf[o + 2] = 0.0
@@ -132,7 +174,7 @@ func grid(g: PackedByteArray, at: Vector3, dim := 1.0, fall := PackedFloat32Arra
 		buf[o + 11] = at.z
 		buf[o + 12] = (v - 1) * 4.0 + dim
 		buf[o + 13] = nb
-		buf[o + 14] = deep
+		buf[o + 14] = z
 		buf[o + 15] = cn + fmod(i * 0.377, 1.0) * 0.98
 		o += S
 		n += 1

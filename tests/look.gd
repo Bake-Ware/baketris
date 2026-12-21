@@ -8,6 +8,7 @@ extends SceneTree
 var main: Node
 var out := ""
 var pack := {}
+var ids := {}
 
 func frames(n: int) -> void:
 	for k in n:
@@ -27,6 +28,8 @@ func packed(rows: int, seed_: int, hole := 9) -> PackedByteArray:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
 	var bag := []
+	var who := PackedInt32Array()
+	who.resize(g.size())
 	for n in rows * 3:
 		if bag.is_empty():
 			bag = range(7)
@@ -64,7 +67,9 @@ func packed(rows: int, seed_: int, hole := 9) -> PackedByteArray:
 			continue
 		for k in range(0, 8, 2):
 			g[(best[3] - cl[k + 1]) * 10 + best[2] + cl[k]] = t + 1
+			who[(best[3] - cl[k + 1]) * 10 + best[2] + cl[k]] = n + 1
 	pack[key] = g
+	ids[key] = who
 	return g.duplicate()
 
 func mine(cl: PackedInt32Array, x: int, y: int, c: int, b: int) -> bool:
@@ -88,6 +93,8 @@ func stack(rows: int, seed_: int, hole := 9, full := 0) -> void:
 			if c != hole and g[r * 10 + c] == 0:
 				g[r * 10 + c] = g[r * 10 + c - 1] if c > 0 else 1
 	main.ses.game.grid = g
+	if "joins" in main.view:
+		main.view.joins.put(g, ids[[rows, seed_, hole]])
 	main.view.dirty = true
 
 func put(t: int, rot: int, x: int, y: int) -> void:

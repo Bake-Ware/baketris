@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode blend_mix, unshaded;
+global uniform float clock;
 // The old theme's last picture over the new one, eaten by the incoming theme's way of coming.
 global uniform float morph_r;
 global uniform vec4 morph_c;
@@ -33,7 +34,7 @@ void fragment() {
 	float e = r - R;                // under 0: the new theme's
 	float glow = 0.0, a = 1.0;
 	if (kind == 0) {                // liquid: the old picture pushed aside like a skin of water
-		e += (vn(d * 7.0 + TIME * 0.6) - 0.5) * 0.16 + (vn(d * 21.0) - 0.5) * 0.03;
+		e += (vn(d * 7.0 + clock * 0.6) - 0.5) * 0.16 + (vn(d * 21.0) - 0.5) * 0.03;
 		uv -= dir / asp * exp(-max(e, 0.0) * 9.0) * 0.05;
 		a = smoothstep(0.0, 0.012, e);
 		glow = exp(-abs(e) * 45.0);
@@ -54,7 +55,7 @@ void fragment() {
 		glow = (1.0 - smoothstep(0.0, 0.1, abs(dd - w))) * step(0.02, w) * step(w, 0.99) * 0.6;
 	} else if (kind == 3) {         // torn bands
 		float row = floor(uv.y * 44.0);
-		float hh = h21(vec2(row, floor(TIME * 24.0)));
+		float hh = h21(vec2(row, floor(clock * 24.0)));
 		e += (h21(vec2(row, 3.0)) - 0.5) * 0.3;
 		float near = exp(-max(e, 0.0) * 6.0);
 		uv.x += (hh - 0.5) * 0.25 * near * step(0.45, hh);
@@ -73,7 +74,7 @@ void fragment() {
 	} else if (kind == 6) {         // a scan, top to bottom
 		float sc = fract(uv.y * 100.0);
 		e = (uv.y + 0.05) * 1.25 - R * 0.95 + sc * 0.05;
-		uv.x += sin(uv.y * 160.0 + TIME * 30.0) * 0.008 * exp(-max(e, 0.0) * 8.0);
+		uv.x += sin(uv.y * 160.0 + clock * 30.0) * 0.008 * exp(-max(e, 0.0) * 8.0);
 		a = step(0.0, e);
 		glow = exp(-abs(e) * 30.0);
 	} else {                        // pieces that fall away

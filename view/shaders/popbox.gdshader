@@ -9,11 +9,11 @@ uniform float cur = 0.0;          // a curtain: hung in folds
 varying vec3 op;
 void vertex() {
 	op = VERTEX;
-	if (cur > 0.0) VERTEX.z += sin(VERTEX.x * 2.6 + sin(VERTEX.y * 0.2) + TIME * 0.4) * 0.35;
+	if (cur > 0.0) VERTEX.z += sin(VERTEX.x * 2.6 + sin(VERTEX.y * 0.2) + clock * 0.4) * 0.35;
 }
 void fragment() {
 	if (cur > 0.0) {
-		float f = 0.5 + 0.5 * sin(op.x * 2.6 + sin(op.y * 0.2) + TIME * 0.4);
+		float f = 0.5 + 0.5 * sin(op.x * 2.6 + sin(op.y * 0.2) + clock * 0.4);
 		ALBEDO = mix(a * 0.25, a, f) * (0.9 + 0.1 * ihash(floor(op.xy * 30.0)));
 		EMISSION = a * pow(f, 6.0) * 0.08;
 	} else {

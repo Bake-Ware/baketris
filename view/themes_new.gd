@@ -66,7 +66,6 @@ static func _ring(r0: float, r1: float, rings := 28) -> TorusMesh:
 
 
 static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
-	out.no_weld = true
 	Themes._sky(env, "sky_storm", {}, 0.75)
 	env.glow_intensity = 0.7
 	env.fog_enabled = true
@@ -117,12 +116,12 @@ static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(rain)
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		var r := 0.45 + 0.35 * heat                                                # as the sky's own flashes
-		var f := fposmod(time * r, 1.0)
-		var on := fposmod(sin(floor(time * r) * 91.7) * 4375.5, 1.0) < 0.45 + 0.12 * heat
+		var ph := time * 0.45 + World.heat_t * 0.35                                # as the sky's own flashes
+		var f := fposmod(ph, 1.0)
+		var on := fposmod(sin(floor(ph) * 91.7) * 4375.5, 1.0) < 0.45 + 0.12 * heat
 		flash.light_energy = (exp(-f * 9.0) + 0.6 * exp(-absf(f - 0.16) * 40.0)) * (2.4 + 0.9 * heat) if on else 0.0
 		for i in arcs.size():
-			var z := 1.0 if fposmod(sin(floor(time * (3.0 + 2.0 * heat)) * 12.9 + i * 7.0) * 437.5, 1.0) < 0.10 + 0.22 * heat else 0.0
+			var z := 1.0 if fposmod(sin(floor((time * 3.0 + World.heat_t * 2.0)) * 12.9 + i * 7.0) * 437.5, 1.0) < 0.10 + 0.22 * heat else 0.0
 			(arcs[i].material_override as ShaderMaterial).set_shader_parameter("power", z * (0.5 + 0.35 * heat)))
 	out.well = {"base": Color(0.010, 0.014, 0.022, 0.93), "line": Color("33455c"), "style": 0, "line_w": 0.026}
 	out.frame = {"base": Color("6a3a20"), "glow": Color("6fa8ff"), "metal": 0.85, "rough": 0.35, "lit": 0.12}
@@ -135,7 +134,6 @@ static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _pinball(root: Node3D, env: Environment, out: Dictionary) -> void:
-	out.no_weld = true
 	env.background_color = Color("0a0418")
 	env.ambient_light_color = Color("9a80c8")
 	env.ambient_light_energy = 0.6
@@ -179,12 +177,12 @@ static func _pinball(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 160, {"col": Color("ff8ad0"), "col2": Color("8ad8ff"), "size": 0.10, "power": 0.6, "drift": Vector3(0.0, 0.5, 0.0), "sway": 0.8})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in caps.size():
-			var hit := maxf(0.0, sin(time * (1.6 + heat * 1.4) + i * 2.1)) ** 12
+			var hit := maxf(0.0, sin((time * 1.6 + World.heat_t * 1.4) + i * 2.1)) ** 12
 			(caps[i][1] as StandardMaterial3D).emission_energy_multiplier = 0.35 + 0.25 * heat + hit * 1.8 + beat * heat * 0.4
 			(caps[i][0] as Node3D).scale = Vector3.ONE * (1.0 + hit * 0.06 + 0.02 * beat * heat)
 		for f: Array in flips:
-			f[0].rotation.z = f[1] * (0.5 - 1.0 * clampf(sin(time * (1.2 + heat) + f[1]) * 6.0 - 4.6, 0.0, 1.0))
-		var u := fposmod(time * (0.10 + 0.07 * heat), 2.0)
+			f[0].rotation.z = f[1] * (0.5 - 1.0 * clampf(sin((time * 1.2 + World.heat_t) + f[1]) * 6.0 - 4.6, 0.0, 1.0))
+		var u := fposmod((time * 0.10 + World.heat_t * 0.07), 2.0)
 		var sd := -1.0 if u < 1.0 else 1.0
 		var v := fposmod(u, 1.0)
 		ball.position = Vector3(sd * (10.4 + sin(v * 3.2 - 0.4) * 7.0), 2.0 + v * 18.4, -2.6 - cos(v * 3.2 - 0.4) * 0.9))
@@ -261,7 +259,7 @@ static func _hive(root: Node3D, env: Environment, out: Dictionary) -> void:
 		for d: Node3D in drips:
 			d.scale = Vector3(1, float(d.get_meta("h")) * (0.8 + 0.2 * sin(time * 0.4 + d.position.x)) * (1.0 + 0.12 * heat), 1)
 		for i in bees.size():
-			var ph := time * (0.5 + 0.35 * heat) + i * 1.9
+			var ph := (time * 0.5 + World.heat_t * 0.35) + i * 1.9
 			var side := -1.0 if i % 2 else 1.0
 			var was: Vector3 = bees[i].position
 			bees[i].position = Vector3(side * (12.5 + sin(ph * 1.3 + i) * 4.5), 11 + sin(ph * 0.9 + i * 2.0) * 8.0, -2.5 + cos(ph * 1.7) * 1.8)
@@ -275,7 +273,6 @@ static func _hive(root: Node3D, env: Environment, out: Dictionary) -> void:
 
 
 static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
-	out.no_weld = true
 	Themes._sky(env, "sky_dusk", {}, 0.7)
 	env.glow_intensity = 0.5
 	env.fog_enabled = true
@@ -377,7 +374,7 @@ static func _disco(root: Node3D, env: Environment, out: Dictionary) -> void:
 		beams.append(piv)
 	Themes._motes(root, 220, {"col": Color("ffd0ff"), "col2": Color("a0e0ff"), "size": 0.10, "power": 0.9, "drift": Vector3(0.3, -0.5, 0.0), "sway": 0.8})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		mb.rotation.y = time * (0.4 + 0.4 * heat)
+		mb.rotation.y = (time * 0.4 + World.heat_t * 0.4)
 		l1.light_color = Color.from_hsv(fposmod(time * 0.07 + 0.9, 1.0), 0.75, 1.0)
 		l2.light_color = Color.from_hsv(fposmod(time * 0.07 + 0.55, 1.0), 0.75, 1.0)
 		l1.light_energy = 1.6 + 0.7 * heat + 0.7 * beat * heat
@@ -385,14 +382,13 @@ static func _disco(root: Node3D, env: Environment, out: Dictionary) -> void:
 		for i in cones.size():
 			cones[i].position.z = -2.6 + beat * (0.10 + 0.10 * heat)
 		for i in beams.size():
-			beams[i].rotation.z = sin(time * (0.5 + 0.3 * heat) + i * 0.8) * 0.55)
+			beams[i].rotation.z = sin((time * 0.5 + World.heat_t * 0.3) + i * 0.8) * 0.55)
 	out.well = {"base": Color(0.022, 0.008, 0.034, 0.95), "line": Color("5a2a7a"), "style": 0, "line_w": 0.026}
 	out.frame = {"base": Color("3a2a4a"), "glow": Color("ff4fd0"), "metal": 0.8, "rough": 0.15, "lit": 0.45}
 	out.vignette = 0.32
 
 
 static func _cathedral(root: Node3D, env: Environment, out: Dictionary) -> void:
-	out.no_weld = true                                 # (each block a window of its own)
 	env.background_color = Color("06060c")
 	env.ambient_light_color = Color("7a78a0")
 	env.ambient_light_energy = 0.75
@@ -510,7 +506,7 @@ static func _desert(root: Node3D, env: Environment, out: Dictionary) -> void:
 		sun.light_color = Color("ffe6bc").lerp(Color("ffa060"), heat / 3.4)
 		sun.light_energy = 1.3 + 0.06 * heat * beat
 		for i in leaf.size():
-			leaf[i].rotation.z = sin(time * (0.9 + 0.5 * heat) + i * 0.7) * (0.05 + 0.04 * heat))
+			leaf[i].rotation.z = sin((time * 0.9 + World.heat_t * 0.5) + i * 0.7) * (0.05 + 0.04 * heat))
 	out.well = {"base": Color(0.165, 0.105, 0.070, 0.96), "line": Color("70502e"), "style": 0, "line_w": 0.022}
 	out.frame = {"base": Color("c8965a"), "glow": Color("ff9a3a"), "metal": 0.0, "rough": 0.9, "lit": 0.0}
 	var fp := []

@@ -51,7 +51,7 @@ static func _tui(root: Node3D, env: Environment, out: Dictionary) -> void:
 	var sph := Kit.put(root, Kit.ball(3.1, 26), yel, Vector3(15.0, 15.0, -9))
 	var pyr := Kit.put(root, Kit.cyl(0.0, 3.6, 5.2, 4), grn, Vector3(-14.0, 4.2, -7))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		var s := time * (0.5 + heat * 0.35)
+		var s := (time * 0.5 + World.heat_t * 0.35)
 		tor.rotation = Vector3(s * 1.1, s * 0.7, 0)
 		cub.rotation = Vector3(s * 0.8, s, 0.3)
 		sph.rotation = Vector3(0.4, s * 0.6, 0)
@@ -104,7 +104,7 @@ static func _nixie(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		low.light_energy = 1.8 + heat * 0.7 + beat * heat * 0.4
 		for i in bulbs.size():
-			var on := sin(time * (2.0 + heat * 2.0) - i * 0.55) > 0.55 - 0.2 * heat
+			var on := sin((time * 2.0 + World.heat_t * 2.0) - i * 0.55) > 0.55 - 0.2 * heat
 			(bulbs[i].material_override as StandardMaterial3D).emission_energy_multiplier = 2.6 if on else 0.15)
 	out.pass = Kit.m("pass_nixie")
 	out.take = 4
@@ -176,15 +176,16 @@ static func _clay(root: Node3D, env: Environment, out: Dictionary) -> void:
 		Kit.put(snail, Kit.ball(0.14, 8), Themes._std(Color("101010"), 0, 0.2), Vector3(s + 0.12, 0.92, 0))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		var st := floorf(time * 12.0) / 12.0                           # on twos, all of it
-		sun.rotation.z = st * (0.15 + 0.15 * heat)
+		var hs := floorf(World.heat_t * 12.0) / 12.0
+		sun.rotation.z = (st + hs) * 0.15
 		sun.scale = Vector3.ONE * (1.0 + 0.04 * heat * roundf(beat * 2.0) * 0.5)
 		for i in clouds.size():
-			clouds[i].position.x = [12.5, 19.0, -20.5][i] + sin(st * (0.25 + 0.1 * heat) + i * 2.0) * 1.6
+			clouds[i].position.x = [12.5, 19.0, -20.5][i] + sin(st * 0.25 + hs * 0.1 + i * 2.0) * 1.6
 			clouds[i].rotation.z = sin(st * 0.9 + i) * 0.04
 		for i in trees.size():
-			trees[i].rotation.z = sin(st * (1.1 + heat * 0.8) + i * 1.3) * (0.03 + 0.06 * heat)
+			trees[i].rotation.z = sin(st * 1.1 + hs * 0.8 + i * 1.3) * (0.03 + 0.06 * heat)
 			trees[i].scale.y = trees[i].scale.x * (1.0 + 0.10 * heat * absf(sin(st * 3.0 + i)) * 0.5)
-		snail.position.x = 11.0 + fposmod(st * (0.3 + 0.5 * heat), 9.0)
+		snail.position.x = 11.0 + fposmod(st * 0.3 + hs * 0.5, 9.0)
 		snail.scale.x = 1.0 + 0.12 * sin(st * 5.0))
 	out.pass = Kit.m("pass_clay")
 	out.pass_well = true
@@ -260,7 +261,7 @@ static func _brick(root: Node3D, env: Environment, out: Dictionary) -> void:
 		kc.append(Color("2a6ad8").srgb_to_linear())
 	Themes._multi(kite, part, Kit.m("brickset"), kx, kc)
 	out.tick.append(func(time: float, heat: float, _beat: float) -> void:
-		var a := time * (0.35 + 0.2 * heat)
+		var a := (time * 0.35 + World.heat_t * 0.2)
 		kite.position = Vector3(cos(a) * 17.0, 15.5 + sin(a * 2.0) * 1.5, -13.0 + sin(a) * 6.0)
 		kite.rotation = Vector3(0.25, -a + PI / 2, 0.0)
 		kite.scale = Vector3.ONE * 0.6)

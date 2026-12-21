@@ -74,6 +74,6 @@ void fragment() {
 		lit += boom_col.rgb * boom_at.w * 5.0 * max(dot(n, L) / sqrt(d2), 0.0) / (1.0 + d2 * 0.012);
 	}
 	col *= lit;
-	col += vec3(1.0, 0.22, 0.04) * heat * 0.016 * (0.5 + beat) * (1.0 - br) * (0.4 + 2.0 * vnoise(vec2(w.x * 0.5, w.y * 0.35 - TIME * 0.9)));   // OVERDRIVE: the joints begin to glow
+	col += vec3(1.0, 0.22, 0.04) * heat * 0.016 * (0.5 + beat) * (1.0 - br) * (0.4 + 2.0 * vnoise(vec2(w.x * 0.5, w.y * 0.35 - clock * 0.9)));   // OVERDRIVE: the joints begin to glow
 	ALBEDO = col;
 }

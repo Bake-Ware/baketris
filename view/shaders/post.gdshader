@@ -1,4 +1,5 @@
 shader_type canvas_item;
+global uniform float clock;
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
 uniform float crt = 0.0;
 uniform float wave = -1.0;        // the kaboom's ring: 0..1 as it goes, under 0 none
@@ -35,7 +36,7 @@ void fragment() {
 		vec3 mask = vec3(px == 0.0 ? 1.08 : 0.94, px == 1.0 ? 1.08 : 0.94, px == 2.0 ? 1.08 : 0.94);
 		float inb = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
 		col *= mix(vec3(1.0), ln * mask * 1.10, crt) * inb;
-		col *= 1.0 + 0.012 * sin(TIME * 55.0) * crt;
+		col *= 1.0 + 0.012 * sin(clock * 55.0) * crt;
 	}
 	col = mix(col, flash_col, clamp(flash, 0.0, 1.0));
 	COLOR = vec4(col, 1.0);

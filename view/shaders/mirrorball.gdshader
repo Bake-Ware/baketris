@@ -7,7 +7,7 @@ void fragment() {
 	vec2 id = floor(vec2(lo, la)), f = fract(vec2(lo, la)) - 0.5;
 	float tile = smoothstep(0.5, 0.42, max(abs(f.x), abs(f.y)));
 	float h = hash21(id);
-	float gl = pow(max(0.0, sin(TIME * (1.5 + heat) + h * 40.0)), 10.0);
+	float gl = pow(max(0.0, sin((clock * 1.5 + heat_t) + h * 40.0)), 10.0);
 	ALBEDO = vec3(0.75, 0.77, 0.82) * tile;
 	METALLIC = 0.95;
 	ROUGHNESS = 0.08 + 0.15 * h;

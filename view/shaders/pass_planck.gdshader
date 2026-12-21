@@ -10,7 +10,7 @@ void fragment() {
 	float w = in_play(uv, 0.03);
 	vec2 d = (uv - 0.5) * vec2(1.6, 1.0);
 	float r = length(d);
-	float T = TIME * (2.0 + heat);
+	float T = clock * 2.0 + heat_t;
 	vec2 o = vec2(0.0);
 	for (int i = 0; i < 4; i++) {
 		float fi = float(i);

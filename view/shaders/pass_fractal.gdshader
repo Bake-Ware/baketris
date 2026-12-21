@@ -16,7 +16,7 @@ void fragment() {
 	float k = 1.0;
 	for (int i = 1; i <= 4; i++) {
 		float s = pow(0.72 - 0.03 * beat * hot, float(i));
-		float a = float(i) * 0.10 * sin(TIME * 0.4) * (1.0 + hot);
+		float a = float(i) * 0.10 * sin(clock * 0.4) * (1.0 + hot);
 		vec2 u = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * (d * vec2(1.6, 1.0)) / vec2(1.6, 1.0) / s;
 		float in_ = step(abs(u.x), 0.5) * step(abs(u.y), 0.5);
 		float hole = step(0.17, abs(u.x));                       // never the well inside the well

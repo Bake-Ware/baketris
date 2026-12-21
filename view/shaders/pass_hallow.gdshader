@@ -8,7 +8,7 @@ void fragment() {
 	vec3 c;
 	// by candle: it gutters, the dark comes in, and what is light leaves a trail going up
 	float w = in_play(uv, 0.02);
-	float T = TIME;
+	float T = clock;
 	float fl = 0.5 + 0.28 * sin(T * 7.0) * sin(T * 4.3 + 1.0) + 0.22 * pn(vec2(T * 6.0, 1.0));
 	c = textureLod(TEXTURE, uv, 0.0).rgb;
 	vec3 gh = vec3(0.0);

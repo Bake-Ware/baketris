@@ -11,7 +11,7 @@ void fragment() {
 	// the board at work: packets along its tracks, a phosphor in the glass
 	c = textureLod(TEXTURE, uv, 0.0).rgb;
 	vec2 g = px / 26.0;
-	float T = TIME * (3.0 + 2.5 * heat);
+	float T = clock * 3.0 + heat_t * 2.5;
 	float on = 0.0;
 	for (int k = 0; k < 2; k++) {
 		vec2 q = k == 0 ? g : g.yx;
@@ -32,7 +32,7 @@ void fragment() {
 	float l = lum(c);
 	c = mix(c, c * mix(vec3(0.75, 1.10, 0.85), vec3(0.95, 1.06, 0.98), l), 0.55 * (1.0 - w));
 	c *= 0.95 + 0.05 * step(0.5, fract(px.y * 0.25));
-	float sw = pow(max(0.0, 1.0 - abs(fract(uv.x * 0.5 - TIME * 0.12) - 0.5) * 14.0), 2.0);
+	float sw = pow(max(0.0, 1.0 - abs(fract(uv.x * 0.5 - clock * 0.12) - 0.5) * 14.0), 2.0);
 	c += vec3(0.05, 0.25, 0.12) * sw * (1.0 - 0.8 * w);
 	COLOR = vec4(world(c, UV), 1.0);
 }

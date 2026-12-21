@@ -25,7 +25,7 @@ void fragment() {
 	vec2 f = fract(g) - 0.5;
 	float win = step(abs(f.x), 0.28) * step(abs(f.y), 0.30) * wall;
 	float h = ihash(id);
-	float on_ = step(0.62 - 0.10 * heat, fract(h + floor(TIME * 0.2 + h * 9.0) * 0.17));
+	float on_ = step(0.62 - 0.10 * heat, fract(h + floor(clock * 0.2 + h * 9.0) * 0.17));
 	vec3 base = mix(vec3(0.035, 0.032, 0.04), vec3(0.07, 0.06, 0.06), inst.r);
 	vec3 lamp = mix(vec3(1.0, 0.72, 0.30), vec3(0.65, 0.85, 1.0), step(0.8, fract(h * 7.0)));
 	ALBEDO = base * (1.0 - win);

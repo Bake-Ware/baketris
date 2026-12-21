@@ -29,12 +29,15 @@ void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
+	vec2 tq = face_uv(op + bk_org, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec3 n = normalize(NORMAL), vd = normalize(VIEW);
 	vec2 p = fp * 2.0;
-	float m = max(abs(p.x), abs(p.y));
+	fq = abs(fq) * 2.0;
+	float m = max(fq.x, fq.y);
 	float r = length(p), an = atan(p.y, p.x);
 	// cut paper, gilt, on lacquer
 	float d = 9.0;
@@ -46,12 +49,12 @@ void fragment() {
 	else if (kind == 5) { d = 9.0; for (int i = 0; i < 3; i++) { vec2 o = vec2((float(i) - 1.0) * 0.36, -0.06 + 0.18 * step(0.5, float(i)) * step(float(i), 1.5)); float rr = length(p - o); d = min(d, max(abs(rr - 0.26) - 0.045, -(p.y + 0.30))); d = min(d, abs(rr - 0.11) - 0.04); } d = min(d, max(abs(p.y + 0.30) - 0.04, abs(p.x) - 0.62)); }          // clouds
 	else { d = 9.0; for (int i = 0; i < 4; i++) { float rr = 0.18 + float(i) * 0.15; d = min(d, max(abs(r - rr + 0.04 * cos(an * 8.0 + float(i) * 3.14)) - 0.035, r - 0.70)); } d = min(d, r - 0.09); }            // a peony
 	float bd = min(abs(m - 0.84) - 0.03, 9.0);
-	float ck = max(max(abs(abs(p.x) - 0.74), abs(abs(p.y) - 0.74)) - 0.07, -(max(abs(abs(p.x) - 0.74), abs(abs(p.y) - 0.74)) - 0.035));
+	float ck = max(max(abs(fq.x - 0.74), abs(fq.y - 0.74)) - 0.07, -(max(abs(fq.x - 0.74), abs(fq.y - 0.74)) - 0.035));
 	float g = max(smoothstep(0.02, -0.02, d), max(smoothstep(0.015, -0.015, bd), smoothstep(0.015, -0.015, ck)));
 	vec3 rf = reflect(-vd, n);
-	float gl = smoothstep(-0.5, 0.8, rf.y + 0.3 * rf.x + 0.2 * sin(fp.x * 5.0 - fp.y * 6.0 + TIME * 0.7 + MODEL_MATRIX[3].x));
+	float gl = smoothstep(-0.5, 0.8, rf.y + 0.3 * rf.x + 0.2 * sin(fp.x * 5.0 - fp.y * 6.0 + clock * 0.7 + MODEL_MATRIX[3].x));
 	vec3 gold = mix(vec3(0.42, 0.20, 0.03), vec3(1.0, 0.84, 0.42), gl);
-	vec3 lac = col * mix(0.42, 0.86, smoothstep(-1.0, 1.0, p.y + 0.25 * ifbm(uv * 3.0 + sd)));
+	vec3 lac = col * mix(0.42, 0.86, smoothstep(-1.0, 1.0, fq.y * sign(p.y) + 0.25 * ifbm(tq * 3.0)));
 	lac += vec3(1.0) * pow(max(0.0, rf.y + 0.1 * rf.x), 18.0) * 0.5;
 	vec3 k = mix(lac * (1.0 - 0.35 * smoothstep(0.08, 0.0, d)), gold, g);
 	ALB = k * 0.05;
@@ -59,8 +62,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

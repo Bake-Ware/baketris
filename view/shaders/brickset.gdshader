@@ -7,7 +7,7 @@ void vertex() {
 	inst = INSTANCE_CUSTOM;
 	op = VERTEX;
 	vec3 at = MODEL_MATRIX[3].xyz;
-	float w = sin(at.x * 0.5 + at.z * 0.4 - TIME * (3.0 + heat));
+	float w = sin(at.x * 0.5 + at.z * 0.4 - (clock * 3.0 + heat_t));
 	VERTEX.y += max(0.0, w) * (0.12 * heat + 0.25 * beat * max(0.0, heat - 1.0)) / length(MODEL_MATRIX[1].xyz);
 }
 void fragment() {

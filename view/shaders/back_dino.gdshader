@@ -6,7 +6,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
 	float y = q.y + 0.10;
-	float T = TIME * (0.6 + 0.4 * heat);
+	float T = clock * 0.6 + heat_t * 0.4;
 	c = mix(vec3(1.0, 0.56, 0.22), vec3(0.42, 0.20, 0.24), smoothstep(-0.1, 0.65, y));
 	c = mix(c, vec3(0.10, 0.10, 0.20), smoothstep(0.45, 1.15, y));
 	// the mountain, at work
@@ -35,10 +35,10 @@ void fragment() {
 		if (i == 1) {
 			for (int k = 0; k < 2; k++) {                       // long necks, going slowly
 				float fk = float(k);
-				float x = fract(0.15 + fk * 0.5 + TIME * 0.010 * (1.0 + heat)) * 4.6 - 2.3;
+				float x = fract(0.15 + fk * 0.5 + (clock + heat_t) * 0.010) * 4.6 - 2.3;
 				float s = 0.34 - 0.08 * fk;
 				vec2 d = (q - vec2(x, -0.16 + 0.04 * fk)) / s;
-				float st = TIME * (1.4 + heat) + fk * 2.0;
+				float st = (clock * 1.4 + heat_t) + fk * 2.0;
 				float b = length((d - vec2(0.0, 0.0)) * vec2(0.75, 1.35)) - 0.42;
 				float nx = d.x - 0.40 - 0.25 * (d.y - 0.1) - 0.10 * sin(d.y * 1.6 + st * 0.3);
 				b = min(b, max(abs(nx) - 0.13 + 0.05 * d.y, abs(d.y - 0.75) - 0.72));
@@ -52,9 +52,9 @@ void fragment() {
 	}
 	for (int i = 0; i < 4; i++) {                              // wings overhead
 		float fi = float(i);
-		vec2 o = vec2(fract(ihash(vec2(fi, 9.0)) + TIME * (0.02 + 0.01 * fi) * (1.0 + heat)) * 4.4 - 2.2, 0.48 + 0.12 * fi + 0.04 * sin(TIME + fi));
+		vec2 o = vec2(fract(ihash(vec2(fi, 9.0)) + (clock + heat_t) * (0.02 + 0.01 * fi)) * 4.4 - 2.2, 0.48 + 0.12 * fi + 0.04 * sin(clock + fi));
 		vec2 d = (q - o) / (0.11 + 0.03 * fi);
-		float fl = sin(TIME * (3.0 + heat * 2.0) + fi * 2.0) * 0.5;
+		float fl = sin((clock * 3.0 + heat_t * 2.0) + fi * 2.0) * 0.5;
 		float wy = d.y - abs(d.x) * fl + 0.25 * d.x * d.x * fl;
 		float b = max(abs(wy) - 0.17 * (1.0 - abs(d.x) * 0.85), abs(d.x) - 1.1);
 		b = min(b, max(abs(d.y + 0.02) - 0.05, abs(d.x * 0.2)) + step(0.10, abs(d.x)));

@@ -11,7 +11,7 @@ void fragment() {
 	vec2 R = vec2(1280.0, 800.0);
 	vec2 off = vec2(0.0);
 	float wet = 0.0;
-	float T = TIME * (0.8 + 0.25 * heat);
+	float T = clock * 0.8 + heat_t * 0.25;
 	for (int L = 0; L < 2; L++) {
 		float sz = L == 0 ? 74.0 : 40.0;
 		vec2 p = px / sz;
@@ -39,7 +39,7 @@ void fragment() {
 	float l = lum(c);
 	c = mix(c, c * mix(vec3(0.80, 1.02, 1.18), vec3(1.14, 0.94, 1.06), smoothstep(0.1, 0.7, l)), 0.6 * (1.0 - 0.7 * w));
 	c += wet * (1.0 - w) * 0.035;
-	float st = floor(TIME * 12.0);
+	float st = floor(clock * 12.0);
 	float row = floor(uv.y * 60.0);
 	float gl = step(0.988, ph(vec2(row, st))) * smoothstep(1.8, 3.0, heat) * (1.0 - w);
 	c = mix(c, textureLod(TEXTURE, uv + vec2((ph(vec2(row, st + 4.0)) - 0.5) * 0.08, 0.0), 0.0).brg, gl * 0.8);

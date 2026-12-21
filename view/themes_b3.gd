@@ -111,7 +111,7 @@ static func _kaiju(root: Node3D, env: Environment, out: Dictionary) -> void:
 	var beam := Kit.put(root, Themes._quad(Vector2(44, 2.2)), Kit.m("glow", {"col": Color("60ffd8"), "power": 0.0, "shape": 2, "beat_k": 0.3, "heat_k": 0.0}), Vector3(0, 13.0, -19.5), Vector3(0, 0, 0.12))
 	Themes._motes(root, 260, {"col": Color("ff8a3a"), "col2": Color("ffd080"), "size": 0.09, "power": 1.2, "drift": Vector3(0.5, 1.6, 0.2), "sway": 1.0})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		var st := time * (0.7 + 0.5 * heat)
+		var st := (time * 0.7 + World.heat_t * 0.5)
 		a.rotation.z = sin(st) * 0.05
 		a.position.y = -2.0 - absf(sin(st)) * 0.4 + beat * heat * 0.10
 		a.get_node("ArmL").rotation.x = 0.3 + sin(st * 1.3) * 0.5
@@ -122,7 +122,7 @@ static func _kaiju(root: Node3D, env: Environment, out: Dictionary) -> void:
 		b[2].position = nk[-1].position + Vector3(-0.3, 1.3, 0.5)
 		b[2].rotation.z = sin(st * 0.8 + 3.0) * 0.25
 		for i in copters.size():
-			var u := time * (0.25 + 0.06 * i) * (1.0 + 0.4 * heat) + i * 2.1
+			var u := (time + World.heat_t * 0.4) * (0.25 + 0.06 * i) + i * 2.1
 			copters[i].position = Vector3(cos(u) * (14 + i * 3), 13.0 + i * 2.2 + sin(u * 2.3), -15.0 + sin(u) * 5.0)
 			copters[i].rotation.y = -u - PI / 2
 			copters[i].get_node("R").rotation.y = time * 30.0
@@ -162,7 +162,7 @@ static func _retro(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in posts.size():
 			var n: Node3D = posts[i]
-			var u := fposmod(i / 14.0 + time * (0.05 + 0.06 * heat), 1.0)
+			var u := fposmod(i / 14.0 + (time * 0.05 + World.heat_t * 0.06), 1.0)
 			var z := lerpf(-58.0, 8.0, u)
 			n.position = Vector3(float(n.get_meta("s")) * (8.6 + (1.0 - u) * 1.0), -4.2, z)
 			n.visible = z < 3.0)
@@ -235,14 +235,14 @@ static func _toon(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Kit.put(ship, Kit.ball(1.0, 14), white, Vector3(0.5, 3.6, 0), Vector3.ZERO, Vector3(0.5, 2.0, 1.8))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in mills.size():
-			mills[i].rotation.z = -time * (0.6 + 0.9 * heat) - i
+			mills[i].rotation.z = -(time * 0.6 + World.heat_t * 0.9) - i
 			mills[i].scale = Vector3.ONE * (1.0 + 0.04 * beat * heat)
 		for i in gulls.size():
-			var u := time * (0.25 + 0.12 * heat) + i * 0.9
+			var u := (time * 0.25 + World.heat_t * 0.12) + i * 0.9
 			gulls[i].position = Vector3(cos(u) * (16 + i * 1.5), 14.0 + (i % 4) * 1.8 + sin(u * 3.0) * 0.6, -18.0 + sin(u) * 6.0)
 			gulls[i].rotation.y = -u
 			for w in gulls[i].get_children():
-				w.rotation.z = float(w.get_meta("s")) * (0.2 + 0.5 * sin(time * (6.0 + heat * 3.0) + i))
+				w.rotation.z = float(w.get_meta("s")) * (0.2 + 0.5 * sin((time * 6.0 + World.heat_t * 3.0) + i))
 		ship.position.x = sin(time * 0.12) * 22.0
 		ship.rotation.z = sin(time * 1.1) * 0.06)
 	out.pass = Kit.m("pass_toon")

@@ -21,7 +21,7 @@ void fragment() {
 	ALBEDO = base * (0.7 + 0.6 * n);
 	METALLIC = metal;
 	ROUGHNESS = rough + 0.2 * n;
-	float run = pow(0.5 + 0.5 * sin(wp.y * 0.9 - TIME * (2.0 + heat * 3.0)), 6.0);
+	float run = pow(0.5 + 0.5 * sin(wp.y * 0.9 - (clock * 2.0 + heat_t * 3.0)), 6.0);
 	vec3 g = mix(glow, vec3(1.0, 0.22, 0.04), armed);
-	EMISSION = g * (lit * (0.25 + 0.5 * heat * 0.4 + 0.4 * beat * heat * 0.35) + run * heat * 0.22 + armed * (0.6 + 0.5 * sin(TIME * 10.0))) + glow * edge_glow * 2.0;
+	EMISSION = g * (lit * (0.25 + 0.5 * heat * 0.4 + 0.4 * beat * heat * 0.35) + run * heat * 0.22 + armed * (0.6 + 0.5 * sin(clock * 10.0))) + glow * edge_glow * 2.0;
 }

@@ -10,8 +10,8 @@ void fragment() {
 	float w = in_play(uv, 0.02);
 	vec2 d = (uv - 0.5) * vec2(1.6, 1.0);
 	float r = length(d * vec2(0.85, 1.15));
-	float T = TIME;
-	float pulse = 0.5 + 0.5 * sin(T * (2.2 + heat));
+	float T = clock;
+	float pulse = 0.5 + 0.5 * sin(T * 2.2 + heat_t);
 	vec2 u = uv + vec2(sin(uv.y * 14.0 + T * 1.3), cos(uv.x * 12.0 + T)) * 0.0012 * (1.0 + heat) * (1.0 - w);
 	c = textureLod(TEXTURE, u, 0.0).rgb;
 	float l = lum(c);

@@ -30,18 +30,19 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
-	float st = floor(TIME * 4.0);
-	vec2 w = (vec2(inoise(uv * 5.0 + st * 3.0 + sd), inoise(uv * 5.0 + st * 3.0 + sd + 20.0)) - 0.5) * 0.045;
+	float st = floor(clock * 4.0);
+	vec2 w = (vec2(inoise((uv + bk_org.xy) * 5.0 + st * 3.0), inoise((uv + bk_org.xy) * 5.0 + st * 3.0 + 20.0)) - 0.5) * 0.045;
 	vec2 p = fp + w;
-	float m = max(abs(p.x), abs(p.y));
+	float m = max(abs(fq.x + w.x), abs(fq.y + w.y));
 	vec3 paper = vec3(0.93, 0.93, 0.89);
 	// coloured in with a pencil, over the lines, not all of it
 	float an = kind % 3 == 0 ? 0.8 : kind % 3 == 1 ? -0.7 : 0.25;
-	vec2 h = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * (fp + 0.5 * w);
-	float zig = h.y * 15.0 + sin(h.x * 4.0 + sd) * 0.7 + 1.2 * inoise(vec2(h.x * 3.0, floor(h.y * 15.0)));
-	float str = smoothstep(0.50, 0.30, abs(fract(zig) - 0.5)) * (0.55 + 0.45 * inoise(fp * vec2(40.0, 40.0) + sd));
+	vec2 h = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * (fp + bk_org.xy + 0.5 * w);
+	float zig = h.y * 15.0 + sin(h.x * 4.0) * 0.7 + 1.2 * inoise(vec2(h.x * 3.0, floor(h.y * 15.0)));
+	float str = smoothstep(0.50, 0.30, abs(fract(zig) - 0.5)) * (0.55 + 0.45 * inoise((fp + bk_org.xy) * 40.0));
 	float gr = 0.72 + 0.28 * ihash(floor(fp * 70.0) + sd);
 	float cov = clamp(0.50 + 0.65 * str, 0.0, 1.0) * gr * smoothstep(0.52, 0.45, m);
 	vec3 k = mix(paper, col, cov);
@@ -56,18 +57,18 @@ void fragment() {
 	else if (kind == 5) d = min(abs(p.y - 0.09 * sign(sin(p.x * 24.0)) * (fract(p.x * 7.64) * 2.0 - 1.0)) + step(0.28, abs(p.x)), 9.0);
 	else { vec2 b = p + vec2(0.05, 0.05); d = min(abs(max(abs(b.x), abs(b.y)) - 0.17), abs(max(abs(b.x - 0.10), abs(b.y - 0.10)) - 0.17)); d = min(d, min(abs(b.x - b.y - 0.0) + step(0.27, abs(b.x - 0.22)) , 9.0)); }
 	vec3 pen = vec3(0.04, 0.07, 0.32);
-	k = mix(k, pen, smoothstep(0.022, 0.008, d) * 0.85 * step(m, 0.38));
+	k = mix(k, pen, smoothstep(0.022, 0.008, d) * 0.85 * step(m, 0.38) * (block_first() ? 1.0 : 0.0));
 	// gone round twice
-	vec2 w2 = (vec2(inoise(uv * 3.0 + 50.0 + st * 5.0 + sd), inoise(uv * 3.0 + 70.0 + st * 5.0 + sd)) - 0.5) * 0.05;
-	float m2 = max(abs(fp.x + w2.x), abs(fp.y + w2.y));
+	vec2 w2 = (vec2(inoise((uv + bk_org.xy) * 3.0 + 50.0 + st * 5.0), inoise((uv + bk_org.xy) * 3.0 + 70.0 + st * 5.0)) - 0.5) * 0.05;
+	float m2 = max(abs(fq.x + w2.x), abs(fq.y + w2.y));
 	float ln = max(smoothstep(0.016, 0.006, abs(m - 0.445)), smoothstep(0.013, 0.005, abs(m2 - 0.452)) * 0.8);
 	k = mix(k, pen, ln * 0.92);
 	EMI = k * (abs(on.z) > 0.5 ? 1.0 : 0.72) * (1.0 + 0.08 * heat * beat * 0.5);
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

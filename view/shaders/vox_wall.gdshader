@@ -7,7 +7,7 @@ varying vec3 on;
 void vertex() {
 	inst = INSTANCE_CUSTOM;
 	vec2 c = inst.xy;
-	float t = TIME * (0.6 + heat * 0.7);
+	float t = clock * 0.6 + heat_t * 0.7;
 	float w = sin(c.x * 0.45 + t) + sin(c.y * 0.6 - t * 1.3) + sin((c.x + c.y) * 0.3 + t * 0.7) + sin(length(c - vec2(0.0, 4.0)) * 0.7 - t * 2.0);
 	hgt = floor(w * 2.0) / 2.0;
 	on = NORMAL;

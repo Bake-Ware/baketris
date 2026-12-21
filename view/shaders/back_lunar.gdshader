@@ -13,7 +13,7 @@ void fragment() {
 	if (r < 0.25) c = mix(vec3(1.0, 0.90, 0.62), vec3(0.95, 0.72, 0.36), smoothstep(0.45, 0.65, ifbm(m * 7.0)));
 	for (int i = 0; i < 3; i++) {                              // curled clouds, gilt at the edge
 		float fi = float(i);
-		vec2 u = vec2(q.x * 1.5 + TIME * (0.02 + 0.015 * fi) * (1.0 + 0.5 * heat) + fi * 4.0, (y - 0.62 + fi * 0.28) * 3.0);
+		vec2 u = vec2(q.x * 1.5 + (clock + heat_t * 0.5) * (0.02 + 0.015 * fi) + fi * 4.0, (y - 0.62 + fi * 0.28) * 3.0);
 		float id = floor(u.x);
 		vec2 f = vec2(fract(u.x) - 0.5, u.y - (ihash(vec2(id, fi)) - 0.5) * 0.7);
 		float d = 9.0, ln = 9.0;

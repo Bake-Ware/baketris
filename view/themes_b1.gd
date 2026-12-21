@@ -56,7 +56,7 @@ static func _bit16(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 140, {"col": Color("ffd890"), "col2": Color("ff80b0"), "size": 0.12, "power": 0.9, "drift": Vector3(0.5, 0.7, 0), "sway": 0.6, "square": true})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in gems.size():
-			gems[i].rotation.y = time * (1.2 + heat * 0.8) + i
+			gems[i].rotation.y = (time * 1.2 + World.heat_t * 0.8) + i
 			gems[i].position.y = 4.0 + (i / 2) * 5.0 + sin(time * 1.4 + i * 1.7) * 0.5
 			gems[i].scale = Vector3.ONE * (1.0 + 0.06 * beat * heat))
 	out.pass = Kit.m("pass_bit16")
@@ -97,7 +97,7 @@ static func _bit32(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 150, {"col": Color("ff9a4a"), "col2": Color("ffd080"), "size": 0.11, "power": 0.8, "drift": Vector3(0.2, 1.4, 0.3), "sway": 0.8, "square": true})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in spin.size():
-			spin[i].rotation = Vector3(time * (0.3 + 0.1 * i), time * (0.4 + heat * 0.4), 0.3 * i)
+			spin[i].rotation = Vector3(time * (0.3 + 0.1 * i), (time * 0.4 + World.heat_t * 0.4), 0.3 * i)
 			spin[i].position.y = 5 + i * 3.2 + sin(time * 0.8 + i * 2.0) * (0.6 + 0.3 * heat) + beat * heat * 0.1)
 	out.pass = Kit.m("pass_bit32")
 	out.take = 1
@@ -135,9 +135,9 @@ static func _bit64(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in fl.size():
 			var n: Node3D = fl[i]
-			n.position.y = [9.5, 12.5, 15.5, 7.5][i] + sin(time * (0.8 + 0.3 * heat) + i * 1.9) * (0.5 + 0.35 * heat)
+			n.position.y = [9.5, 12.5, 15.5, 7.5][i] + sin((time * 0.8 + World.heat_t * 0.3) + i * 1.9) * (0.5 + 0.35 * heat)
 			n.rotation.y = time * 0.3
-			(n.get_child(2) as Node3D).rotation.z = time * (1.5 + heat * 1.5)
+			(n.get_child(2) as Node3D).rotation.z = (time * 1.5 + World.heat_t * 1.5)
 			n.scale = Vector3.ONE * (1.0 + 0.05 * beat * heat))
 	out.pass = Kit.m("pass_bit64")
 	out.take = 0

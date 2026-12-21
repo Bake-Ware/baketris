@@ -10,7 +10,7 @@ static func block_mesh(t: int) -> ArrayMesh:
 			var skin := BlockMesh.rounded(0.435, 0.12, 1)
 			for k in 7:
 				parts.append([skin, Transform3D(), Color(k / 6.0, 0, 0)])
-			return BlockMesh.merge(parts)
+			return BlockMesh.merge(parts)             # (every skin joins its neighbour's: block_fuzzy)
 		38: return BlockMesh.merge([[Kit.ball(0.49, 24), Transform3D(), Color.BLACK]])
 	return BlockMesh.profiled(0.488, 0.05, [[0.03, 0.0], [0.05, -0.02]])
 
@@ -71,7 +71,7 @@ static func _invent(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Kit.put(arm, Kit.box(0.35, 4.6, 0.3), dark, Vector3(0, 1.6, 0))
 	Kit.put(arm, Kit.ball(0.5, 10), mat, Vector3(0, 3.9, 0))
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		var s := time * (0.5 + 0.6 * heat)
+		var s := (time * 0.5 + World.heat_t * 0.6)
 		for w: Node3D in wings:
 			w.rotation.x = float(w.get_meta("s")) * (0.35 + 0.45 * sin(s * 3.2))
 		fly.position.y = 11.5 + sin(s * 3.2 + 1.2) * 0.6
@@ -173,10 +173,10 @@ static func _fuzzy(root: Node3D, env: Environment, out: Dictionary) -> void:
 		for i in folk.size():
 			var n: Node3D = folk[i]
 			if n.has_meta("pom"):
-				n.rotation.z = sin(time * (1.0 + heat * 0.5) + i) * 0.05
+				n.rotation.z = sin((time + World.heat_t * 0.5) + i) * 0.05
 				n.scale = Vector3.ONE * (1.0 + 0.06 * beat * heat)
 				continue
-			var b := absf(sin(time * (1.5 + heat) + i * 1.3))
+			var b := absf(sin((time * 1.5 + World.heat_t) + i * 1.3))
 			n.position.y = float(n.get_meta("y")) + b * (0.15 + 0.45 * heat)
 			n.scale = Vector3(1.0 + 0.05 * (1.0 - b) * (1.0 + heat), 1.0 - 0.06 * (1.0 - b) * (1.0 + heat) + 0.02, 1.0)
 			n.rotation.z = sin(time * 0.9 + i * 2.0) * (0.03 + 0.03 * heat)
@@ -239,7 +239,7 @@ static func _marble(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, _beat: float) -> void:
 		for i in balls.size():
 			var pts: Array = paths[i % 2]
-			var u := fposmod(time * (0.045 + 0.035 * heat) + (i / 2) / 11.0, 1.0)
+			var u := fposmod((time * 0.045 + World.heat_t * 0.035) + (i / 2) / 11.0, 1.0)
 			var f := u * (pts.size() - 1)
 			var k := mini(int(f), pts.size() - 2)
 			var fr := f - k

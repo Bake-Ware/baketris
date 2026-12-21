@@ -84,7 +84,7 @@ static func _planck(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 240, {"col": Color("ffd890"), "col2": Color("c090ff"), "size": 0.07, "power": 0.9, "drift": Vector3(0, 0, 0.6), "sway": 1.6})
 	out.tick.append(func(time: float, heat: float, _beat: float) -> void:
 		for i in loops.size():
-			loops[i].rotation = Vector3(time * (0.21 + 0.03 * i) * (1.0 + 0.4 * heat) + i, time * 0.17 + i * 2.0, time * (0.13 + 0.02 * i)))
+			loops[i].rotation = Vector3((time + World.heat_t * 0.4) * (0.21 + 0.03 * i) + i, time * 0.17 + i * 2.0, time * (0.13 + 0.02 * i)))
 	out.pass = Kit.m("pass_planck")
 	out.pass_well = true
 	out.take = 0
@@ -137,7 +137,7 @@ static func _jewel(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 160, {"col": Color("ffe8b0"), "col2": Color("ffb0d8"), "size": 0.07, "power": 0.9, "drift": Vector3(0.05, 0.2, 0), "sway": 0.8})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in stones.size():
-			stones[i].rotation.y = time * (0.25 + 0.2 * heat) + i
+			stones[i].rotation.y = (time * 0.25 + World.heat_t * 0.2) + i
 			stones[i].scale = Vector3.ONE * (1.0 + 0.05 * beat * heat))
 	out.pass = Kit.m("pass_jewel")
 	out.pass_well = true

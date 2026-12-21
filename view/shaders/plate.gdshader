@@ -52,7 +52,7 @@ void fragment() {
 	} else if (how == 1) {                                                         // glass, a lit tube bent round inside it
 		c *= 0.75 + 0.5 * exp(-(up - 0.55) * (up - 0.55) * 26.0) + 0.15 * up;
 		float t = abs(in_ - 0.20);
-		float fl = 0.88 + 0.12 * sin(TIME * 21.0) * step(0.93, hash21(vec2(floor(TIME * 9.0), 3.0)));
+		float fl = 0.88 + 0.12 * sin(clock * 21.0) * step(0.93, hash21(vec2(floor(clock * 9.0), 3.0)));
 		float gap = smoothstep(0.10, 0.2, abs(p.x - b.x * 0.35));                      // where its ends come in
 		glow = (line * exp(-t * t * 90.0) * 0.40 + mix(line, vec3(1.0), 0.65) * smoothstep(0.045 + px, 0.045 - px, t)) * fl * gap;
 	} else if (how == 2) {                                                         // printed paper
@@ -114,7 +114,7 @@ void fragment() {
 		float st = len * 2.0 / cn;
 		float id = floor((along + len) / st + 0.5);
 		vec2 bp = vec2((along + len) - id * st, t);
-		float on_ = step(0.5, fract((id + (side ? 1.0 : 0.0) + floor(TIME * 2.2)) * 0.5 + 0.1));
+		float on_ = step(0.5, fract((id + (side ? 1.0 : 0.0) + floor(clock * 2.2)) * 0.5 + 0.1));
 		float br = length(bp);
 		vec3 lamp = mix(vec3(1.0, 0.72, 0.34), accent, 0.25);
 		c = mix(c, lamp * mix(0.42, 1.25, on_) * (1.2 - br * 3.0), smoothstep(0.105 + px, 0.105 - px, br));

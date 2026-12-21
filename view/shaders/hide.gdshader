@@ -25,7 +25,7 @@ void fragment() {
 	float l = 0.5 + 0.5 * inoise(op.xy * 3.0);
 	ALBEDO = col * (0.5 + 0.8 * a) * l;
 	ROUGHNESS = 0.55;
-	float pulse = 0.5 + 0.5 * sin(op.y * 0.6 - TIME * (2.0 + heat * 2.0));
+	float pulse = 0.5 + 0.5 * sin(op.y * 0.6 - (clock * 2.0 + heat_t * 2.0));
 	float fr = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
 	EMISSION = glow * cr * power * (0.15 + 0.35 * heat * pulse + 0.35 * beat * heat * 0.4) + vec3(0.9, 0.35, 0.12) * fr * 0.75;
 }

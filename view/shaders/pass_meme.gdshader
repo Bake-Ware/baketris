@@ -30,7 +30,7 @@ void fragment() {
 	float hot = smoothstep(1.2, 3.0, heat) * (1.0 - 0.75 * w);
 	vec3 fr = (c - 0.5) * 1.7 + 0.52;
 	fr = mix(vec3(lum(fr)), fr, 1.9) * vec3(1.12, 1.0, 0.80);
-	fr += (ph(px + floor(TIME * 12.0)) - 0.5) * 0.16;
+	fr += (ph(px + floor(clock * 12.0)) - 0.5) * 0.16;
 	c = mix(c, fr, hot * (0.40 + 0.25 * beat));
 	COLOR = vec4(world(c, UV), 1.0);
 }

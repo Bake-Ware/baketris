@@ -1,18 +1,21 @@
 // What every theme's blocks have in common, whatever they are made of: which neighbours a block
-// touches, how deep in the stack it lies, how hot it is; blocks of one colour that touch are welded
-// into one thing; the lights that go by (the falling piece, a blast); and how a cleared one goes.
+// touches, how deep in the stack it lies, how hot it is; those that are one thing (a piece, or all that
+// touch of a colour: Joins) are welded into one; the lights that go by (the falling piece, a blast); and how a cleared one goes.
 //
 // INSTANCE_CUSTOM, as BoardView writes it (numbers that survive the Compatibility renderer's half floats):
-//   x: kind * 4 + how bright; y: neighbours (1 up, 2 down, 4 left, 8 right) + 16 * those it is welded to;
-//   z: how deep it lies, 0..7, + how hot, 0..0.99; w: corners filled (1 up-left, 2 up-right, 4 down-left, 8 down-right) + a seed, 0..0.98
+//   x: kind * 4 + how bright; y: neighbours (1 up, 2 down, 4 left, 8 right) + 16 * those it is welded to
+//   + 256 cut off above + 512 below; z: how deep it lies, 0..7, + 8 * the sides it is just melting into
+//   + how hot (or how far the melting is; or how hard a cut one is pulled), 0..0.99; w: corners filled (1 up-left, 2 up-right, 4 down-left, 8 down-right) + a seed, 0..0.98
 global uniform vec4 piece_at;      // the falling piece's middle, z how strong its light is
 global uniform vec4 piece_col;
 global uniform vec4 boom_at;       // a blast's light in the world, w how bright now
 global uniform vec4 boom_col;
 uniform vec3 pals[7];              // the seven colours, linear
+uniform int bk_who = 0;            // 0 the stack, 1 the falling piece, 2 one shown small
 uniform float raw_inst = 0.0;      // 1: the scenery's own use of a block: INSTANCE_CUSTOM is a colour and a seed
 uniform vec3 join = vec3(0.0);     // half its size, half its flat face, where the face's panel begins (0: these do not weld)
-uniform float weld_line = 0.30;         // how dark the line is where two are welded
+uniform int way = 1;               // Joins: 0 colours melt together, 1 pieces are solid, 2 every block by itself
+uniform vec4 fuse_col = vec4(1.0, 1.0, 1.0, 0.0);     // the light where two melt together; a 0: the piece's own colour
 uniform float top_lip = 0.20;          // how much the open top of the stack catches the light
 uniform float crev = 0.55;         // how dark it is between two that only touch
 uniform vec4 sink = vec4(0.0, 0.0, 0.0, 0.34);        // what the buried ones fade to (linear), and how far
@@ -24,19 +27,28 @@ uniform vec4 die_a = vec4(8.0, 5.0, 24.0, 6.0);       // thrown out, up, pulled 
 uniform vec4 die_b = vec4(1.0, 0.5, 0.45, 0.3);       // gone by growing small from (share of its time), of its own time a bit's start is put off, seconds it all takes, flash
 uniform vec3 die_in = vec3(1.0);                      // what it is like inside
 varying flat vec4 bk;              // neighbours, welded, how deep 0..1, how hot
-varying flat vec2 bk2;             // corners, how far gone
+varying flat vec4 bk2;             // corners, how far gone; the sides just melting; how far, or how hard a cut is pulled
+varying flat float bk_cut;         // 1 cut off above, 2 below
 varying flat int bk_kind;
+varying flat vec3 bk_org;           // where this block is in the pattern of what it is made of: one that is welded goes on from the next
 varying vec4 bk_light;             // rgb: the lights that go by; a: a cut face
 
-vec4 block_inst(vec4 c, out vec4 b, out vec2 b2, out int kd) {
-	b2 = vec2(0.0);
+vec4 block_inst(vec4 c, out vec4 b, out vec4 b2, out int kd, out float cu) {
+	b2 = vec4(0.0);
+	cu = 0.0;
 	kd = 0;
 	b = vec4(0.0);
 	if (raw_inst > 0.5) return c;
 	float k = floor(c.x / 4.0 + 0.0001);
 	kd = clamp(int(k), 0, 6);
-	b = vec4(mod(c.y, 16.0), floor(c.y / 16.0), floor(c.z) / 7.0, fract(c.z) / 0.99);
-	if (join.x <= 0.0) b.y = 0.0;
+	float side = floor(c.z / 8.0 + 0.0001);
+	b = vec4(mod(c.y, 16.0), mod(floor(c.y / 16.0), 16.0), floor(c.z - side * 8.0) / 7.0, fract(c.z) / 0.99);
+	cu = floor(c.y / 256.0);
+	if (dying < 0.5 && (side > 0.5 || (cu > 0.5 && way == 0))) {
+		b2.zw = vec2(side, b.w);
+		b.w = 0.0;
+	}
+	if (join.x <= 0.0) { b.y = 0.0; b2.z = 0.0; }
 	b2.x = floor(c.w);
 	if (dying > 0.5) {
 		b2.y = b.w;                   // how far gone
@@ -46,7 +58,7 @@ vec4 block_inst(vec4 c, out vec4 b, out vec2 b2, out int kd) {
 	return vec4(pals[kd] * (c.x - k * 4.0), fract(c.w) / 0.98);
 }
 // (a function may not write a varying)
-#define BLOCK_INST(c) vec4 bk_a; vec2 bk_b; int bk_c; inst = block_inst(c, bk_a, bk_b, bk_c); bk = bk_a; bk2 = bk_b; bk_kind = bk_c
+#define BLOCK_INST(c) vec4 bk_a; vec4 bk_b; int bk_c; float bk_d; inst = block_inst(c, bk_a, bk_b, bk_c, bk_d); bk = bk_a; bk2 = bk_b; bk_kind = bk_c; bk_cut = bk_d; bk_org = join.x > 0.0 && bk_who < 2 ? MODEL_MATRIX[3].xyz - (bk_who == 1 ? vec3(piece_at.xy, 0.0) : vec3(0.0)) : vec3(inst.a * 57.0)
 bool bk_has(float bits, int b) { return (int(bits + 0.5) & b) != 0; }
 
 // the shape of its bevel, across a side it is welded on: flat, then the bevel
@@ -57,29 +69,59 @@ vec2 bk_prof(vec2 a) {
 	vec2 d = a - o;
 	return vec2(o) + normalize(d + 0.0001) * (join.x - o) * 0.75;
 }
-// a welded side has no bevel and no gap: its corners are pulled out to where the next block begins
+// a welded side has no bevel and no gap: its corners are pulled out to where the next block begins. A side
+// that is just melting into its neighbour gets there in a moment, with a wobble; a cut one ends in a flat
+// face, sawn through; one of a body that is being pulled apart is drawn out into a neck.
 vec3 block_join(vec3 v, inout vec3 n) {
-	if (join.x <= 0.0 || bk.y < 0.5) return v;
-	vec3 a = abs(v), s = sign(v);
-	bool wx = bk_has(bk.y, v.x > 0.0 ? 8 : 4), wy = bk_has(bk.y, v.y > 0.0 ? 1 : 2);
+	if (join.x <= 0.0) return v;
+	int sx = v.x > 0.0 ? 8 : 4, sy = v.y > 0.0 ? 1 : 2;
+	bool cy = bk_cut > 0.5 && bk_has(bk_cut, sy);
+	if (bk.y < 0.5 && !cy) return v;
+	vec3 a = abs(v), s = sign(v), nn = n, was = v;
+	bool wx = bk_has(bk.y, sx), wy = bk_has(bk.y, sy) || cy;
 	bool x = wx && a.x >= join.y - 0.002, y = wy && a.y >= join.y - 0.002;
 	if (x && y) {
 		a.z = a.z > join.y - 0.002 ? join.x : a.z;
 		a.xy = vec2(0.5);
-		if (abs(n.z) > 0.2) n = vec3(0.0, 0.0, sign(n.z));
+		if (abs(n.z) > 0.2) nn = vec3(0.0, 0.0, sign(n.z));
 	} else if (x) {
 		a.yz = bk_prof(a.yz);
 		a.x = 0.5;
-		if (length(n.yz) > 0.3) n = normalize(vec3(0.0, n.yz));
+		if (length(n.yz) > 0.3) nn = normalize(vec3(0.0, n.yz));
 	} else if (y) {
 		a.xz = bk_prof(a.xz);
 		a.y = 0.5;
-		if (length(n.xz) > 0.3) n = normalize(vec3(n.x, 0.0, n.z));
+		if (length(n.xz) > 0.3) nn = normalize(vec3(n.x, 0.0, n.z));
 	}
 	// the face's panel runs on through the weld
 	if (!x && wx && a.x >= join.z - 0.002 && a.z > 0.2) a.x = 0.5;
 	if (!y && wy && a.y >= join.z - 0.002 && a.z > 0.2) a.y = 0.5;
-	return s * a;
+	vec3 to = s * a;
+	if (cy) {
+		if (way == 0) {                                    // a neck
+			float k = bk2.w * smoothstep(0.0, 0.5, a.y);
+			to.y += s.y * k * 0.42;
+			to.xz *= 1.0 - 0.55 * k;
+		} else to.y = s.y * min(abs(to.y), 0.488);         // (a saw's width)
+	}
+	if (bk2.z > 0.5) {
+		bool mx = x && bk_has(bk2.z, sx), my = y && bk_has(bk2.z, sy);
+		if (mx || my) {
+			float k = bk2.w;
+			float f = 1.0 - exp(-k * 5.0) * cos(k * 9.0);
+			to = mix(was, to, vec3(f));
+			nn = normalize(mix(n, nn, clamp(f, 0.0, 1.0)));
+		}
+	}
+	n = nn;
+	return to;
+}
+// what lies on a block's sides goes where the side goes: nothing of it between two that are one
+vec3 block_top(vec3 v) {
+	if (join.x <= 0.0 || bk.y < 0.5) return v;
+	vec3 a = abs(v);
+	if (a.z >= max(a.x, a.y)) return v;
+	return bk_has(bk.y, a.x > a.y ? (v.x > 0.0 ? 8 : 4) : (v.y > 0.0 ? 1 : 2)) ? vec3(0.0) : v;
 }
 // a theme that moves its blocks' corners about leaves the welded ones where they meet
 vec3 block_weld(vec3 v, vec3 op) {
@@ -197,6 +239,30 @@ float block_edge(vec3 p) {
 	return a.x + a.y + a.z - mx - mn;
 }
 
+// how a block sees the body it is part of. The same place, but 0 across every side it is welded on: what
+// is drawn from this (a rim, a bevel, a shade) is drawn round the whole body, not round each block
+vec3 block_in(vec3 p) {
+	if (bk.y < 0.5) return p;
+	bool x = bk_has(bk.y, p.x > 0.0 ? 8 : 4), y = bk_has(bk.y, p.y > 0.0 ? 1 : 2);
+	if (x && y) {
+		bool full = bk_has(bk2.x, (p.y > 0.0 ? 1 : 4) * (p.x > 0.0 ? 2 : 1));
+		float q = full ? 0.0 : min(abs(p.x), abs(p.y));
+		return vec3(sign(p.xy) * q, p.z);
+	}
+	return vec3(x ? 0.0 : p.x, y ? 0.0 : p.y, p.z);
+}
+// how far from the line that runs through the middles of a body's blocks
+float block_spine(vec2 p) {
+	float d = length(p);
+	if (bk_has(bk.y, p.x > 0.0 ? 8 : 4)) d = min(d, abs(p.y));
+	if (bk_has(bk.y, p.y > 0.0 ? 1 : 2)) d = min(d, abs(p.x));
+	return d;
+}
+// its own number, where a pattern starts from: one of a body starts where the rest do
+float block_own(float sd) { return bk.y > 0.5 ? 0.0 : sd; }
+// one block of a body (nearly always just one): where a thing is drawn that a piece has one of
+bool block_first() { return !bk_has(bk.y, 4) && !bk_has(bk.y, 2); }
+
 // last of all, over the theme's own look
 void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
 	if (raw_inst > 0.5) return;
@@ -206,8 +272,6 @@ void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
 	bool wx = bk_has(bk.y, p.x > 0.0 ? 8 : 4), wy = bk_has(bk.y, p.y > 0.0 ? 1 : 2);
 	float front = step(0.5, n.z);
 	float dark = max(ox && !wx ? a.x * a.x : 0.0, oy && !wy ? a.y * a.y : 0.0) * crev * front;
-	vec2 ln = smoothstep(vec2(0.468), vec2(0.497), abs(p.xy));
-	dark = max(dark, max(wx ? ln.x : 0.0, wy ? ln.y : 0.0) * weld_line * step(0.5, abs(n.z)));
 	float m = 1.0 - dark;
 	float d = bk.z * sink.a;
 	alb *= m * (1.0 - d);
@@ -215,8 +279,23 @@ void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
 	emi += sink.rgb * d;
 	if (!bk_has(bk.x, 1) && bk.x > 0.5) emi += all * top_lip * (n.y > 0.5 ? 1.6 : smoothstep(0.05, 0.5, p.y) * front);     // the open top, in the light
 	emi += (all * 0.9 + 0.012) * bk_light.rgb;
+	if (bk2.z > 0.5) {                         // where two are melting into one: a seam of light that closes
+		float k = bk2.w;
+		float q = max(bk_has(bk2.z, p.x > 0.0 ? 8 : 4) ? abs(p.x) : 0.0, bk_has(bk2.z, p.y > 0.0 ? 1 : 2) ? abs(p.y) : 0.0);
+		vec3 c = mix(pals[bk_kind] * 1.6 + 0.35, fuse_col.rgb, fuse_col.a);
+		emi += c * smoothstep(0.5 - 0.42 * (1.0 - k) - 0.03, 0.5, q) * (1.0 - k) * (1.0 - k) * 1.5;
+	}
+	bool cut_ = way == 1 && bk_cut > 0.5 && bk_has(bk_cut, p.y > 0.0 ? 1 : 2);
+	if (cut_) {                                // what it is made of, where the saw went through
+		float jag = 0.012 * sin(p.x * 61.0) + 0.010 * sin(p.x * 23.0);
+		float raw = max(step(0.7, abs(n.y)), smoothstep(0.405 + jag, 0.425 + jag, abs(p.y)) * front);
+		vec3 c = die_in * mix(vec3(1.0), pals[bk_kind], 0.55) * (0.80 + 0.25 * step(0.5, fract(p.x * 13.0 + p.z * 5.0)));
+		alb = mix(alb, c * 0.75, raw * 0.85);
+		emi = mix(emi, c * 0.22, raw * 0.85);
+	}
 	if (bk.w > 0.002) {                        // hot, and cooling
 		float h = bk.w * hot_col.a;
+		if (bk_cut > 0.5) h *= cut_ ? smoothstep(-0.2, 0.5, abs(p.y)) : 0.0;
 		float r = smoothstep(0.30, 1.0, max(abs(p.x), abs(p.y)) * 2.0);      // hottest at its edges and in the cracks; what it is made of still shows
 		float tone = 0.55 + 0.9 * clamp(dot(all, vec3(0.4)), 0.0, 1.0);
 		emi = emi * (1.0 - 0.6 * h) + (hot_col.rgb * h * (0.42 + 0.70 * r) + mix(hot_col.rgb, vec3(1.0, 0.8, 0.4), 0.5) * h * h * h * 0.75 * r * r) * tone;

@@ -30,11 +30,12 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 p = fp * 2.0;
 	float r = length(p), an = atan(p.y, p.x);
-	float T = TIME * (1.2 + 0.7 * heat) + sd;
+	float T = clock * 1.2 + heat_t * 0.7 + block_own(sd);
 	// where it probably is: each an orbital of its own
 	float ps = 0.0;
 	if (kind == 0) ps = cos(an) * cos(an) * r * r * 5.0 * exp(-r * 2.6);
@@ -54,7 +55,7 @@ void fragment() {
 	k += mix(col, vec3(1.0), 0.55) * dots * 0.42;
 	float lv = abs(fract(ps * 4.0 - T * 0.25) - 0.5);
 	k += col * smoothstep(0.10, 0.02, lv) * 0.28 * step(0.08, ps);
-	float m = max(abs(p.x), abs(p.y));
+	float m = max(abs(fq.x), abs(fq.y)) * 2.0;
 	float dash = step(0.35, fract((abs(p.x) > abs(p.y) ? p.y : p.x) * 3.0 + T * 0.4 + 0.5));
 	k += mix(col, vec3(1.0), 0.3) * smoothstep(0.86, 0.90, m) * mix(0.35, 0.95, dash);
 	k *= abs(on.z) > 0.5 ? 1.0 : 0.6;
@@ -62,8 +63,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

@@ -36,7 +36,7 @@ void fragment() {
 	float m = max(abs(p.x), abs(p.y));
 	float scr = smoothstep(0.80, 0.77, length(pow(abs(p), vec2(6.0))) );
 	vec2 s = p * 0.62;
-	float T = TIME * (1.0 + 0.6 * heat);
+	float T = clock + heat_t * 0.6;
 	float v = 0.0;
 	if (kind == 0) v = step(0.5, fract(s.x * 4.0 + T));                              // bars going by
 	else if (kind == 1) v = step(0.5, fract(length(s) * 4.0 - T));                    // rings
@@ -48,7 +48,7 @@ void fragment() {
 	vec3 k = mix(col * 0.30, mix(col, vec3(1.0), 0.25), v);
 	k *= 0.86 + 0.14 * step(0.5, fract(p.y * 9.0));
 	k += col * 0.35 * exp(-dot(p - vec2(-0.5, 0.5), p - vec2(-0.5, 0.5)) * 3.0);
-	float roll = smoothstep(0.12, 0.0, abs(fract(TIME * 0.4 + inst.a) * 2.6 - 1.3 - p.y));
+	float roll = smoothstep(0.12, 0.0, abs(fract(clock * 0.4 + inst.a) * 2.6 - 1.3 - p.y));
 	k += roll * 0.10;
 	vec3 shell = mix(col * 0.85, vec3(0.05), smoothstep(0.80, 1.0, m) * 0.35);
 	ALB = mix(shell * 0.7, vec3(0.01), scr);
@@ -57,8 +57,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

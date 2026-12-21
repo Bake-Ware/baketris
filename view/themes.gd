@@ -17,6 +17,23 @@ const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"GLITCH", "E-INK", "CARDS", "QUANTUM", "CHAT",
 	"MEMES", "POPCORN", "CHRISTMAS", "HALLOWEEN", "NEW YEAR",
 	"LUNAR NEW YEAR", "SUMMER", "WITCHCRAFT", "HOLOGRAM", "SCRIBBLES"]
+# how blocks of a colour that touch are joined (Joins): F they melt into one body, P each piece is one
+# solid thing and stays apart from its neighbours, C every block by itself
+const JOIN := [P, P, F, F, C, P,          # GARAGE NEON FORGE GLACIER VOXEL TUBE TOYBOX
+	F, P, P, F, P, P, C,                  # ABYSS PAPER CLOCKWORK CIRCUIT TEMPLE BAKERY COSMOS
+	P, C, C, F, C, P, P,                  # STORM PINBALL HIVE GARDEN DISCO CATHEDRAL DESERT
+	C, C, C, P, C,                        # 8-BIT 16-BIT 32-BIT 64-BIT DOT LCD
+	C, C, P, F, P,                        # TERMINAL NIXIE COMIC CLAY STUDS
+	P, P, P, P, P,                        # KAIJU RETROWAVE DESKTOP TOON SQUIGGLE
+	P, P, F, C, F,                        # INVENTOR VIDEO HOUR FUZZY MARBLES BLACK SUN
+	F, F, P, F, C,                        # OILS FRACTAL PLANCK AMOEBA JEWELS
+	F, P, F, P, P,                        # ZOMBIES PREHISTORY ALIEN WORLD METROPOLIS CYBERPUNK
+	C, C, C, F, P,                        # GLITCH E-INK CARDS QUANTUM CHAT
+	C, C, P, C, P,                        # MEMES POPCORN CHRISTMAS HALLOWEEN NEW YEAR
+	P, P, F, P, P]                        # LUNAR NEW YEAR SUMMER WITCHCRAFT HOLOGRAM SCRIBBLES
+const F := Joins.FUSE
+const P := Joins.PIECE
+const C := Joins.CELLS
 # the picker's groups: new ones at the end only (settings keep the number)
 const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS"]
 const GROUP := [3, 5, 2, 2, 0, 7,
@@ -690,7 +707,7 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 		cat_m.set_shader_parameter("duck", st.duck)
 		cat_m.set_shader_parameter("blink", maxf(st.blink, 0.35 * (1.0 - World.danger) * smoothstep(0.0, 1.0, sin(time * 0.21))))
 		cat_m.set_shader_parameter("perk", maxf(World.danger, minf(heat * 0.4, 1.0)))
-		cat_m.set_shader_parameter("tail", time * (1.1 + 1.6 * World.danger) + sin(time * 0.7)))
+		cat_m.set_shader_parameter("tail", time * 1.1 + World.danger_t * 1.6 + sin(time * 0.7)))
 	out.well = {"base": Color(0.03, 0.026, 0.022, 0.93), "line": Color("4a4034"), "style": 0, "line_w": 0.028}
 	out.frame = {"base": Color("4a3a1c"), "glow": Color("ff9a2a"), "metal": 0.75, "rough": 0.45, "lit": 0.06}
 
@@ -728,10 +745,10 @@ static func _neon(root: Node3D, env: Environment, out: Dictionary) -> void:
 		_mesh(rings, tm, shader_mat("glow", {"col": c2, "power": 0.55, "beat_k": 0.8, "heat_k": 0.5}), Vector3(0, 0, -k * 2.0), Vector3(PI / 2, 0, 0))
 	_motes(root, 260, {"col": Color("ff5fc0"), "col2": Color("4fc8ff"), "size": 0.09, "power": 0.9, "drift": Vector3(0, 0.8, 0.4), "sway": 0.2, "square": true})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		rings.rotation.z = time * 0.1 * (1 + heat)
+		rings.rotation.z = (time + World.heat_t) * 0.1
 		var i := 0
 		for r: Node3D in rings.get_children():
-			r.rotation.x = PI / 2 + sin(time * (0.4 + heat * 0.25) + i * 0.7) * (0.12 + heat * 0.14)
+			r.rotation.x = PI / 2 + sin((time * 0.4 + World.heat_t * 0.25) + i * 0.7) * (0.12 + heat * 0.14)
 			r.scale = Vector3.ONE * (1.0 + 0.03 * beat * (1 + heat))
 			i += 1)
 	out.well = {"base": Color(0.012, 0.008, 0.035, 0.84), "line": Color("2a3aa8"), "style": 0, "line_w": 0.03}
@@ -898,11 +915,11 @@ static func _toybox(root: Node3D, env: Environment, out: Dictionary) -> void:
 		_mesh(mob, sh, _std(pal[k], 0, 0.45), Vector3(cos(a) * 17, -2.0 - (k % 2) * 2.0, sin(a) * 6), Vector3(0.4, a, 0), Vector3.ONE * 0.65)
 	_motes(root, 120, {"col": Color("fff6d8"), "col2": Color("ffd0a0"), "size": 0.12, "power": 0.20, "drift": Vector3(0.1, 0.25, 0.0), "sway": 1.2})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		mob.rotation.y = time * (0.12 + heat * 0.22)
+		mob.rotation.y = (time * 0.12 + World.heat_t * 0.22)
 		sun.light_energy = 1.35 + 0.08 * heat * beat
 		var i := 0
 		for c: Node3D in toys.get_children():
-			var hop := absf(sin(time * (2.0 + heat) + i * 1.3)) * heat * 0.35
+			var hop := absf(sin((time * 2.0 + World.heat_t) + i * 1.3)) * heat * 0.35
 			c.position.y = float(c.get_meta("y")) + hop
 			c.scale = Vector3(1 + 0.03 * heat * beat, 1 - 0.05 * heat * beat, 1 + 0.03 * heat * beat)
 			i += 1)

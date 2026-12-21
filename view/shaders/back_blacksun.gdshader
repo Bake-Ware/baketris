@@ -8,7 +8,7 @@ void fragment() {
 	// a sky too blue, going wrong toward the sun
 	vec2 s = q - vec2(1.14, 0.42);
 	float r = length(s), an = atan(s.y, s.x);
-	float T = TIME * (0.25 + 0.2 * heat);
+	float T = clock * 0.25 + heat_t * 0.2;
 	float sw = an + 0.9 / (r + 0.35) + T * 0.2;
 	float cl = ifbm(vec2(sw * 1.6, r * 3.0 - T * 0.3) + 5.0);
 	c = mix(vec3(1.0, 0.52, 0.22), vec3(0.10, 0.36, 0.78), smoothstep(0.15, 1.15, r + (cl - 0.5) * 0.35));

@@ -8,6 +8,7 @@ const FOV := 50.0
 const CAM_D := 24.4
 const CAM_Y := 10.5
 const MORPH_T := 1.3                # s: one theme into the next, in play
+const CLOCK_MAX := 3600.0          # s: how old the scenery's clock gets before the next theme starts it anew
 const MORPH_QUICK := 0.45           # ... under the wizard's cursor
 const TAKES := [4, 6, 4, 7, 1, 7, 0, 5, 7, 1, 4, 0, 0, 3, 2, 1, 5, 2, 7, 4]      # how each of the first twenty comes (morph.gdshader's kinds)
 const DIVE := 0.12                  # s the smash takes to the floor
@@ -65,6 +66,8 @@ const GL_A_FRAME := 2                   # drawn there a frame (each new program 
 var gl_vp: SubViewport                  # Compatibility: a theme drawn once for real while it warms, small and unseen,
 var gl_cam: Camera3D                    # so its programs are compiled then and not as it first shows
 var time := 0.0
+var clock := 0.0                    # the scenery's and the blocks' own time (the shaders' "clock"): it holds its
+                                    # breath before a blast, and starts again with a theme when it is an hour old
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
 var beat := 0.0                     # set by main from the music
@@ -169,6 +172,8 @@ var lurch_v := Vector3.ZERO
 var cracks_cb := Callable()         # (screen place) a block hit the glass
 var dive := {}
 var last_grid := PackedByteArray()
+var joins := Joins.new()           # which piece each block came with, what has just met what
+var way := Joins.PIECE             # how this theme joins them (Themes.JOIN)
 var dirty := true
 var pvis := Vector2.ZERO            # where the piece is drawn
 var plast := -2
@@ -470,8 +475,11 @@ func _assemble(t: int) -> Dictionary:
 	b.pale = pale
 	var sink := wb.srgb_to_linear() * (0.35 if pale < 0.5 else 0.5)
 	var par := {"sink": Vector4(sink.r, sink.g, sink.b, 0.30 if pale < 0.5 else 0.16)}
-	if b.mesh.has_meta("join") and not b.data.get("no_weld", false):
+	if b.mesh.has_meta("join") and Themes.JOIN[t] != Joins.CELLS:
 		par["join"] = b.mesh.get_meta("join")
+	par["way"] = Themes.JOIN[t]
+	var inside := Color(Clears.of(t)["in"]).srgb_to_linear()
+	par["die_in"] = Vector3(inside.r, inside.g, inside.b)
 	par.merge(b.data.get("block_params", {}), true)
 	for k: String in par:
 		for m: ShaderMaterial in [b.stack, b.piece, b.mini]:
@@ -481,15 +489,16 @@ func _assemble(t: int) -> Dictionary:
 		m.set_shader_parameter("hot_col", b.data.get("hot_col", Vector4(heat_c.r, heat_c.g, heat_c.b, 1.0)))
 	if not par.has("join"):
 		b.stack.set_shader_parameter("crev", b.data.get("crev", 0.22))
+	b.piece.set_shader_parameter("bk_who", 1)
+	b.mini.set_shader_parameter("bk_who", 2)
 	b.piece.set_shader_parameter("crev", 0.0)
 	b.mini.set_shader_parameter("crev", 0.0)
 	b.mini.set_shader_parameter("lights", 0.3)
 	b.ghost = Themes.shader_mat("ghost", {"light": pale, "ink": b.data.get("ghost_ink", Vector4.ZERO), "pals": b.stack.get_shader_parameter("pals")})
 	# the cleared blocks: the same, going
-	var way: Dictionary = Clears.of(t)
+	var goes: Dictionary = Clears.of(t)
 	b.gone = b.stack.duplicate()
-	var inside := Color(way["in"]).srgb_to_linear()
-	for q: Array in [["dying", 1.0], ["die_how", way.how], ["die_a", way.a], ["die_b", way.b], ["die_in", Vector3(inside.r, inside.g, inside.b)], ["join", Vector3.ZERO], ["crev", 0.0], ["top_lip", 0.0]]:
+	for q: Array in [["dying", 1.0], ["die_how", goes.how], ["die_a", goes.a], ["die_b", goes.b], ["join", Vector3.ZERO], ["crev", 0.0], ["top_lip", 0.0]]:
 		b.gone.set_shader_parameter(q[0], q[1])
 	b.gone_mesh = Clears.mesh(t, b.mesh)
 	var fx: Dictionary = Themes.fx(t)
@@ -784,6 +793,10 @@ func set_theme(t: int, warm := false) -> void:
 
 func _wear(t: int) -> void:
 	theme = t
+	if clock > CLOCK_MAX:                          # nobody sees it jump: everything is another theme's now
+		clock = fmod(clock, 60.0) + 60.0
+		World.heat_t = fmod(World.heat_t, 60.0)
+		World.danger_t = 0.0
 	var b: Dictionary = built[t]
 	b.used = Engine.get_process_frames()
 	fx_now = b.fx
@@ -796,6 +809,7 @@ func _wear(t: int) -> void:
 	for c in pal_ui:
 		pal.append(c.srgb_to_linear())
 	tdata = b.data
+	way = Themes.JOIN[t]
 	if tdata.get("hist", 0.0) > 0.0:
 		(tdata.pass as ShaderMaterial).set_shader_parameter("hist", hist.get_texture())
 	we.environment = tdata.env
@@ -1045,11 +1059,17 @@ func update(dt: float, playing: bool) -> void:
 	heat_s = lerpf(heat_s, float(ses.heat if heat_over < 0 else heat_over), 1.0 - exp(-dt * 4.0))
 	var arm := ses.armed() if heat_over < 0 else armed_over
 	armed_s = move_toward(armed_s, 1.0 if arm else 0.0, dt * 4.0)
+	var cdt := dt * (1.0 - 0.94 * World.hush)
+	clock += cdt
+	World.heat_t += heat_s * cdt
+	World.danger_t += World.danger * cdt
+	RenderingServer.global_shader_parameter_set("clock", clock)
+	RenderingServer.global_shader_parameter_set("heat_t", World.heat_t)
 	RenderingServer.global_shader_parameter_set("heat", heat_s)
 	RenderingServer.global_shader_parameter_set("beat", beat)
 	RenderingServer.global_shader_parameter_set("armed", armed_s)
 	for f: Callable in tdata.tick:
-		f.call(time, heat_s, beat)
+		f.call(clock, heat_s, beat)
 	if table_draw == null:
 		meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
 	for k in panels.size():                 # (on its side what is left of the well is under the menus; the score's is a person's game's)
@@ -1140,7 +1160,8 @@ func _stack(dt: float) -> void:
 	if row_t > 0:
 		row_t = maxf(0.0, row_t - dt)
 		dirty = true
-	var changed := dirty or g != last_grid
+	var moving := joins.step(dt)
+	var changed := dirty or moving or g != last_grid
 	if not (changed or flying or not dive.is_empty() or morph_from >= 0):
 		return
 	dirty = flying or row_t > 0 or not dive.is_empty()
@@ -1183,7 +1204,8 @@ func _stack(dt: float) -> void:
 			fall = row_off.duplicate()
 			for r in fall.size():
 				fall[r] *= f
-		bb.grid(g, Vector3.ZERO, 1.0, fall, hide, field)
+		joins.sync(g)
+		bb.grid(g, Vector3.ZERO, 1.0, fall, hide, field, joins, way)
 		if changed:
 			last_grid = g.duplicate()
 			_heights(g)
@@ -1207,9 +1229,10 @@ static func _square(b: Basis) -> Quaternion:
 func _cells(bb: BlockBuf, t: int, r: int, at: Vector3, scl: float, dim := 1.0, basis := Basis()) -> void:
 	var cl: PackedInt32Array = Rules.CELLS[t][r]
 	var w: Array = WELD[t][r]
+	var bits := 15 if way == Joins.CELLS else 255
 	var b := basis if scl == 1.0 else basis.scaled(Vector3.ONE * scl)
 	for k in range(0, 8, 2):
-		bb.add(Transform3D(b, at + b * Vector3(cl[k], -cl[k + 1], 0)), t, dim, fmod(t * 0.31 + k * 0.17, 1.0), w[0][k >> 1], 0.0, w[1][k >> 1])
+		bb.add(Transform3D(b, at + b * Vector3(cl[k], -cl[k + 1], 0)), t, dim, fmod(t * 0.31 + k * 0.17, 1.0), w[0][k >> 1] & bits, 0.0, w[1][k >> 1])
 
 
 ## A held piece's outline: the ghost's (the theme's own), the whole piece a size bigger, behind the
@@ -1658,6 +1681,8 @@ func _on_locked(i: Dictionary) -> void:
 		if i.pc:
 			_all_clear()
 		return
+	if table_draw == null:
+		joins.sync(ses.game.grid, rows, i.colors)
 	# what is above hangs, then drops
 	var old := 0
 	var w := 0
@@ -1673,8 +1698,8 @@ func _on_locked(i: Dictionary) -> void:
 	row_t = 0.26
 	dirty = true
 	var big := cleared >= 4
-	var way := Clears.of(theme)
-	var per := maxi(1, roundi((3 + mini(cleared, 4)) * float(way.extra)))
+	var goes := Clears.of(theme)
+	var per := maxi(1, roundi((3 + mini(cleared, 4)) * float(goes.extra)))
 	if rows.size() > 6:
 		per = 1
 	var mid := 0.0
@@ -1690,8 +1715,8 @@ func _on_locked(i: Dictionary) -> void:
 			_go(at, cols[c] - 1, fmod((r * 10 + c) * 0.377, 1.0), hold_ + absf(c - from) * 0.010, 7 if big else 0)
 			if not big:
 				_shatter(at, cols[c] - 1, per, 1, 11.0, Vector3((c - 4.5) * 1.2, (r + 0.5 - mid) * 3.0 + 3.5, 3.0))
-				if way.dust > 0.0 and c % 2 == k % 2:
-					_puff(at + Vector3(0, 0, 0.4), Vector3((c - 4.5) * 0.4, 0.8, 1.5), 1.3 + rng.randf() * 0.8, 0.5 + rng.randf() * 0.35, 0.28 * float(way.dust))
+				if goes.dust > 0.0 and c % 2 == k % 2:
+					_puff(at + Vector3(0, 0, 0.4), Vector3((c - 4.5) * 0.4, 0.8, 1.5), 1.3 + rng.randf() * 0.8, 0.5 + rng.randf() * 0.35, 0.28 * float(goes.dust))
 		if k < 8 and not big:
 			_bar(r, Color.WHITE.lerp(Color(fx_now.spark), 0.4), 0.25)
 	var at := Vector3(0, mid, 0)
@@ -1837,6 +1862,8 @@ func _on_blast(kind: int, chain: int, centre: Vector2) -> void:
 		for k in 70:
 			_emit(sparks, Vector3(rng.randf_range(-5, 5), rng.randf_range(0, 20), 0), Vector3((rng.randf() - 0.5) * 5, 2 + rng.randf() * 6, rng.randf() * 4), 0.16, 1.0, Themes.ui(theme, "accent"))
 		return
+	if table_draw == null:
+		joins.scatter()
 	vis = []
 	heats = PackedFloat32Array()                      # the nearer the blast, the hotter it starts
 	if table_draw == null:
@@ -1861,11 +1888,11 @@ func _on_blast(kind: int, chain: int, centre: Vector2) -> void:
 ## A row the landing has filled goes, with the rest still in the air.
 func _on_landing_row(i: Dictionary) -> void:
 	var r: int = i.row
-	var way := Clears.of(theme)
+	var goes := Clears.of(theme)
 	for c in Rules.W:
 		var at := Vector3(c - 4.5, r + 0.5, 0)
 		_go(at, i.colors[c] - 1, fmod((r * 10 + c) * 0.377, 1.0))
-		_shatter(at, i.colors[c] - 1, 1, 1, 12.0 * float(way.extra), Vector3((c - 4.5) * 1.4, 3.5, 5.0))
+		_shatter(at, i.colors[c] - 1, 1, 1, 12.0 * float(goes.extra), Vector3((c - 4.5) * 1.4, 3.5, 5.0))
 	_bar(r, Color.WHITE.lerp(Color(fx_now.spark), 0.5), 0.28)
 	add_trauma(0.16)
 	kick_v += Vector3(0, -5.0, -3.0) * shake_m
@@ -1938,6 +1965,7 @@ func reset_fx() -> void:
 	lurch = Vector3.ZERO
 	lurch_v = Vector3.ZERO
 	row_t = 0.0
+	joins.reset()
 	trauma = 0.0
 	boom_in = 0.0
 	boom_e = 0.0

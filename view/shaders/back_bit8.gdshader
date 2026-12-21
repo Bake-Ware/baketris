@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = floor(TIME * (6.0 + heat * 6.0)) / 6.0;      // it all moves in steps
+	float T = floor((clock * 6.0 + heat_t * 6.0)) / 6.0;      // it all moves in steps
 	vec2 g = floor(q * 80.0);                              // pixels
 	float y = g.y / 80.0, x = g.x;
 	float b = floor((y + 0.2) * 7.0);

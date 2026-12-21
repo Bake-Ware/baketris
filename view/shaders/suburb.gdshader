@@ -13,7 +13,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	op = VERTEX;
 	float y = max(w.y + 3.0, 0.0);
-	float T = TIME * (0.7 + 0.4 * heat);
+	float T = clock * 0.7 + heat_t * 0.4;
 	w.x -= (w.x - 14.0) * y * 0.012 * lean * (1.0 + 0.35 * heat);
 	w.x += sin(w.y * 0.5 + w.z * 0.3 + T) * 0.05 * y * lean * (0.6 + 0.5 * heat);
 	w.y += sin(w.x * 0.45 + T * 0.8 + w.z * 0.2) * (0.16 + 0.12 * heat + 0.12 * beat * heat * 0.4) * lean;

@@ -1,6 +1,10 @@
 global uniform float heat;    // the energy: 0..3, smoothed
 global uniform float beat;    // 1 on the beat, falling
 global uniform float armed;   // the smash is armed: 0..1
+global uniform float clock;   // the world's clock, seconds: TIME's place, everywhere (it does not roll over in sight)
+global uniform float heat_t;  // heat, summed over that clock. A speed that follows the energy is
+                              // clock * a + heat_t * b, never clock * (a + b * heat): that would move the
+                              // whole past along with it, and the scenery would race (tests/test_clock.gd)
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 345.45));

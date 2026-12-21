@@ -19,7 +19,7 @@ void vertex() {
 	kind = bk_kind;
 
 	float row_ = floor((MODEL_MATRIX[3].y + VERTEX.y) * 3.0);
-	float t_ = floor(TIME * 9.0);
+	float t_ = floor(clock * 9.0);
 	VERTEX.x += (ihash(vec2(row_, t_)) - 0.5) * 0.10 * step(0.965 - 0.02 * heat, ihash(vec2(row_ + 7.0, t_)));
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
 	VERTEX = block_die(morph_shape(block_weld(VERTEX, op), MODEL_MATRIX[3].xyz), bn, CUSTOM0, inst.a, MODEL_MATRIX[3].xyz);
@@ -33,12 +33,13 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec3 n = normalize(NORMAL), vd = normalize(VIEW);
 	vec2 p = fp * 2.0;
-	float m = max(abs(p.x), abs(p.y));
-	float T = TIME * (1.0 + 0.5 * heat);
+	float m = max(abs(fq.x), abs(fq.y)) * 2.0;
+	float T = clock + heat_t * 0.5;
 	vec3 wp = MODEL_MATRIX[3].xyz;
 	float yy = wp.y + fp.y;
 	float scan = 0.70 + 0.30 * step(0.42, fract(yy * 9.0 - T * 0.7));
@@ -76,8 +77,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

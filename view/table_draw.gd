@@ -19,6 +19,7 @@ var plast: Array[int] = []
 var streaks: Array = []            # [node, t, dur]
 var mp_shake := 0.45
 var fields: Array[WellField] = []  # each stack, as the wall behind it sees it
+var joins: Array[Joins] = []       # each stack's pieces
 var drew_air := false
 static var NO_FALL := PackedFloat32Array()
 
@@ -59,6 +60,7 @@ func _init(view: BoardView, t: Table) -> void:
 		pvis.append(Vector2.ZERO)
 		plast.append(-2)
 		fields.append(WellField.new())
+		joins.append(Joins.new())
 	for k in 8:
 		var q := QuadMesh.new()
 		q.size = Vector2(1, 0.7)
@@ -210,13 +212,17 @@ func _draw(dt: float) -> void:
 		for f in fields:
 			f.colors(v.pal_ui)
 	last_theme = v.theme
+	for j in joins:
+		if j.step(dt):
+			same = false
 	if same:
 		bb.n = n_still
 	else:
 		bb.n = 0
 		last_grids = table.seats.map(func(s: Seat) -> Array: return [s.game.grid.duplicate(), s.out])
 		for s in table.seats:
-			bb.grid(s.game.grid, origins[s.index], 0.35 if s.out else 1.0, NO_FALL, {}, fields[s.index])
+			joins[s.index].sync(s.game.grid, [], [], table.blast.used > 0)
+			bb.grid(s.game.grid, origins[s.index], 0.35 if s.out else 1.0, NO_FALL, {}, fields[s.index], joins[s.index], v.way)
 	n_still = bb.n
 	for s in table.seats:
 		var w := _well_of(s.index)
@@ -301,9 +307,14 @@ func _at(s: Seat, f: Callable) -> void:
 
 func _listen(s: Seat) -> void:
 	s.hard_dropped.connect(func(t: int, r: int, x: int, a: int, b: int) -> void: _at(s, func() -> void: v._on_hard(t, r, x, a, b)))
-	s.locked.connect(func(i: Dictionary) -> void: _at(s, func() -> void: v._on_locked(i)))
+	s.locked.connect(func(i: Dictionary) -> void:
+		if i.cleared > 0 and not i.landing:
+			joins[s.index].sync(s.game.grid, i.rows, i.colors)
+		_at(s, func() -> void: v._on_locked(i)))
 	s.blast_started.connect(func(k: int, ch: int, c: Vector2) -> void: _at(s, func() -> void: v._on_blast(k, ch, c)))
-	s.landing_row.connect(func(i: Dictionary) -> void: _at(s, func() -> void: v._on_landing_row(i)))
+	s.landing_row.connect(func(i: Dictionary) -> void:
+		joins[s.index].sync(s.game.grid, [i.row], [i.colors], true)
+		_at(s, func() -> void: v._on_landing_row(i)))
 	s.blast_landed.connect(func(c: int, r: int) -> void: _at(s, func() -> void: v._on_landed(c, r)))
 	s.smashed.connect(func(i: Dictionary) -> void: _at(s, func() -> void: _smash(s, i)))
 	s.overdrive_entered.connect(func(_a: bool) -> void: _at(s, func() -> void: v._ring(Vector3(0, 10, 0), 11.0, 0.7, Color("ff5c3c"))))

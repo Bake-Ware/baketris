@@ -19,7 +19,7 @@ void fragment() {
 	vec2 ab = d * 0.0022 * (1.0 + beat * heat * 0.5) * (1.0 - 0.7 * w);
 	c.r = mix(c.r, textureLod(TEXTURE, uv + ab, 0.0).r, 0.6);
 	c.b = mix(c.b, textureLod(TEXTURE, uv - ab, 0.0).b, 0.6);
-	float ring_ = abs(length(d) - fract(TIME * 0.35) * 1.3);
+	float ring_ = abs(length(d) - fract(clock * 0.35) * 1.3);
 	c += vec3(0.5, 0.1, 0.5) * exp(-ring_ * 40.0) * 0.05 * heat * (1.0 - w);
 	c *= 0.97 + 0.03 * sin(px.y * 2.1);
 	COLOR = vec4(world(c, UV), 1.0);

@@ -35,16 +35,17 @@ void fragment() {
 	vec3 n = normalize(NORMAL), vd = normalize(VIEW);
 	vec2 p = fp * 2.0;
 	vec2 q = p + vd.xy * 0.25;
-	float T = TIME * (0.8 + 0.5 * heat) + sd;
+	float T = clock * 0.8 + heat_t * 0.5 + block_own(sd);
 	// a flask, full of something that will not keep still
 	float fill = 0.42 + 0.06 * sin(p.x * 4.0 + T * 2.0) + 0.04 * sin(p.x * 9.0 - T * 3.0);
-	float liq = smoothstep(fill + 0.03, fill - 0.03, p.y);
-	float sw = ifbm(q * 1.6 + vec2(sin(T * 0.4), -T * 0.35) + ifbm(q * 1.3 + T * 0.2) * 1.4);
+	bool more = bk_has(bk.y, 1);                              // (the flask goes on above: it is full here)
+	float liq = more ? 1.0 : smoothstep(fill + 0.03, fill - 0.03, p.y);
+	float sw = ifbm((q + bk_org.xy * 2.0) * 1.6 + vec2(sin(T * 0.4), -T * 0.35) + ifbm(q * 1.3 + T * 0.2) * 1.4);
 	vec3 k = mix(col * 0.10, col * 0.22, sw);
 	vec3 li = mix(col * 0.36, mix(col, vec3(1.0), 0.28), smoothstep(0.30, 0.75, sw));
 	k = mix(k, li, liq);
-	k += mix(col, vec3(1.0), 0.6) * smoothstep(0.05, 0.0, abs(p.y - fill)) * 0.55;
-	vec2 g = vec2(p.x * 3.2, p.y * 2.6 - T * 0.9);
+	k += mix(col, vec3(1.0), 0.6) * smoothstep(0.05, 0.0, abs(p.y - fill)) * (more ? 0.0 : 0.55);
+	vec2 g = vec2((p.x + bk_org.x * 2.0) * 3.2, (p.y + bk_org.y * 2.0) * 2.6 - clock * 0.9);
 	vec2 gi = floor(g), gf = fract(g) - 0.5;
 	float bb = length(gf - (vec2(ihash(gi), ihash(gi + 3.0)) - 0.5) * 0.5);
 	float br = 0.10 + 0.14 * ihash(gi + 5.0);
@@ -64,15 +65,15 @@ void fragment() {
 	float rim = smoothstep(0.80, 0.98, edge);
 	k += mix(col, vec3(0.85, 0.8, 1.0), 0.35) * rim * 0.62;
 	vec3 rf = reflect(-vd, n);
-	k += vec3(0.9, 0.85, 1.0) * smoothstep(0.04, 0.0, abs(fp.x + 0.33)) * step(abs(fp.y), 0.30) * 0.22 * step(0.6, on.z);
+	k += vec3(0.9, 0.85, 1.0) * smoothstep(0.04, 0.0, abs(fp.x + 0.33)) * step(abs(fp.y), 0.30) * (bk_has(bk.y, 4) ? 0.0 : 0.22) * step(0.6, on.z);
 	k += vec3(1.0) * pow(max(0.0, rf.y), 12.0) * 0.25;
 	ALB = col * 0.02;
 	EMI = k * (0.96 + 0.25 * heat * beat * 0.4) * (abs(on.z) > 0.5 ? 1.0 : 0.7);
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

@@ -40,7 +40,7 @@ void fragment() {
 	// the piece's own columns: where it is going, without having to look for it
 	float over = step(guide.x, p.x) * step(p.x, guide.y) * smoothstep(guide.z - 0.2, guide.z + 0.6, p.y) * step(p.y, piece_at.w) * guide.w;
 	vec3 c = base.rgb + line * l * (0.55 + 0.35 * heat * 0.5 + 0.35 * beat * heat * 0.4) * (1.0 + over * 0.8);
-	c += mix(line, vec3(1.0, 0.25, 0.05), armed) * rise * (0.02 + 0.03 * heat + 0.05 * armed * (0.6 + 0.4 * sin(TIME * 9.0)));
+	c += mix(line, vec3(1.0, 0.25, 0.05), armed) * rise * (0.02 + 0.03 * heat + 0.05 * armed * (0.6 + 0.4 * sin(clock * 9.0)));
 	c = mix(c, c + mix(piece_col.rgb, vec3(dot(piece_col.rgb, vec3(0.33))), 0.45) * mix(0.026, -0.07, pale), over * (1.0 - 0.7 * smoothstep(guide.z, guide.z + 12.0, p.y)));
 	// the stack stands in front of it: its shadow, and its colour thrown back
 	vec2 tx = vec2(12.0, 24.0);
@@ -64,7 +64,7 @@ void fragment() {
 	c = mix(c, mix(vec3(0.012, 0.010, 0.010), base.rgb * 0.42, pale) * grain, burn * 0.86);
 	if (glow_hot > 0.01) {                         // and its cracks still glowing
 		float cr = abs(vnoise(p * 1.7) + 0.5 * vnoise(p * 4.3) - 0.75);
-		c += ember * burn * glow_hot * (0.05 + 0.85 * exp(-cr * cr * 700.0) * (0.6 + 0.4 * vnoise(p * 2.0 + TIME)));
+		c += ember * burn * glow_hot * (0.05 + 0.85 * exp(-cr * cr * 700.0) * (0.6 + 0.4 * vnoise(p * 2.0 + clock)));
 	}
 	// a blast lights it
 	if (boom_at.w > 0.001) {

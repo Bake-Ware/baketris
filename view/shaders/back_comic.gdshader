@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c = vec3(0.0);
-	float T = floor(TIME * 8.0) / 8.0;
+	float T = floor(clock * 8.0) / 8.0;
 	// three panels of one night, with white gutters
 	float sl = q.x + q.y * 0.10;
 	float g1 = -0.62, g2 = 0.62;

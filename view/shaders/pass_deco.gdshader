@@ -24,7 +24,7 @@ void fragment() {
 	float ln = step(abs(d - 9.0), 1.0) + step(abs(d - 14.0), 0.6);
 	vec2 c2 = vec2(max(e.x, 0.0), max(e.y, 0.0));
 	float st = step(abs(max(min(c2.x, 60.0) / 60.0, 0.0) + max(min(c2.y, 60.0) / 60.0, 0.0) - 0.9), 0.02) * step(c2.x, 60.0) * step(c2.y, 60.0);
-	c = mix(c, vec3(0.92, 0.70, 0.32) * (0.8 + 0.4 * sin((uv.x + uv.y) * 6.0 + TIME)), min(ln + st, 1.0) * 0.8);
-	c += (ph(px * 0.9 + floor(TIME * 16.0)) - 0.5) * 0.028 * (1.0 - 0.6 * w);
+	c = mix(c, vec3(0.92, 0.70, 0.32) * (0.8 + 0.4 * sin((uv.x + uv.y) * 6.0 + clock)), min(ln + st, 1.0) * 0.8);
+	c += (ph(px * 0.9 + floor(clock * 16.0)) - 0.5) * 0.028 * (1.0 - 0.6 * w);
 	COLOR = vec4(world(c, UV), 1.0);
 }

@@ -18,7 +18,7 @@ void fragment() {
 	vec2 ct = best * vec2(46.0, 39.8) / R;
 	vec2 of = uv - ct;
 	float str = smoothstep(0.17, 0.40, abs(uv.x - 0.5)) * (1.0 - w);
-	float swell = 0.5 + 0.5 * sin(TIME * 1.5 + ct.x * 20.0 + ct.y * 14.0);
+	float swell = 0.5 + 0.5 * sin(clock * 1.5 + ct.x * 20.0 + ct.y * 14.0);
 	c = textureLod(TEXTURE, uv + of * 0.45 * str * (0.6 + 0.4 * swell), 0.0).rgb;
 	vec2 rd = abs((h - best) * vec2(46.0, 39.8));
 	float hx = max(rd.x, rd.x * 0.5 + rd.y * 0.866);

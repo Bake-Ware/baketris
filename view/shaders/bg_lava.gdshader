@@ -7,7 +7,7 @@ varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = (abs(dir.x) > 0.5 ? wp.xy : wp.xz) * scale;
-	float spd = TIME * (0.25 + heat * 0.22);
+	float spd = clock * 0.25 + heat_t * 0.22;
 	p += (abs(dir.x) > 0.5 ? vec2(0.0, spd * 2.0) : vec2(spd * 0.4, spd));
 	float a = fbm(p + fbm(p * 1.7 + spd * 0.5) * 1.5);
 	float crust = smoothstep(0.42, 0.60 - heat * 0.02, a);

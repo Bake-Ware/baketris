@@ -9,7 +9,7 @@ void fragment() {
 	// every edge grows a little fur
 	float w = in_play(uv, 0.015);
 	vec2 cellp = px / vec2(2.5, 2.5);
-	float an = (pn(px / 46.0) - 0.5) * 5.0 + 1.9 + sin(TIME * 0.8 + px.x * 0.008) * 0.25 * (1.0 + heat * 0.5);
+	float an = (pn(px / 46.0) - 0.5) * 5.0 + 1.9 + sin(clock * 0.8 + px.x * 0.008) * 0.25 * (1.0 + heat * 0.5);
 	float len = (ph(cellp) * 0.75 + 0.25 * ph(floor(px / 9.0))) * 11.0 * (1.0 - w);
 	vec2 d = vec2(cos(an), sin(an)) * len / vec2(1280.0, 800.0);
 	c = textureLod(TEXTURE, uv + d, 0.0).rgb;

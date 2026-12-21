@@ -21,6 +21,6 @@ void fragment() {
 	vec3 gh = textureLod(TEXTURE, uv * vec2(0.985, 0.985) + vec2(0.012, 0.005), 0.0).rgb;
 	c += max(gh - 0.5, 0.0) * vec3(0.10, 0.05, 0.03);
 	c = mix(c, c * vec3(1.06, 0.96, 0.84), 0.6);
-	c += (ph(px + floor(TIME * 24.0) * 17.0) - 0.5) * 0.018;
+	c += (ph(px + floor(clock * 24.0) * 17.0) - 0.5) * 0.018;
 	COLOR = vec4(world(c, UV), 1.0);
 }

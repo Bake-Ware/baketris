@@ -8,7 +8,7 @@ void fragment() {
 	vec3 c;
 	// it is in three places, and they interfere; now and then it is looked at
 	float w = in_play(uv, 0.015);
-	float T = TIME * (1.0 + 0.5 * heat);
+	float T = clock + heat_t * 0.5;
 	float look = smoothstep(0.0, 0.08, fract(T * 0.22)) * smoothstep(1.0, 0.55, fract(T * 0.22));
 	look *= 1.0 - 0.5 * beat * smoothstep(1.0, 3.0, heat);
 	vec2 a = vec2(cos(T * 0.7), sin(T * 0.9)) * 0.010 * look * (1.0 + 0.6 * heat) * (1.0 - w);

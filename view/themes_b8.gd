@@ -68,7 +68,7 @@ static func _meme(root: Node3D, env: Environment, out: Dictionary) -> void:
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in caps.size():
 			var s := 1.0 if i % 2 else -1.0
-			var u := fposmod(i / 8.0 + time * (0.030 + 0.03 * heat), 1.0)
+			var u := fposmod(i / 8.0 + (time * 0.030 + World.heat_t * 0.03), 1.0)
 			var y := lerpf(-9.0, 29.0, u)
 			var x := s * (19.8 + 0.8 * sin(i * 2.0))
 			for j in 2:
@@ -130,13 +130,13 @@ static func _popc(root: Node3D, env: Environment, out: Dictionary) -> void:
 			p[0].visible = go
 			if not go:
 				continue
-			var u := fposmod(time * (0.45 + 0.25 * p[2]) * (1.0 + 0.3 * heat) + p[1], 1.0)
+			var u := fposmod((time + World.heat_t * 0.3) * (0.45 + 0.25 * p[2]) + p[1], 1.0)
 			var b: Node3D = boxes[i % 4]
 			var dir: float = (p[2] - 0.5) * 7.0
 			p[0].position = b.position + Vector3(dir * u, 5.0 * b.scale.y + u * (9.0 + 7.0 * p[3]) - u * u * (14.0 + 8.0 * p[3]), 0.6 + (p[3] - 0.5) * 2.0)
 			p[0].rotation = Vector3(time * 5.0 * p[3], time * 4.0 * p[2], p[1] * 6.0)
 		for i in boxes.size():
-			boxes[i].rotation.z = sin(time * (9.0 + 4.0 * heat) + i) * 0.008 * (1.0 + heat * 1.5))
+			boxes[i].rotation.z = sin((time * 9.0 + World.heat_t * 4.0) + i) * 0.008 * (1.0 + heat * 1.5))
 	out.pass = Kit.m("pass_popc")
 	out.pass_well = true
 	out.take = 7
@@ -186,8 +186,8 @@ static func _xmas(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 460, {"col": Color("ffffff"), "col2": Color("c0d8ff"), "size": 0.10, "power": 0.8, "drift": Vector3(0.4, -1.4, 0.1), "sway": 0.9, "centre": Vector3(0, 10, -3), "box": Vector3(40, 28, 18)})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		warm.light_energy = 1.7 + heat * 0.5 + beat * heat * 0.4
-		man.rotation.z = sin(time * (1.2 + heat)) * (0.02 + 0.05 * heat)
-		man.position.y = -2.3 + absf(sin(time * (2.4 + heat))) * 0.25 * heat)
+		man.rotation.z = sin((time * 1.2 + World.heat_t)) * (0.02 + 0.05 * heat)
+		man.position.y = -2.3 + absf(sin((time * 2.4 + World.heat_t))) * 0.25 * heat)
 	out.pass = Kit.m("pass_xmas")
 	out.pass_well = true
 	out.take = 0
@@ -249,7 +249,7 @@ static func _hallow(root: Node3D, env: Environment, out: Dictionary) -> void:
 			lamps[i].set_meta("o", absf(sin(time * 3.0 + i)) * 0.35 * maxf(0.0, heat - 1.0))
 		for i in ghosts.size():
 			var s := -1.0 if i % 2 else 1.0
-			ghosts[i].position = Vector3(s * (11.0 + (i / 2) * 5.0 + sin(time * 0.4 + i * 2.0) * 3.0), 8.0 + i * 2.6 + sin(time * (0.7 + 0.3 * heat) + i) * 1.3, -8.0 - i)
+			ghosts[i].position = Vector3(s * (11.0 + (i / 2) * 5.0 + sin(time * 0.4 + i * 2.0) * 3.0), 8.0 + i * 2.6 + sin((time * 0.7 + World.heat_t * 0.3) + i) * 1.3, -8.0 - i)
 			ghosts[i].rotation = Vector3(0, sin(time * 0.5 + i) * 0.6, sin(time * 0.9 + i) * 0.2)
 			ghosts[i].scale = Vector3.ONE * (0.9 + 0.08 * heat * beat))
 	out.pass = Kit.m("pass_hallow")
@@ -287,7 +287,7 @@ static func _newy(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._motes(root, 260, {"col": Color("ffe090"), "col2": Color("ff90d0"), "size": 0.08, "power": 1.0, "drift": Vector3(0.0, 0.9, 0.0), "sway": 0.6})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		for i in glow.size():
-			glow[i].position.y += cos(time * (0.8 + 0.3 * heat) + i * 1.7) * 0.006
+			glow[i].position.y += cos((time * 0.8 + World.heat_t * 0.3) + i * 1.7) * 0.006
 			glow[i].rotation.z = sin(time * 0.9 + i) * 0.1
 			glow[i].scale = Vector3.ONE * (1.0 + 0.06 * beat * heat))
 	out.pass = Kit.m("pass_newy")

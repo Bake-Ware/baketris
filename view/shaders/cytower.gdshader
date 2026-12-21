@@ -36,7 +36,7 @@ void fragment() {
 	vec2 px = floor(sg * vec2(7.0, 7.0));
 	float gly = step(0.46, ihash(px + rw * 11.0 + floor(inst.a * 99.0))) * step(0.5, px.x) * step(px.x, 5.5) * step(0.5, px.y) * step(px.y, 5.5);
 	gly = max(gly, step(5.5, px.y) * 0.0);
-	float flick = step(0.08, fract(sin(floor(TIME * 8.0 + inst.a * 50.0) * 7.1) * 91.7));
+	float flick = step(0.08, fract(sin(floor(clock * 8.0 + inst.a * 50.0) * 7.1) * 91.7));
 	k = mix(k, sc_ * (0.08 + 1.0 * gly * flick) * (0.8 + 0.2 * heat * 0.5 + 0.35 * beat * heat * 0.4), in_);
 	float ed = step(0.17, abs(sx)) * step(abs(sx), 0.185) * step(abs(u.y / sc.y - 0.10), 0.27) * has;
 	k += sc_ * ed * 0.8;

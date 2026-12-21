@@ -8,7 +8,7 @@ void fragment() {
 	vec3 c;
 	// a soft pencil over all of it, the page not flat
 	float w = in_play(uv, 0.01);
-	float st = floor(TIME * 5.0);
+	float st = floor(clock * 5.0);
 	vec2 j = (vec2(pn(px / 22.0 + st * 3.0), pn(px / 22.0 + 40.0 + st * 3.0)) - 0.5) * 0.0022 * (1.0 - w) * (1.0 + 0.5 * heat);
 	vec2 u = uv + j;
 	c = textureLod(TEXTURE, u, 0.0).rgb;

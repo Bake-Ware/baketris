@@ -1,4 +1,6 @@
 shader_type sky;
+global uniform float clock;
+global uniform float heat_t;
 global uniform float heat;
 global uniform float beat;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -14,10 +16,10 @@ void sky() {
 	if (d.y > -0.2) {
 		vec2 sp = d.xy / (abs(d.z) + 0.3) * 60.0;
 		float s = h21(floor(sp));
-		col += vec3(0.8, 0.9, 1.0) * step(0.985, s) * smoothstep(0.45, 0.1, length(fract(sp) - 0.5)) * (0.5 + 0.5 * sin(TIME * 2.0 + s * 400.0));
+		col += vec3(0.8, 0.9, 1.0) * step(0.985, s) * smoothstep(0.45, 0.1, length(fract(sp) - 0.5)) * (0.5 + 0.5 * sin(clock * 2.0 + s * 400.0));
 	}
 	vec2 p = vec2(d.x / (abs(d.z) + 0.25) * 2.2, d.y);
-	float spd = TIME * (0.05 + 0.05 * heat);
+	float spd = clock * 0.05 + heat_t * 0.05;
 	for (int k = 0; k < 3; k++) {
 		float fk = float(k);
 		float curve = 0.16 + 0.10 * fk + 0.14 * (vn(vec2(p.x * 1.1 + fk * 7.0 + spd, spd * 0.7)) - 0.5) * 2.0;

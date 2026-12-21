@@ -9,7 +9,7 @@ void fragment() {
 	// warm and buttery: a soft glow off everything light, salt glinting, hot air off the popper
 	float w = in_play(uv, 0.02);
 	vec2 u = uv;
-	u.x += (pn(vec2(uv.x * 26.0, uv.y * 40.0 - TIME * 2.6)) - 0.5) * 0.004 * smoothstep(0.45, 1.0, uv.y) * (1.0 - w) * (0.5 + 0.6 * heat);
+	u.x += (pn(vec2(uv.x * 26.0, uv.y * 40.0 - clock * 2.6)) - 0.5) * 0.004 * smoothstep(0.45, 1.0, uv.y) * (1.0 - w) * (0.5 + 0.6 * heat);
 	vec2 o = vec2(1.0) / vec2(1280.0, 800.0);
 	c = textureLod(TEXTURE, u, 0.0).rgb;
 	vec3 s = vec3(0.0);
@@ -18,12 +18,12 @@ void fragment() {
 	c += max(s - 0.40, 0.0) * vec3(0.42, 0.30, 0.12) * (1.0 - 0.45 * w);
 	c = mix(c, c * vec3(1.06, 0.98, 0.84), 0.7 * (1.0 - 0.5 * w));
 	vec2 g = floor(px / 5.0);
-	float gl = step(0.9955, ph(g)) * pow(0.5 + 0.5 * sin(TIME * (1.5 + 3.0 * ph(g + 3.0)) + ph(g + 7.0) * 40.0), 10.0);
+	float gl = step(0.9955, ph(g)) * pow(0.5 + 0.5 * sin(clock * (1.5 + 3.0 * ph(g + 3.0)) + ph(g + 7.0) * 40.0), 10.0);
 	c += vec3(1.0, 0.95, 0.8) * gl * smoothstep(0.25, 0.7, lum(c)) * 0.55 * step(length(fract(px / 5.0) - 0.5), 0.32);
 	// light from the box at the back
 	vec2 d = (uv - vec2(0.5, -0.12)) * vec2(1.6, 1.0);
 	float an = atan(d.x, d.y);
-	float bm = smoothstep(0.75, 0.2, abs(an)) * (0.6 + 0.4 * pn(vec2(an * 24.0, floor(TIME * 18.0)))) * exp(-length(d) * 0.9);
-	c += vec3(1.0, 0.9, 0.7) * bm * (0.045 + 0.02 * ph(vec2(floor(TIME * 18.0), 2.0))) * (1.0 - 0.75 * w);
+	float bm = smoothstep(0.75, 0.2, abs(an)) * (0.6 + 0.4 * pn(vec2(an * 24.0, floor(clock * 18.0)))) * exp(-length(d) * 0.9);
+	c += vec3(1.0, 0.9, 0.7) * bm * (0.045 + 0.02 * ph(vec2(floor(clock * 18.0), 2.0))) * (1.0 - 0.75 * w);
 	COLOR = vec4(world(c, UV), 1.0);
 }

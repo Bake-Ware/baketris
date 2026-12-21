@@ -30,11 +30,12 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
+	vec2 fq = face_xy(block_in(op), on);
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec3 n = normalize(NORMAL), vd = normalize(VIEW);
 	vec2 p = fp * 2.0;
-	float m = max(abs(p.x), abs(p.y));
+	float m = max(abs(fq.x), abs(fq.y)) * 2.0;
 	float r = length(p);
 	float an = atan(p.y, p.x);
 	// inlay: thin gold over enamel
@@ -50,9 +51,9 @@ void fragment() {
 	float rim = smoothstep(0.80, 0.82, m) * smoothstep(0.97, 0.93, m);
 	g = max(g, rim);
 	vec3 rf = reflect(-vd, n);
-	float gl = smoothstep(-0.4, 0.7, rf.y + 0.35 * rf.x + 0.15 * sin(fp.x * 4.0 + fp.y * 7.0 + TIME * 0.6 + MODEL_MATRIX[3].x));
+	float gl = smoothstep(-0.4, 0.7, rf.y + 0.35 * rf.x + 0.15 * sin(fp.x * 4.0 + fp.y * 7.0 + clock * 0.6 + MODEL_MATRIX[3].x));
 	vec3 gold = mix(vec3(0.34, 0.17, 0.03), vec3(1.0, 0.80, 0.40), gl);
-	vec3 enam = mix(col * 0.30, col * 0.82, smoothstep(-0.8, 0.9, fp.y * 1.4 + rf.y * 0.5));
+	vec3 enam = mix(col * 0.30, col * 0.82, smoothstep(-0.8, 0.9, fq.y * 1.4 + rf.y * 0.5));
 	enam += vec3(1.0) * pow(max(0.0, rf.y + 0.15 * rf.x), 14.0) * 0.6;
 	vec3 k = mix(enam, gold, g);
 	ALB = k * 0.06;
@@ -61,8 +62,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

@@ -10,8 +10,8 @@ void fragment() {
 	vec2 p = op.xy * 2.0;
 	float m = max(abs(p.x), abs(p.y));
 	float scr = smoothstep(0.86, 0.82, length(pow(abs(p), vec2(7.0))));
-	float T = TIME * (1.0 + 0.5 * heat);
-	float ch = floor(inst.a * 9.0 + floor(T * (0.25 + 0.25 * step(1.5, heat)) + inst.r * 7.0) * (3.0 + floor(inst.g * 4.0)));
+	float T = clock + heat_t * 0.5;
+	float ch = floor(inst.a * 9.0 + floor(clock * 0.25 + heat_t * 0.12 + inst.r * 7.0) * (3.0 + floor(inst.g * 4.0)));
 	int c_ = int(mod(ch, 9.0));
 	vec2 s = p;
 	vec3 k;

@@ -7,7 +7,7 @@ void fragment() {
 	vec3 c = vec3(0.0);
 	float hor = 0.02;
 	float y = q.y - hor;
-	float T = TIME * (0.8 + 0.5 * heat);
+	float T = clock * 0.8 + heat_t * 0.5;
 	if (y > 0.0) {
 		c = mix(vec3(0.62, 0.90, 0.98), vec3(0.06, 0.42, 0.90), smoothstep(0.0, 0.95, y));
 		for (int i = 0; i < 2; i++) {
@@ -19,11 +19,11 @@ void fragment() {
 		vec2 s = q - vec2(-1.02, 0.66);
 		c += vec3(1.0, 0.92, 0.62) * (exp(-dot(s, s) * 26.0) * 1.4 + exp(-length(s) * 2.8) * 0.24);
 		float an = atan(s.y, s.x);
-		c += vec3(1.0, 0.95, 0.7) * smoothstep(0.2, 1.0, sin(an * 14.0 + TIME * 0.4)) * exp(-length(s) * 1.7) * (0.10 + 0.09 * heat);
+		c += vec3(1.0, 0.95, 0.7) * smoothstep(0.2, 1.0, sin(an * 14.0 + clock * 0.4)) * exp(-length(s) * 1.7) * (0.10 + 0.09 * heat);
 		for (int i = 0; i < 3; i++) {                          // sails
 			float fi = float(i);
-			vec2 d = (q - vec2(fract(ihash(vec2(fi, 2.0)) + TIME * 0.006 * (1.0 + fi)) * 3.8 - 1.9, hor)) / (0.07 + 0.04 * fi);
-			d.x += 0.05 * sin(TIME + fi);
+			vec2 d = (q - vec2(fract(ihash(vec2(fi, 2.0)) + clock * 0.006 * (1.0 + fi)) * 3.8 - 1.9, hor)) / (0.07 + 0.04 * fi);
+			d.x += 0.05 * sin(clock + fi);
 			if (d.y > 0.12 && d.y < 1.6 && d.x > -0.02 && d.x < (1.6 - d.y) * 0.5) c = i == 0 ? vec3(0.95, 0.25, 0.20) : i == 1 ? vec3(0.98) : vec3(1.0, 0.75, 0.1);
 			if (d.y > 0.12 && d.y < 1.2 && d.x < -0.06 && d.x > -(1.2 - d.y) * 0.4) c = vec3(0.95);
 			if (d.y > 0.0 && d.y < 0.12 && abs(d.x) < 0.5 - d.y) c = vec3(0.20, 0.12, 0.08);

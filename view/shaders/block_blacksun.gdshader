@@ -34,12 +34,12 @@ void fragment() {
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 p = fp;
-	float r = length(p);
+	float r = abs(on.z) > 0.5 ? block_spine(p) : length(p);   // two that meet are one: the dark runs on through
 	float an = atan(p.y, p.x);
-	float T = TIME * (0.6 + 0.5 * heat);
+	float T = clock * 0.6 + heat_t * 0.5;
 	// in each a small black sun, its corona in the piece's colour
-	float sp = inoise(vec2(an * 3.0 + sd, T + sd)) * 0.55 + inoise(vec2(an * 9.0 - sd, T * 1.7)) * 0.45;
-	float R = 0.215;
+	float sp = inoise((p + bk_org.xy) * 2.6 + vec2(0.0, T)) * 0.55 + inoise((p + bk_org.xy) * 7.0 - vec2(T, 0.0)) * 0.45;
+	float R = bk.y > 0.5 ? 0.185 : 0.215;
 	float cor = exp(-max(r - R, 0.0) * (7.5 - 4.0 * sp)) * smoothstep(R - 0.012, R + 0.008, r);
 	float rim = exp(-abs(r - R) * 60.0);
 	float face = step(0.8, max(abs(on.x), max(abs(on.y), abs(on.z))));
@@ -51,8 +51,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
-		float f = fbm(uv * 3.0 + vec2(sd, -TIME * 3.0));
-		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(TIME * 14.0));
+		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
+		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMI = mix(EMI, fire * 0.42, a * (0.45 + 0.45 * f));
 		ALB = mix(ALB, vec3(0.25, 0.06, 0.02), a * 0.8);
 	}

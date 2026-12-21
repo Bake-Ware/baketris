@@ -10,7 +10,7 @@ void fragment() {
 	float w = in_play(uv, 0.02);
 	vec2 d = (uv - 0.5) * vec2(1.6, 1.0);
 	float r = length(d);
-	float rp = r - fract(TIME * 0.5) * 1.2;
+	float rp = r - fract(clock * 0.5) * 1.2;
 	vec2 o2 = d / (r + 0.001) * sin(rp * 60.0) * exp(-abs(rp) * 14.0) * 0.0022 * (1.0 - w) * (0.4 + heat * 0.5);
 	vec2 u = uv + o2;
 	c = textureLod(TEXTURE, u, 0.0).rgb;
@@ -27,6 +27,6 @@ void fragment() {
 	float rim = smoothstep(3.0, 1.0, min(e.x, e.y)) + smoothstep(31.0, 33.0, length(cr)) * (1.0 - round_);
 	c = mix(c, vec3(0.06, 0.06, 0.09), max(round_, 0.0));
 	c = mix(c, vec3(0.10, 0.10, 0.14), clamp(rim, 0.0, 1.0) * 0.8);
-	c += 0.05 * smoothstep(0.02, 0.0, abs(fract((uv.x + uv.y * 0.5) * 0.8 - TIME * 0.04) - 0.5) - 0.05) * (1.0 - w) * 0.6;
+	c += 0.05 * smoothstep(0.02, 0.0, abs(fract((uv.x + uv.y * 0.5) * 0.8 - clock * 0.04) - 0.5) - 0.05) * (1.0 - w) * 0.6;
 	COLOR = vec4(world(c, UV), 1.0);
 }

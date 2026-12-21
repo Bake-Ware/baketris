@@ -67,6 +67,14 @@ beat={
 "type": "float",
 "value": 0.0
 }
+clock={
+"type": "float",
+"value": 0.0
+}
+heat_t={
+"type": "float",
+"value": 0.0
+}
 armed={
 "type": "float",
 "value": 0.0

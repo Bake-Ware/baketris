@@ -16,7 +16,7 @@ void fragment() {
 		lead = max(lead, smoothstep(0.02, 0.008, min(abs(r - 0.30), min(abs(r - 0.66), abs(r - 0.96)))));
 		float pet = smoothstep(0.02, 0.0, abs(length(vec2(fract(seg) - 0.5, (r - 0.48) * 2.6)) - 0.36) - 0.02);
 		lead = max(lead, pet * step(0.30, r) * step(r, 0.66));
-		c = 0.5 + 0.5 * cos(6.2832 * (idn * 0.9 + r * 0.6 + TIME * 0.02 + vec3(0.0, 0.33, 0.67)));
+		c = 0.5 + 0.5 * cos(6.2832 * (idn * 0.9 + r * 0.6 + clock * 0.02 + vec3(0.0, 0.33, 0.67)));
 	} else {
 		float y = UV.y;
 		float w = y > 0.22 ? 1.0 : sqrt(max(0.0, 1.0 - pow((0.22 - y) / 0.22, 2.0)));
@@ -30,5 +30,5 @@ void fragment() {
 		c = mix(c, vec3(0.15, 0.30, 0.95), 0.35);
 	}
 	c = mix(c, c * vec3(1.3, 0.75, 0.55), heat / 3.0);
-	ALBEDO = c * c * mask * (1.0 - clamp(lead, 0.0, 1.0)) * (0.75 + 0.28 * heat + 0.22 * beat * heat * 0.4) * (0.8 + 0.2 * sin(TIME + idn * 30.0));
+	ALBEDO = c * c * mask * (1.0 - clamp(lead, 0.0, 1.0)) * (0.75 + 0.28 * heat + 0.22 * beat * heat * 0.4) * (0.8 + 0.2 * sin(clock + idn * 30.0));
 }
