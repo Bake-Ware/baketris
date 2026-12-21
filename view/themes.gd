@@ -244,8 +244,25 @@ const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abys
 	"lunar", "summer", "witch", "holo", "scrib"]
 
 ## The themes from 20 on are in scripts of five.
+static var batches := {}                 # read once and kept (reading one again compiles it again)
 static func batch(t: int) -> GDScript:
-	return load("res://view/themes_b%d.gd" % ((t - 20) / 5 + 1))
+	var k := (t - 20) / 5 + 1
+	ask_m.lock()
+	var g: GDScript = batches.get(k)
+	ask_m.unlock()
+	if g == null:
+		g = load("res://view/themes_b%d.gd" % k)
+		ask_m.lock()
+		batches[k] = g
+		ask_m.unlock()
+	return g
+
+
+static func has_batch(t: int) -> bool:
+	ask_m.lock()
+	var h := t < 20 or batches.has((t - 20) / 5 + 1)
+	ask_m.unlock()
+	return h
 
 
 # the first twenty's full-screen passes (the others make their own); VOXEL TUBE has its tube
@@ -336,15 +353,22 @@ static func give(path: String) -> Shader:
 
 
 ## Lets go of one that nothing uses, once there are many.
-static func trim(most: int) -> void:
+static func trim(most: int, keep: Array = []) -> void:
 	if shaders.size() <= most:
 		return
 	ask_m.lock()
 	for k: String in shaders:
-		if (shaders[k] as Shader).get_reference_count() == 1:
+		if (shaders[k] as Shader).get_reference_count() == 1 and not keep.has(k):
 			shaders.erase(k)
 			break
 	ask_m.unlock()
+
+
+static func has_shader(path: String) -> bool:
+	ask_m.lock()
+	var h := shaders.has(path)
+	ask_m.unlock()
+	return h
 
 
 static func next_asked() -> String:

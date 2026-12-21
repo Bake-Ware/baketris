@@ -108,6 +108,25 @@ h1 { margin: 0; }
   }
 }
 
+/* Play in browser: beside the download, quieter; for an iPhone the main button (.dl-play) */
+.play {
+  display: inline-flex; flex-direction: column; align-items: center; margin-top: 18px;
+  padding: 10px 26px 9px; color: var(--cream); text-decoration: none;
+  border: 2px solid var(--orange); border-radius: 12px; transform: skewX(-8deg);
+  transition: transform .12s, background .12s;
+}
+.play > span { transform: skewX(8deg); }
+.play-big { font: 900 italic 1.5rem/1 var(--heavy); text-transform: uppercase; color: var(--orange); }
+.play-big::before, .dl-play .dl-big::before {
+  content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .3em; vertical-align: -.02em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 1l18 11L4 23z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 1l18 11L4 23z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.play-small { font: 600 .95rem/1.2 var(--cond); color: var(--mute); margin-top: 4px; }
+.play:hover { background: rgba(255,184,74,.12); transform: skewX(-8deg) translateY(-2px); }
+.play:focus-visible { outline: 4px solid var(--cream); outline-offset: 6px; }
+
 .only { margin: 20px auto 6px; font-size: 1.08rem; color: var(--mute); }
 .only b { color: var(--cream); }
 .how {

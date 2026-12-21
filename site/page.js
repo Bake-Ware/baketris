@@ -18,9 +18,16 @@
   if (!mine) return;
   mine.classList.add("yours");
   var mains = document.querySelectorAll(".dl-main");
-  if (os === "ios") {                                     // nothing to download: say so, and where the rest is
+  if (os === "ios") {                                     // nothing to download: playing in Safari is the main button
     document.querySelector(".top .dl-main").hidden = true;
     document.querySelector(".ios-note").hidden = false;
+    document.querySelector(".top .dl-play").hidden = false;
+    document.querySelector(".top .play").hidden = true;
+    var again = document.querySelector(".again .dl-main");
+    again.href = "./play/";
+    again.removeAttribute("download");
+    again.querySelector(".dl-big").textContent = "Play now";
+    again.querySelector(".dl-small").textContent = "in Safari · nothing to install";
     document.querySelector(".others").hidden = true;
     document.querySelector(".dl-how").hidden = true;
     return;

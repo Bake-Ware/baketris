@@ -13,3 +13,5 @@ override.cfg
 *.mobileprovision
 .env
 export_credentials.cfg
+web/packs.json
+web/theme_shaders.json

@@ -22,3 +22,39 @@ jobs:
         run: tools/ci_setup.sh
       - name: Tests
         run: tools/test.sh
+
+  web:
+    # the browser version built, then played in headless Chromium (software WebGL: no GPU here, so
+    # slow, and its frame times say little about a real machine's)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.1-linux-web
+      - name: Godot 4.7.1 and the web template
+        run: tools/ci_setup.sh web_nothreads_release.zip
+      - name: brotli
+        run: sudo apt-get install -y -q brotli
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the browser version
+        run: packaging/build_web.sh
+      - name: Play it in Chromium
+        run: node tests/web_smoke.mjs dist/web --part=ci --then=cached --size=800x500 --timeout=1500 --json=web_smoke.json
+      - name: Play it again (saves kept, packs from the cache)
+        run: node tests/web_smoke.mjs dist/web --part=saves1 --then=saves2 --size=640x400 --timeout=600
+      - name: What it measured
+        if: always()
+        run: |
+          [ -f web_smoke.json ] || exit 0
+          { echo '### Browser smoke (headless Chromium, SwiftShader)'; echo '```'; cat web_smoke.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-smoke
+          path: web_smoke.json
+          if-no-files-found: ignore

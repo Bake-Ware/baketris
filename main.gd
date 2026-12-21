@@ -85,10 +85,17 @@ var idle_t := 0.0
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	Packs.setup()
+	if Packs.on:
+		add_child(Packs.new())
+	var first_run := not FileAccess.file_exists(settings.path)
 	if not OS.get_cmdline_user_args().has("--fresh"):
 		settings.load_file()
-	if not OS.get_cmdline_user_args().has("--fresh") and DisplayServer.get_name() != "headless":
-		_cold_start()
+	if first_run and web_ios():                        # an iPhone's or iPad's browser: light to begin with
+		settings.graphics = 1
+		settings.render_scale = Settings.SCALES.find(0.7) + 1
+	if not OS.get_cmdline_user_args().has("--fresh") and DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
+		_cold_start()                                   # (a browser readies each theme as it comes, paced: all 65 in the menus would stutter them)
 	ses = Session.new(settings)
 	add_child(ses)
 	view = BoardView.new()
@@ -103,6 +110,9 @@ func _ready() -> void:
 		rows = ROWS.slice(0, ROWS.size() - 1) + TOUCH_ROWS + (["SCREEN"] if mobile() else []) + ["BACK"]
 	if Touch.available():
 		rows[rows.find("RUMBLE")] = "HAPTICS"
+	if web_ios():
+		rows.erase("HAPTICS")                           # (Safari cannot vibrate, nor a pad's motors)
+		rows.erase("RUMBLE")
 	if phone():
 		rows = rows.slice(0, rows.size() - 1) + ["GRAPHICS", "RENDER SCALE"] + (["FRAME RATE"] if rates().size() > 1 else []) + ["BACK"]
 	else:
@@ -260,12 +270,44 @@ func _themes_tick(dt: float) -> void:
 		set_theme_now(theme_to, QUICK)
 	var playing := (state == PLAY and not ses.busy()) or (state == MULTI and multi.state == Multi.PLAY) or (demo_cycles() and not ses.busy())
 	if next_theme >= 0 and playing and not view.morphing():
-		if not view.ready_to_show(next_theme):
+		if packs_failed(next_theme):
+			next_theme = _fetched_instead(next_theme)
+		if not view.ready_to_show(next_theme) or not packs_in(next_theme):
 			view.want(next_theme)
+			audio.want_theme(next_theme)
 		elif _on_time():
 			var t := next_theme
 			next_theme = -1
 			set_theme_now(t, GENTLY)
+
+
+## A browser: a theme's own sounds and its style of the song that plays have been fetched (or
+## could not be: it goes on without them). Elsewhere always.
+func packs_in(t: int) -> bool:
+	return (Packs.here(Packs.theme_pack(t)) and (audio.song < 0 or Packs.here(Packs.music_pack(audio.song, t)))) or packs_failed(t)
+
+
+func packs_failed(t: int) -> bool:
+	return Packs.failed(Packs.theme_pack(t)) or (audio.song >= 0 and Packs.failed(Packs.music_pack(audio.song, t)))
+
+
+## Offline, the cycle goes on to one that is here instead.
+func _fetched_instead(t: int) -> int:
+	var all := cycle.themes().filter(func(k: int) -> bool: return k != theme_now and Packs.here(Packs.theme_pack(k)) and (audio.song < 0 or Packs.here(Packs.music_pack(audio.song, k))))
+	return t if all.is_empty() else all[randi() % all.size()]
+
+
+## What the corner says while the game waits for something being fetched ("" when nothing).
+func loading_text() -> String:
+	if not Packs.on:
+		return ""
+	var waits := audio.waiting() or (next_theme >= 0 and not packs_in(next_theme))
+	if not waits:
+		return ""
+	if Packs.fetching():
+		var p := Packs.progress()
+		return "LOADING %d%%" % [int(100.0 * p[0] / maxf(p[1], 1.0))] if p[1] > 0 else "LOADING"
+	return "OFFLINE" if not bool(JavaScriptBridge.eval("navigator.onLine", true)) else ""
 
 
 ## The middle of the change is to be on a bar line of the music, where the style crosses.
@@ -465,6 +507,8 @@ func start_game(m: int) -> void:
 	theme_entry = -1
 	if th != theme_now or theme_to != theme_now:
 		ask_theme(th)
+	elif Packs.on:                                     # a browser: the cycle's next one fetched from the start
+		_look_ahead()
 	state = READY
 	ready_t = 1300.0
 	go_played = false
@@ -632,9 +676,14 @@ func _process(delta: float) -> void:
 		_themes_tick(dt)
 	_auto_scale(dt)
 	var awake := state in [PLAY, READY, PAUSE] or state == MULTI
-	if awake != screen_on and Touch.available():
+	if awake != screen_on and (Touch.available() or OS.has_feature("web")):
 		screen_on = awake
-		DisplayServer.screen_set_keep_on(awake)          # in play the screen stays on; in the menus it may sleep
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.bkScreen && bkScreen.keep(%s)" % awake, true)     # (a wake lock)
+		else:
+			DisplayServer.screen_set_keep_on(awake)          # in play the screen stays on; in the menus it may sleep
+	if OS.has_feature("web"):
+		_web_safe_tick(dt)
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
 	audio.muted = demo and state != SETTINGS and state != MENU
@@ -908,7 +957,21 @@ func _orient() -> void:
 
 ## A phone (Android or iOS; --phone tries it on a desk): its own graphics settings, and AUTO render scale.
 static func phone() -> bool:
-	return mobile() or OS.get_cmdline_user_args().has("--phone")
+	return mobile() or web_touch() or OS.get_cmdline_user_args().has("--phone")
+
+
+## A phone's or a tablet's browser (the page's own test too: an iPad says it is a Mac).
+static func web_touch() -> bool:
+	return OS.has_feature("web") and (OS.has_feature("web_android") or web_ios())
+
+
+## A browser on the whole screen (the browser's own F11 too).
+static func web_full() -> bool:
+	return OS.has_feature("web") and bool(JavaScriptBridge.eval("!!(window.bkScreen && bkScreen.full())", true))
+
+
+static func web_ios() -> bool:
+	return OS.has_feature("web") and (OS.has_feature("web_ios") or bool(JavaScriptBridge.eval("!!(window.bkScreen && bkScreen.ios)", true)))
 
 
 ## Really on a phone (Android or iOS): the one path both take for what only a phone's system can do
@@ -981,8 +1044,12 @@ func _auto_scale(dt: float) -> void:
 ## SCREEN (a phone): which way up the game is.
 ## A desktop's window: the whole screen, or a window (resizable; a good size and in the middle when it
 ## is first made one). Alt+Enter and F11 change it too.
-func _apply_window() -> void:
-	if phone() or DisplayServer.get_name() == "headless" or OS.has_feature("web"):
+func _apply_window(asked := false) -> void:
+	if OS.has_feature("web"):                           # a browser: the whole screen only when asked (it wants a tap or a key)
+		if asked and not phone():
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.window == 0 else DisplayServer.WINDOW_MODE_WINDOWED)
+		return
+	if phone() or DisplayServer.get_name() == "headless":
 		return
 	if settings.window == 0:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -998,8 +1065,8 @@ func _apply_window() -> void:
 
 
 func toggle_window() -> void:
-	settings.window = 1 - settings.window
-	_apply_window()
+	settings.window = (1 if web_full() else 0) if OS.has_feature("web") else 1 - settings.window
+	_apply_window(true)
 	settings.save()
 
 
@@ -1054,7 +1121,25 @@ func safe_rect() -> Rect2:
 	return Rect2(f.position * vis, f.size * vis)
 
 
-var safe_override := Rect2()               # (tests, renders: a phone's notch and gesture bar, as shares of the screen)
+var safe_override := Rect2()
+var web_safe := Rect2(0, 0, 1, 1)          # a browser's: the page's safe-area insets (a notch, the home bar), read now and then
+var web_safe_t := 0.0
+
+
+func _web_safe_tick(dt: float) -> void:
+	web_safe_t -= dt
+	if web_safe_t > 0.0:
+		return
+	web_safe_t = 0.5
+	var v := str(JavaScriptBridge.eval("window.bkScreen ? bkScreen.safe() : ''", true)).split(" ")
+	if v.size() != 4:
+		return
+	var l := clampf(float(v[0]), 0.0, 0.3)
+	var t := clampf(float(v[1]), 0.0, 0.3)
+	var r := Rect2(l, t, 1.0 - l - clampf(float(v[2]), 0.0, 0.3), 1.0 - t - clampf(float(v[3]), 0.0, 0.3))
+	if not r.is_equal_approx(web_safe):
+		web_safe = r
+		_orient()               # (tests, renders: a phone's notch and gesture bar, as shares of the screen)
 
 
 ## The safe part of the window, as shares of it (0..1).
@@ -1065,6 +1150,8 @@ func safe_frac() -> Rect2:
 		if a.begins_with("--insets="):                  # --insets=top,bottom (shares of the height)
 			var v := a.substr(9).split(",")
 			return Rect2(0, float(v[0]), 1, 1.0 - float(v[0]) - float(v[1]))
+	if OS.has_feature("web"):
+		return web_safe
 	var w := Vector2(get_window().size)
 	var sa := DisplayServer.get_display_safe_area()
 	if mobile() and sa.size.x > 0 and w.x > 0:
@@ -1176,7 +1263,7 @@ func buzz(kind: int) -> void:
 	if not settings.haptics or demo:
 		return
 	var b: Array = BUZZ[kind]
-	if last_dev == Touch.DEVICE or (Touch.available() and Input.get_connected_joypads().is_empty()):
+	if last_dev == Touch.DEVICE or (Touch.available() and Input.get_connected_joypads().is_empty() and not OS.has_feature("web")):   # (a browser: only after a finger, it wants one first)
 		vibrate(kind)                                        # a phone in the hand: the phone shakes
 		return
 	Input.start_joy_vibration(pad_dev, b[0], b[1], b[2])
@@ -1185,7 +1272,7 @@ func buzz(kind: int) -> void:
 ## A phone's own vibration for a rumble: as long, as strong.
 static func vibrate(kind: int) -> void:
 	var b: Array = BUZZ[kind]
-	if phone():
+	if phone() and not web_ios():                               # (Safari has no vibration)
 		Input.vibrate_handheld(maxi(8, int(b[2] * 1000.0 * (0.6 if kind < 2 else 1.0))), clampf(maxf(b[0], b[1]) * 0.85, 0.1, 1.0))
 
 
@@ -1211,7 +1298,7 @@ func _input(e: InputEvent) -> void:
 		last_dev = Touch.DEVICE
 		touch.event(e)
 		return
-	if e is InputEventMouseButton and Touch.available():
+	if e is InputEventMouseButton and Touch.available() and (not OS.has_feature("web") or e.device == InputEvent.DEVICE_ID_EMULATION):
 		return                                          # (a touch screen's taps come as mice too)
 	if e is InputEventMouse:
 		_mouse(e)
@@ -1609,7 +1696,7 @@ func value(row: String) -> String:
 		"RENDER SCALE": return "AUTO (%d%%)" % roundi(auto_scale * 100) if settings.render_scale == 0 else "%d%%" % roundi(Settings.SCALES[settings.render_scale - 1] * 100)
 		"FRAME RATE": return "%d" % Settings.RATES[settings.fps]
 		"DRAG SPEED": return "%.1fx" % (settings.drag_speed / 10.0)
-		"DISPLAY": return ["FULLSCREEN", "WINDOWED"][settings.window]
+		"DISPLAY": return ["FULLSCREEN", "WINDOWED"][(0 if web_full() else 1) if OS.has_feature("web") else settings.window]
 	return ""
 
 
@@ -1711,8 +1798,8 @@ func adjust(d: int) -> void:
 			_apply_graphics()
 		"DRAG SPEED": s.drag_speed = clampi(s.drag_speed + d, 5, 20)
 		"DISPLAY":
-			s.window = 1 - s.window
-			_apply_window()
+			s.window = (1 if web_full() else 0) if OS.has_feature("web") else 1 - s.window
+			_apply_window(true)
 		_: return
 	audio.apply()
 	audio.play("tick", 0.4)

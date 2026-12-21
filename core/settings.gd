@@ -126,12 +126,17 @@ func save() -> bool:
 	var d := {"ver": 5, "bests": bests, "favs": favs}
 	for k: String in KEYS:
 		d[k] = get(k)
-	var tmp := path + ".tmp"
+	# a file written beside it and moved over it (a crash halfway leaves the old one); in a browser
+	# straight over it: the engine copies user:// to IndexedDB when a written file is closed, and a
+	# move after that would not be copied (nor last a reload)
+	var tmp := path if OS.has_feature("web") else path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null or not f.store_string(JSON.stringify(d, " ")):
 		save_fails += 1
 		return false
 	f.close()
+	if tmp == path:
+		return true
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) == OK
 
 ## Takes a finished game's result; true if it is a new best.

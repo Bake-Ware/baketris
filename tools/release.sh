@@ -5,7 +5,8 @@
 #  2. the headless tests (tools/test.sh; SKIP_TESTS=1 skips them);
 #  3. every target that builds on this machine, into dist/<version>/baketris-<version>-<target>.<ext>:
 #     deck, linux-x86_64, windows-x86_64, macos (from Linux or macOS), android (with the Android SDK set up in
-#     Godot's editor settings and a keystore; see packaging/build_apk.sh), ios (on a Mac with Xcode only);
+#     Godot's editor settings and a keystore; see packaging/build_apk.sh), ios (on a Mac with Xcode only),
+#     web (the browser version: dist/web, served at /play/, and a zip of it; packaging/build_web.sh);
 #     ONLY="deck linux" builds some;
 #  4. SHA256SUMS beside them.
 # GODOT=/path/to/godot-4.7.1 picks the engine.
@@ -31,7 +32,7 @@ fi
 OUT=dist/$V
 mkdir -p "$OUT"
 touch dist/.gdignore
-TARGETS=${ONLY:-"deck linux windows macos android ios"}
+TARGETS=${ONLY:-"deck linux windows macos android ios web"}
 made="" skipped=""
 for t in $TARGETS; do
     case $t in
@@ -45,6 +46,12 @@ for t in $TARGETS; do
             skipped="$skipped android(no Android SDK or keystore?)"
             continue
         fi
+        ;;
+    web)
+        f=baketris-$V-web.zip
+        packaging/build_web.sh
+        rm -f "dist/$f"
+        (cd dist/web && zip -q -r -X "../$f" .)
         ;;
     ios)
         f=baketris-$V-ios-unsigned.ipa

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050508">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Baketris</title>
+$GODOT_HEAD_INCLUDE
+<style>
+html, body { margin: 0; padding: 0; border: 0; height: 100%; background: #050508; }
+body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+	-webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#canvas { display: block; position: fixed; left: 0; top: 0; }
+#canvas:focus { outline: none; }
+#status { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.2rem;
+	background: #050508; z-index: 2; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#status h1 { margin: 0; font-size: clamp(2.2rem, 9vw, 4.5rem); font-weight: 900; font-style: italic; letter-spacing: 0.02em;
+	background: linear-gradient(#ffd27a, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#bar { width: min(70vw, 420px); height: 8px; border-radius: 4px; background: #1d1b22; overflow: hidden; }
+#fill { width: 0; height: 100%; background: linear-gradient(90deg, #ff9a2a, #ffd27a); transition: width 0.15s; }
+#what { font-size: 0.95rem; opacity: 0.75; min-height: 1.3em; text-align: center; padding: 0 1rem; }
+#what a { color: #ffd27a; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Your browser does not support the canvas tag.</canvas>
+<noscript>Baketris needs JavaScript to run in a browser.</noscript>
+<div id="status"><h1>BAKETRIS</h1><div id="bar"><div id="fill"></div></div><div id="what">Loading…</div></div>
+<script>
+// The browser build's own bits, around the engine (web/shell.html; tools/build_web.sh fills it in).
+//  - bkPacks: the packs (a theme's sounds, a song in a style) fetched when the game asks for them,
+//    kept in the browser's Cache Storage so a reload or a lost connection does not fetch them again.
+//    The game polls state(id) and takes the bytes with take(id) (web/packs.gd).
+//  - the first tap: sound unlocked (Safari wants it in the tap itself), the whole screen asked for on
+//    a phone or tablet, the screen kept awake while a game is on (bkScreen.keep, from the game).
+(function () {
+	const CACHE = 'baketris-packs-1';
+	const MAX_AT_ONCE = 3;
+	const st = {}, bytes = {}, queue = [];
+	let running = 0;
+	function pump() {
+		while (running < MAX_AT_ONCE && queue.length) {
+			const [id, url] = queue.shift();
+			running++;
+			load(id, url).then((b) => { bytes[id] = b; st[id] = 'ok'; }, (e) => { st[id] = 'fail ' + (e && e.message || e); })
+				.finally(() => { running--; pump(); });
+		}
+	}
+	async function load(id, url) {
+		let cache = null;
+		try { cache = 'caches' in window ? await caches.open(CACHE) : null; } catch (e) { cache = null; }
+		if (cache) {
+			const hit = await cache.match(url);
+			if (hit) { st[id] = 'p 1 1'; return new Uint8Array(await hit.arrayBuffer()); }
+		}
+		const r = await fetch(url);
+		if (!r.ok) throw new Error('HTTP ' + r.status);
+		const total = +(r.headers.get('content-length') || 0);
+		const parts = []; let got = 0;
+		const rd = r.body ? r.body.getReader() : null;
+		if (rd) {
+			for (;;) {
+				const { done, value } = await rd.read();
+				if (done) break;
+				parts.push(value); got += value.length;
+				st[id] = 'p ' + got + ' ' + total;
+			}
+		} else {
+			parts.push(new Uint8Array(await r.arrayBuffer()));
+		}
+		const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+		let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+		if (cache) { try { await cache.put(url, new Response(out.slice(0), { headers: { 'content-type': 'application/octet-stream' } })); } catch (e) { /* full: fine */ } }
+		return out;
+	}
+	window.bkPacks = {
+		get(id, url) { if (st[id] && !st[id].startsWith('fail')) return; st[id] = 'p 0 0'; queue.push([id, url]); pump(); },
+		state(id) { return st[id] || ''; },
+		take(id) { const b = bytes[id]; delete bytes[id]; delete st[id]; return b ? b.buffer : null; },
+		online() { return navigator.onLine; },
+		// old packs (another version's) out of the cache
+		prune(keep) { if (!('caches' in window)) return; caches.open(CACHE).then((c) => c.keys().then((ks) => ks.forEach((k) => { if (!keep.some((n) => k.url.endsWith('/' + n))) c.delete(k); }))).catch(() => {}); },
+	};
+
+	// sound: the engine's AudioContexts, resumed in a tap or a key (Safari wants it there, not later)
+	const AC = window.AudioContext || window.webkitAudioContext;
+	const ctxs = [];
+	if (AC) {
+		const Wrapped = function (o) { const c = new AC(o); ctxs.push(c); return c; };
+		Wrapped.prototype = AC.prototype;
+		window.AudioContext = Wrapped;
+		if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
+	}
+	const touchy = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+	let lock = null, keep = false;
+	async function wake() {
+		if (!keep || lock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+		try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { lock = null; }
+	}
+	window.bkScreen = {
+		keep(on) { keep = !!on; if (keep) wake(); else if (lock) { lock.release(); lock = null; } },
+		ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+		touchy,
+		full() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+		// the notch's, the corners' and the home bar's insets, as shares of the page: "left top right bottom"
+		safe() {
+			const cs = getComputedStyle(probe), w = innerWidth || 1, h = innerHeight || 1;
+			const v = (k) => parseFloat(cs[k]) || 0;
+			return [v('paddingLeft') / w, v('paddingTop') / h, v('paddingRight') / w, v('paddingBottom') / h].map((x) => x.toFixed(4)).join(' ');
+		},
+	};
+	const probe = document.createElement('div');
+	probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+		'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+	document.documentElement.appendChild(probe);
+	document.addEventListener('visibilitychange', wake);
+	function gesture(e) {
+		for (const c of ctxs) if (c.state !== 'running') c.resume();
+		if (touchy && e.type !== 'keydown' && !bkScreen.full()) {
+			const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+			if (f) { try { const p = f.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (err) { /* iPhone: none */ } }
+		}
+		wake();
+	}
+	for (const t of ['pointerup', 'touchend', 'keydown', 'mousedown']) document.addEventListener(t, gesture, { capture: true, passive: true });
+	document.addEventListener('contextmenu', (e) => e.preventDefault());
+}());
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+(function () {
+	const status = document.getElementById('status'), fill = document.getElementById('fill'), what = document.getElementById('what');
+	const mb = (n) => (n / 1048576).toFixed(1);
+	function fail(err) {
+		console.error(err);
+		what.textContent = (err && err.message) || String(err);
+		what.appendChild(document.createElement('br'));
+		const a = document.createElement('a'); a.href = '/'; a.textContent = 'Back to the download page';
+		what.appendChild(a);
+	}
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail(new Error('This browser cannot run the game: it lacks ' + missing.join(', ') + '.'));
+		return;
+	}
+	engine.startGame({
+		onProgress(cur, total) {
+			if (cur > 0 && total > 0) { fill.style.width = (100 * cur / total).toFixed(1) + '%'; what.textContent = 'Loading ' + mb(cur) + ' / ' + mb(total) + ' MB'; }
+		},
+	}).then(() => { what.textContent = 'Starting…'; fill.style.width = '100%'; setTimeout(() => status.remove(), 50); }, fail);
+}());
+</script>
+</body>
+</html>

@@ -58,6 +58,11 @@ var morph_from := -1
 var warm_vp: SubViewport
 var warm_we: WorldEnvironment
 var warm_pass: TextureRect
+const WARM_LAYER := 1 << 19             # (Compatibility) what only gl_vp's camera sees
+const PARK_LAYER := 1 << 18             # and what nobody sees: waiting its turn to be drawn there
+const GL_A_FRAME := 2                   # drawn there a frame (each new program compiles as it is drawn)
+var gl_vp: SubViewport                  # Compatibility: a theme drawn once for real while it warms, small and unseen,
+var gl_cam: Camera3D                    # so its programs are compiled then and not as it first shows
 var time := 0.0
 var heat_s := 0.0                   # the energy step, smoothed
 var armed_s := 0.0
@@ -94,8 +99,8 @@ var stack_mm: MultiMeshInstance3D
 var piece_mm: MultiMeshInstance3D
 var ghost_mm: MultiMeshInstance3D
 var mini_mm: MultiMeshInstance3D
-var chunks: GPUParticles3D
-var sparks: GPUParticles3D
+var chunks: GeometryInstance3D          # GPUParticles3D, or Sprays where the Compatibility renderer draws
+var sparks: GeometryInstance3D
 var meter_mat: ShaderMaterial
 var beams: Array[MeshInstance3D] = []
 var rings := []                     # [node, t, dur, size]
@@ -139,6 +144,9 @@ var charge_on := 0.0                 # s a charged hold has been shown (the hum 
 
 
 func setup(s: Session, theme_: int) -> void:
+	if paced and FileAccess.file_exists("res://web/theme_shaders.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://web/theme_shaders.json"))
+		theme_shaders = d if d is Dictionary else {}
 	ses = s
 	add_child(we)
 	add_child(theme_root)
@@ -161,7 +169,7 @@ func setup(s: Session, theme_: int) -> void:
 	ghost_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunks = _particles(1400, 1.15)
 	sparks = _particles(1400, 0.75)
-	sparks.draw_pass_1 = QuadMesh.new()
+	sparks.set("draw_pass_1", QuadMesh.new())
 	light_pop = OmniLight3D.new()
 	light_pop.omni_range = 26
 	light_pop.light_energy = 0
@@ -291,6 +299,8 @@ func _resize() -> void:
 
 ## Where a place in the world is on the screen, in the flat things' coordinates.
 func on_screen(at: Vector3) -> Vector2:
+	if cam.is_position_behind(at):                  # (the first frame, before the camera has its place)
+		return Vector2.ZERO
 	return cam.unproject_position(at) / Vector2(vp.size) * get_viewport().get_visible_rect().size
 
 
@@ -317,8 +327,8 @@ func _mm(n: int) -> MultiMeshInstance3D:
 	return mi
 
 
-func _particles(n: int, life: float) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
+func _particles(n: int, life: float) -> GeometryInstance3D:
+	var p: Variant = Sprays.new() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else GPUParticles3D.new()
 	p.amount = n
 	p.lifetime = life
 	p.emitting = false
@@ -344,6 +354,10 @@ const ADD_A_FRAME := 6              # nodes into the tree a frame
 const FREE_A_FRAME := 5             # and out of memory
 const ASK_MAX := 25.0               # s a shader may wait for a good moment
 const QUIET := 10                   # frames without a new pipeline: they are compiled
+## A browser (one thread): a theme's shaders are read one a frame before it is put together (read
+## all at once they hold a frame up for a quarter of a second), and its nodes go in one a frame.
+static var paced := OS.has_feature("web") and not OS.has_feature("threads")
+static var theme_shaders := {}      # web/theme_shaders.json (tools/theme_shaders.gd): theme -> the shaders it reads
 
 
 ## Asks for a theme ahead of time. ready(t) tells when it can be shown without a hitch.
@@ -362,8 +376,42 @@ func want(t: int) -> void:
 func _begin() -> void:
 	for k in range(wanted.size() - 1, -1, -1):
 		var t := wanted[k]
-		if tasks.size() < 2 and not built.has(t) and not tasks.has(t):
+		if tasks.size() < 2 and not built.has(t) and not tasks.has(t) and _shaders_in(t):
 			tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
+
+
+func _shaders_in(t: int) -> bool:
+	if not paced:
+		return true
+	if not Themes.has_batch(t):
+		return false
+	for p: String in theme_shaders.get(str(t), []):
+		if not Themes.has_shader(p):
+			return false
+	return true
+
+
+## (paced) One shader read for the theme wanted next.
+func _read_a_shader() -> void:
+	for k in range(wanted.size() - 1, -1, -1):
+		var t := wanted[k]
+		if built.has(t) or tasks.has(t):
+			continue
+		if not Themes.has_batch(t):
+			Themes.batch(t)
+			return
+		for p: String in theme_shaders.get(str(t), []):
+			if not Themes.has_shader(p):
+				Themes.give(p)
+				return
+
+
+func _shaders_wanted() -> Array:
+	var a := []
+	if paced:
+		for t: int in wanted:
+			a.append_array(theme_shaders.get(str(t), []))
+	return a
 
 
 ## Something is on its way in.
@@ -480,13 +528,15 @@ func _pump(dt: float) -> void:
 			_discard(d[1])
 		else:
 			_admit(d[0], d[1])
+	if paced:
+		_read_a_shader()
 	_begin()
 	for t: int in built:
 		var b: Dictionary = built[t]
 		match b.state:
 			SEEDING:
 				if not b.waiting.is_empty():
-					_add_some(b, ADD_A_FRAME)
+					_add_some(b, 1 if paced else ADD_A_FRAME)
 					b.quiet = 0
 					continue
 				var c := _pipelines()
@@ -500,6 +550,8 @@ func _pump(dt: float) -> void:
 				break                            # one at a time
 			WARMING:
 				b.frames += 1
+				if gl_vp and _gl_more(b):
+					b.frames = 0
 				if b.frames >= 4:
 					_admitted(b)
 				break
@@ -510,7 +562,7 @@ func _pump(dt: float) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	if tasks.is_empty():
-		Themes.trim(SHADERS_KEPT)
+		Themes.trim(SHADERS_KEPT, _shaders_wanted())
 	if tasks.is_empty() and built.size() > RESIDENT:
 		var old := -1
 		for t: int in built:
@@ -530,9 +582,80 @@ func _warm_up(b: Dictionary) -> void:
 		warm_pass.material = b.data.pass
 		warm_pass.visible = true
 	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		_gl_warm(b, true)
+
+
+## (Compatibility) The theme where it will be, its lights on, all of it on WARM_LAYER, which only
+## gl_cam sees; drawn once. on = false puts it all back.
+func _gl_warm(b: Dictionary, on: bool) -> void:
+	if gl_vp == null:
+		gl_vp = SubViewport.new()
+		gl_vp.size = Vector2i(160, 100)
+		gl_vp.world_3d = vp.world_3d
+		gl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		gl_cam = Camera3D.new()
+		gl_cam.cull_mask = WARM_LAYER
+		gl_vp.add_child(gl_cam)
+		add_child(gl_vp)
+		cam.cull_mask &= ~WARM_LAYER
+	var all: Array = []
+	for n: Node3D in [b.root, b.well]:
+		all.append_array(n.find_children("*", "VisualInstance3D", true, false))
+	all.append_array(b.seeds)
+	b.gl_list = []
+	b.gl_i = 0
+	for v: VisualInstance3D in all:
+		if on:
+			v.set_meta("layers0", v.layers)
+			v.layers = WARM_LAYER if v is Light3D else PARK_LAYER
+			if not v is Light3D:
+				b.gl_list.append(v)
+			if v is Light3D:
+				v.set_meta("mask0", v.light_cull_mask)
+				v.light_cull_mask = WARM_LAYER
+				if v.has_meta("on"):
+					v.visible = true
+		elif v.has_meta("layers0"):
+			v.layers = v.get_meta("layers0")
+			v.remove_meta("layers0")
+			if v is Light3D:
+				v.light_cull_mask = v.get_meta("mask0")
+				v.remove_meta("mask0")
+				if v.has_meta("on"):
+					v.visible = false
+	if on:
+		for n: Node3D in [b.root, b.well]:
+			n.position = Vector3.ZERO
+		for s: Node3D in b.seeds:
+			s.position = Vector3.ZERO
+		gl_cam.global_transform = cam.global_transform
+		gl_cam.fov = cam.fov
+		gl_cam.near = cam.near
+		gl_cam.far = cam.far
+		gl_cam.environment = b.data.env              # its own fog and sky: the programs it will use
+		_gl_more(b)
+	elif gl_cam:
+		gl_cam.environment = null
+
+
+## (Compatibility) The next few of a warming theme drawn in gl_vp. False when all have been.
+func _gl_more(b: Dictionary) -> bool:
+	if not b.has("gl_list") or b.gl_i >= (b.gl_list as Array).size():
+		return false
+	for k in GL_A_FRAME:
+		if b.gl_i < (b.gl_list as Array).size():
+			var v: VisualInstance3D = b.gl_list[b.gl_i]
+			if is_instance_valid(v):
+				v.layers = WARM_LAYER
+			b.gl_i += 1
+	gl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return true
 
 
 func _admitted(b: Dictionary) -> void:
+	if gl_vp:
+		_gl_warm(b, false)
 	if warm_we:
 		warm_we.environment = null
 	if warm_pass:
@@ -631,10 +754,10 @@ func _wear(t: int) -> void:
 	piece_mm.material_override = b.piece
 	mini_mm.material_override = b.mini
 	ghost_mm.material_override = b.ghost
-	chunks.process_material = b.chunk_p
-	chunks.draw_pass_1 = b.chunk_mesh
+	chunks.set("process_material", b.chunk_p)
+	chunks.set("draw_pass_1", b.chunk_mesh)
 	chunks.material_override = b.chunk_m
-	sparks.process_material = b.spark_p
+	sparks.set("process_material", b.spark_p)
 	sparks.material_override = b.spark_m
 	panels = b.panels
 	meter_mat = b.meter
@@ -774,7 +897,7 @@ func _morph_end() -> void:
 ## Draws one of everything that only shows in a bang, unseen, so its pipelines are built
 ## with the theme and not in the middle of the first one.
 func _warm() -> void:
-	for p: GPUParticles3D in [chunks, sparks]:
+	for p: GeometryInstance3D in [chunks, sparks]:
 		_emit(p, Vector3(0, 10, -0.4), Vector3.ZERO, 0.002, 0.1, Color.BLACK)
 	for n: Array in [rings[0], bars[0], trail[0]]:
 		n[0].visible = true
@@ -1103,12 +1226,12 @@ func _charge(at: Vector3, scl: float) -> void:
 		for i in (14 if light else 28):
 			var a := rng.randf() * TAU
 			var sp := 6.0 + rng.randf() * 10.0
-			sparks.emit_particle(Transform3D(Basis(), at + Vector3(cos(a), sin(a), 0) * 0.5 * scl), Vector3(cos(a) * sp, sin(a) * sp, rng.randf() * 6.0),
+			sparks.call("emit_particle", Transform3D(Basis(), at + Vector3(cos(a), sin(a), 0) * 0.5 * scl), Vector3(cos(a) * sp, sin(a) * sp, rng.randf() * 6.0),
 				hot.lerp(Color.WHITE, rng.randf() * 0.6).srgb_to_linear(), Color(0.12, 0.0, 0.35 + rng.randf() * 0.25, rng.randf()), SPARK_FLAGS)
 	if rng.randf() < charge_spark:                   # now and then one spits off
 		var a := rng.randf() * TAU
 		var p := at + Vector3(cos(a) * size.x * 0.36, sin(a) * size.y * 0.36, 0.3)
-		sparks.emit_particle(Transform3D(Basis(), p), Vector3(cos(a), sin(a), 0.3) * (2.5 + rng.randf() * 5.0),
+		sparks.call("emit_particle", Transform3D(Basis(), p), Vector3(cos(a), sin(a), 0.3) * (2.5 + rng.randf() * 5.0),
 			hot.lerp(Color.WHITE, 0.3 + rng.randf() * 0.5).srgb_to_linear(), Color(0.07 + rng.randf() * 0.05, 0.0, 0.18 + rng.randf() * 0.2, rng.randf()), SPARK_FLAGS)
 
 
@@ -1216,8 +1339,8 @@ func set_graphics(scale: float, light_: bool) -> void:
 		return
 	light = light_
 	vp.msaa_3d = Viewport.MSAA_DISABLED if light else msaa_full
-	for p: GPUParticles3D in [chunks, sparks]:
-		p.amount = 600 if light else 1400
+	for p: GeometryInstance3D in [chunks, sparks]:
+		p.set("amount", 600 if light else 1400)
 	for b: Dictionary in built.values():
 		_light_theme(b)
 	if built.has(theme):
@@ -1364,9 +1487,9 @@ func add_trauma(t: float) -> void:
 
 
 # -- effects ---------------------------------------------------------------------------------
-func _emit(p: GPUParticles3D, at: Vector3, vel: Vector3, size: float, life: float, c: Color) -> void:
+func _emit(p: GeometryInstance3D, at: Vector3, vel: Vector3, size: float, life: float, c: Color) -> void:
 	var f := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM
-	p.emit_particle(Transform3D(Basis(), at + at_off), vel, c.srgb_to_linear(), Color(size, 0.0, life, rng.randf()), f)
+	p.call("emit_particle", Transform3D(Basis(), at + at_off), vel, c.srgb_to_linear(), Color(size, 0.0, life, rng.randf()), f)
 
 
 func _shatter(at: Vector3, c: Color, n: int, sp: int, speed: float, bias: Vector3) -> void:
@@ -1416,6 +1539,8 @@ func panel_rect(i: int) -> Rect2:
 
 
 func _screen(at: Vector3) -> Vector2:
+	if cam.is_position_behind(at):
+		return Vector2.ZERO
 	return cam.unproject_position(at) / Vector2(vp.size)
 
 

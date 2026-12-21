@@ -10,7 +10,7 @@ permissions:
   contents: write
 jobs:
   builds:
-    name: Deck, Linux, Windows, macOS, Android
+    name: Deck, Linux, Windows, macOS, Android, Web
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -35,7 +35,9 @@ jobs:
           path: ~/godot-cache
           key: godot-4.7.1-linux-templates
       - name: Godot 4.7.1 and its export templates
-        run: tools/ci_setup.sh linux_release.x86_64 windows_release_x86_64.exe macos.zip android_release.apk icudt_godot.dat
+        run: tools/ci_setup.sh linux_release.x86_64 windows_release_x86_64.exe macos.zip android_release.apk icudt_godot.dat web_nothreads_release.zip
+      - name: brotli (the browser version's files, compressed ahead of time)
+        run: sudo apt-get install -y -q brotli
       - name: Android SDK, Java and the keystore
         run: |
           mkdir -p ~/.config/godot
@@ -56,7 +58,7 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_${kind}_PASSWORD=$P" >> "$GITHUB_ENV"
           done
       - name: Build
-        run: ONLY="deck linux windows macos android" SKIP_TESTS=1 tools/release.sh "$V"
+        run: ONLY="deck linux windows macos android web" SKIP_TESTS=1 tools/release.sh "$V"
       - uses: actions/upload-artifact@v4
         with:
           name: builds

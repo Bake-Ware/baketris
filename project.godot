@@ -23,6 +23,8 @@ config/icon="res://assets/icon.png"
 
 [audio]
 
+driver/output_latency.web=400
+
 general/ios/session_category=5
 
 buses/default_bus_layout="res://audio/bus_layout.tres"
@@ -53,6 +55,7 @@ lights_and_shadows/directional_shadow/size=2048
 anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.02, 0.02, 0.03, 1)
 lights_and_shadows/positional_shadow/atlas_size=1024
+shader_compiler/shader_cache/enabled.web=false
 
 [shader_globals]
 

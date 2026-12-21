@@ -44,6 +44,9 @@ var lines := {}                          # LINES, and the table's numbered ones 
 var sfx := {}
 var sfx_sets := {}                       # theme -> its ten; a few kept
 var sfx_order: Array = []
+var sfx_waiting := -1                     # a browser: the theme whose sounds are on their way
+var song_waiting := -1                    # and the song that starts when its style of it has come
+var hold_paused := false                  # (the pause it starts in)
 var voices := {}
 var players: Array[AudioStreamPlayer] = []
 var next_p := 0
@@ -128,6 +131,8 @@ func _ready() -> void:
 		for j in STEMS.size():
 			var m := AudioStreamPlayer.new()
 			m.bus = "Music"
+			if OS.has_feature("web"):            # mixed by the engine, not kept whole as a Web Audio buffer each
+				m.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 			add_child(m)
 			four.append(m)
 		decks.append(four)
@@ -151,6 +156,19 @@ func _ready() -> void:
 	for n: String in SHARED:
 		sfx[n] = _load("res://assets/sfx/%s.wav" % n)
 	apply()
+	if Packs.on:
+		Packs.hold = _reading_from
+
+
+## (a browser) A pack still being read from: not to be let go of yet.
+func _reading_from(n: String) -> bool:
+	for key: Array in asked:
+		if Packs.music_pack(key[0], key[1]) == n:
+			return true
+	for t: int in sfx_sets:
+		if (sfx_sets[t] as Dictionary).is_empty() and Packs.theme_pack(t) == n:
+			return true
+	return false
 
 
 func _load(path: String) -> AudioStream:
@@ -160,6 +178,10 @@ func _load(path: String) -> AudioStream:
 func use_theme(t: int, gently := false) -> void:
 	theme = t
 	cross_to(t, not gently)
+	sfx_waiting = -1
+	if not Packs.want(Packs.theme_pack(t)):         # (a browser: its sounds still on their way; these go on)
+		sfx_waiting = t
+		return
 	var d := sfx_set(t)
 	for n: String in SFX:
 		sfx[n] = d[n]
@@ -171,6 +193,10 @@ static func sfx_path(t: int, n: String) -> String:
 
 ## A theme's sounds, and its style of the song that plays, read ahead of time.
 func want_theme(t: int) -> void:
+	if not Packs.want(Packs.theme_pack(t)):
+		if song >= 0 and playing():
+			ask(song, t)
+		return
 	if not sfx_sets.has(t):
 		for n: String in SFX:
 			ResourceLoader.load_threaded_request(sfx_path(t, n))
@@ -351,7 +377,7 @@ func stream_of(s: int, st: int) -> Array:
 const ASKS_KEPT := 4
 func ask(s: int, st: int) -> void:
 	var key := [s, st]
-	if loaded.has(key) or asked.has(key):
+	if loaded.has(key) or asked.has(key) or not Packs.want(Packs.music_pack(s, st)):
 		return
 	asked.append(key)
 	for k in STEMS.size():
@@ -392,6 +418,16 @@ func ready_(s: int, st: int) -> bool:
 
 func start_song(i: int) -> void:
 	stop_music()
+	song_waiting = -1
+	var st := theme
+	var m := Packs.music_pack(i, st)
+	if not Packs.want(m):                            # a browser: that style of it is on its way
+		if not Packs.failed(m):
+			song_waiting = i
+			song = i
+			return
+		st = 0                                       # it could not be fetched: the one in the core
+		i = 0
 	song = i
 	want_layers = 0
 	peak_layers = 0
@@ -402,11 +438,13 @@ func start_song(i: int) -> void:
 	bars_done = 0
 	last_pos = 0.0
 	loops = 0
-	style = theme
+	style = st
 	next_style = -1
 	xf = 1.0
 	paused = false
 	_put(deck, stream_of(i, style), 0.0)
+	if st != theme:
+		cross_to(theme)
 
 
 ## Plays four stems on a deck from a place in the song, the layers as they are now, all four
@@ -473,11 +511,17 @@ func _cross() -> void:
 	style = st
 
 
+## A browser: something it wants to play is still being fetched.
+func waiting() -> bool:
+	return song_waiting >= 0 or sfx_waiting >= 0 or (next_style >= 0 and song >= 0 and not Packs.here(Packs.music_pack(song, next_style)))
+
+
 func playing() -> bool:
 	return on_deck[deck] != null and (decks[deck][0].playing or paused)
 
 
 func stop_music() -> void:
+	song_waiting = -1
 	for d in 2:
 		_stop_deck(d)
 		deck_vol[d] = 1.0
@@ -495,6 +539,7 @@ func stop_all() -> void:
 
 
 func _exit_tree() -> void:
+	Packs.hold = Callable()
 	stop_all()
 	for d: Array in decks:
 		for p: AudioStreamPlayer in d:
@@ -507,6 +552,7 @@ func _exit_tree() -> void:
 
 
 func pause_music(on: bool) -> void:
+	hold_paused = on
 	paused = on and on_deck[deck] != null
 	AudioServer.lock()
 	for d in 2:
@@ -521,7 +567,9 @@ func to_bar() -> float:
 	if song < 0 or on_deck[deck] == null or paused or not decks[deck][0].playing:
 		return 0.0
 	var bl := bar_len()
-	return bl - fposmod(place() + AudioServer.get_time_since_last_mix(), bl)
+	# (a browser mixes the music well ahead, project.godot's output_latency.web: what is heard is behind)
+	var heard := place() + AudioServer.get_time_since_last_mix() - (AudioServer.get_output_latency() if OS.has_feature("web") else 0.0)
+	return bl - fposmod(heard, bl)
 
 
 func bar_len() -> float:
@@ -543,6 +591,15 @@ func on_bar() -> void:
 
 func _process(dt: float) -> void:
 	voice_t += dt
+	if song_waiting >= 0 and (Packs.want(Packs.music_pack(song_waiting, theme)) or Packs.failed(Packs.music_pack(song_waiting, theme))):
+		var hp := hold_paused
+		start_song(song_waiting)
+		pause_music(hp)
+	if sfx_waiting >= 0 and Packs.want(Packs.theme_pack(sfx_waiting)):
+		var d := sfx_set(sfx_waiting)
+		for n: String in SFX:
+			sfx[n] = d[n]
+		sfx_waiting = -1
 	boom_t = maxf(0.0, boom_t - dt)
 	if on_deck[deck] != null and not paused and decks[deck][0].playing:
 		var pos := place() + AudioServer.get_time_since_last_mix()

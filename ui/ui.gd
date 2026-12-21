@@ -162,14 +162,44 @@ func hud_out() -> Color:
 
 
 func txt(s: String, x: float, y: float, size_: int, c: Color, align := 0, f: Font = SEMI, outline := 0, oc := Color.BLACK) -> void:
-	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+	if f == HEAVY and size_ > 40:
+		f = big()
+	var q := size_ if f == big_font else ladder(size_)
+	var k := float(size_) / q
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, q).x * k
 	var p := Vector2(x - (w * 0.5 if align == 1 else w if align == 2 else 0.0), y)
+	if q != size_:                                   # drawn at a size on the ladder, scaled to this one
+		draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(k, k), 0.0, p))
+		p = Vector2.ZERO
 	if outline > 0:
 		if inked() and oc.r + oc.g + oc.b < 0.1:
 			oc = Color(Themes.UI[main.theme_now].out, oc.a)
 		oc.a *= c.a
-		draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, outline, oc)
-	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, c)
+		draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, maxi(1, roundi(outline / k)), oc)
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, c)
+	if q != size_:
+		draw_set_transform_matrix(xf)
+
+
+## HEAVY as a distance field, for its large sizes (titles, banners, pops): one set of its letters
+## draws every size, where the font itself would draw them again at each size and keep them all.
+var big_font: FontFile                       # (not static: it must go before the text server does, at the end)
+func big() -> FontFile:
+	if big_font == null:
+		big_font = HEAVY.duplicate()
+		big_font.multichannel_signed_distance_field = true
+		big_font.msdf_size = 64
+		big_font.msdf_pixel_range = 32               # outlines up to a quarter of the size
+	return big_font
+
+
+## The sizes text is drawn at: each one up to 40, then steps 6% apart. A size that grows or shrinks
+## (a banner, a pop) would otherwise make the font draw its letters again at every one of them, and
+## keep them all (in a browser that memory is never given back).
+static func ladder(sz: int) -> int:
+	if sz <= 40:
+		return maxi(sz, 1)
+	return roundi(40.0 * pow(1.06, roundf(log(sz / 40.0) / log(1.06))))
 
 
 func panel(r: Rect2, a := 1.0, fill := true) -> void:
@@ -274,6 +304,12 @@ func _draw() -> void:
 		draw_multiline(c[1], Color(0, 0, 0, a * 0.45), 5.0)
 		draw_multiline(c[1], Color(1, 1, 1, a * 0.85), 2.0)
 		draw_set_transform(Vector2.ZERO)
+	var lt: String = main.loading_text()                 # a browser: a theme's sounds or a song on their way
+	if lt != "":
+		var sr: Rect2 = main.safe_rect()
+		var c := hud_text()
+		c.a = 0.55 + 0.35 * sin(t * 5.0)
+		txt(lt, sr.end.x - 22.0, sr.position.y + 30.0, 18, c, 2, SEMI, 4, Color(0, 0, 0, 0.7))
 	if fade > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
 
