@@ -524,6 +524,8 @@ func _assemble(t: int) -> Dictionary:
 			for q: String in ["dusk", "fear"]:
 				if b.data.has(q):
 					m.set_shader_parameter(q, b.data[q])
+				elif q == "fear" and pale >= 0.5:                # (a light place goes dark and warm; red over it would be a wash)
+					m.set_shader_parameter(q, Vector4(0.80, 0.44, 0.36, 0.55))
 	_build_well(t, b)
 	b.backs = b.root.get_children().filter(func(n: Node) -> bool: return n.has_meta("back"))
 	for n: Node3D in b.backs:
@@ -2220,6 +2222,7 @@ func _mood(dt: float) -> void:
 	var g := ses.game
 	var ease_ := 1.0 - exp(-dt * 1.6)
 	World.time = time
+	World.flash = flash_m
 	World.playing = menu_to < 0.5
 	World.height = lerpf(World.height, clampf(stack_top / 20.0, 0.0, 1.0), ease_)
 	World.danger = lerpf(World.danger, smoothstep(12.0, 18.0, float(stack_top)) if table_draw == null and ses.blast.used == 0 else 0.0, ease_)

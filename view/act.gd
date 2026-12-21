@@ -54,3 +54,29 @@ static func blast(s: float) -> float:
 ## A thing that takes this long to come and this long to go, following a value.
 static func ease_to(now: float, to: float, up := 1.2, down := 0.6) -> float:
 	return move_toward(now, to, World.dt * (up if to > now else down))
+
+
+## A bolt that jumps from a to b: by() gives how strong it is now (0: not there). w: how wide it may stray.
+static func bolt(root: Node3D, out: Dictionary, a: Vector3, b: Vector3, w: float, col: Color, by: Callable, p := {}) -> MeshInstance3D:
+	var l := a.distance_to(b)
+	var q := {"col": col, "len": l, "wide": w, "sway": w * 0.22, "seed_": a.x * 0.37 + b.y * 0.11}
+	q.merge(p, true)
+	var mat := Themes.shader_mat("bolt", q)
+	var mi := Themes._mesh(root, Themes._quad(Vector2(w, l)), mat, (a + b) * 0.5)
+	var up := (a - b).normalized()
+	var side := up.cross(Vector3.BACK).normalized()
+	mi.basis = Basis(side, up, side.cross(up))
+	mi.visible = false
+	var st := {"on": 0.0}
+	out.tick.append(func(_time: float, _heat: float, _beat: float) -> void:
+		var k: float = by.call()
+		mi.visible = k > 0.01
+		if absf(k - st.on) > 0.004:
+			st.on = k
+			mat.set_shader_parameter("power", k))
+	return mi
+
+
+## On and off by itself, more often the higher k (0..1) is: 1 while it is on. i: which of several.
+static func spit(i: int, rate: float, k: float) -> float:
+	return 1.0 if fposmod(sin(floor(World.time * rate + i * 0.37) * 12.9 + i * 7.0) * 437.5, 1.0) < k else 0.0

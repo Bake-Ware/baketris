@@ -123,6 +123,27 @@ static func _storm(root: Node3D, env: Environment, out: Dictionary) -> void:
 		for i in arcs.size():
 			var z := 1.0 if fposmod(sin(floor((time * 3.0 + World.heat_t * 2.0)) * 12.9 + i * 7.0) * 437.5, 1.0) < 0.10 + 0.22 * heat else 0.0
 			(arcs[i].material_override as ShaderMaterial).set_shader_parameter("power", z * (0.5 + 0.35 * heat)))
+	# what the towers do: they spark across to one another as the energy climbs, and a Jacob's ladder
+	# climbs between those above the play; danger calls the lightning down on them; a blast brings it all at once
+	var blue := Color("9cc4ff")
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		Act.bolt(root, out, Vector3(s * 13.2, 17.4 if i == 0 else 15.4, -4.6), Vector3(s * 20.6, 23.4 if i == 0 else 21.6, -12.5), 4.2, blue, func() -> float:
+			return maxf(Act.spit(i, 5.0, 0.06 + 0.16 * World.drive + 0.10 * World.energy + 0.25 * World.danger) * (0.35 + 0.4 * World.drive), Act.blast(1.3)) * World.flash)
+		Act.bolt(root, out, Vector3(s * 14.5, 46, -12.0), Vector3(s * 13.2, 17.2 if i == 0 else 15.2, -5.0), 7.0, blue, func() -> float:
+			var q := fposmod(World.time * 0.42 + i * 0.5, 1.0)                               # (each at most once in 2.4 s)
+			return maxf(exp(-q * 14.0) * 1.3 * smoothstep(0.35, 0.8, World.danger), Act.blast(0.7) * 1.4) * World.flash, {"rate": 7.0})
+	var ladder := {"y": 0.0}
+	var rung := Act.bolt(root, out, Vector3(-5.2, 21.2, 0.0), Vector3(5.2, 21.2, 0.0), 2.4, Color("b8a4ff"), func() -> float:
+		return smoothstep(0.55, 1.0, World.energy) * 0.55 * (1.0 - ladder.y) * World.flash, {"rate": 16.0})
+	out.tick.append(func(_time: float, _heat: float, _beat: float) -> void:
+		ladder.y = fposmod(ladder.y + World.dt * 0.55, 1.0)
+		rung.position.y = 21.2 + ladder.y * ladder.y * 5.0)
+	Act.bolt(root, out, Vector3(1.5, 48, -1.6), Vector3(-0.5, 1.0, -1.6), 12.0, blue, func() -> float: return Act.blast(0.55) * 2.2 * World.flash, {"rate": 9.0})      # behind the well
+	out.fear = Vector4(0.60, 0.72, 1.0, 0.9)
+	out.hot_col = Vector4(0.42, 0.66, 1.0, 1.0)
+	out.dusk = Vector3(0.62, 0.66, 0.96)
+	out.grade = Vector4(0.10, 0.80, 0.34, 1.0)
 	out.well = {"base": Color(0.010, 0.014, 0.022, 0.93), "line": Color("33455c"), "style": 0, "line_w": 0.026}
 	out.frame = {"base": Color("6a3a20"), "glow": Color("6fa8ff"), "metal": 0.85, "rough": 0.35, "lit": 0.12}
 	var fp := []

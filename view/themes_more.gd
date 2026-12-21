@@ -45,7 +45,7 @@ static func block_mesh(t: int) -> ArrayMesh:
 			for f: Array in BlockMesh.AX:
 				parts.append([ice, Transform3D(Basis(f[0], f[1], f[2] * 0.22), f[2] * 0.425), Color(1, 0, 0)])
 			return BlockMesh.merge(parts)
-	return BlockMesh.gem(0.475)
+	return BlockMesh.rounded(0.482, 0.075, 2)
 
 
 static func build(t: int, root: Node3D, env: Environment, out: Dictionary) -> void:
@@ -554,16 +554,39 @@ static func _cosmos(root: Node3D, env: Environment, out: Dictionary) -> void:
 		n.set_meta("p", n.position)
 		rocks.append(n)
 	Themes._motes(root, 300, {"col": Color("e8e0ff"), "col2": Color("8ac8ff"), "size": 0.07, "power": 1.0, "drift": Vector3(0, -0.2, 2.2), "sway": 0.0, "box": Vector3(44, 30, 34), "centre": Vector3(0, 10, -14)})
+	# the hole: it feeds on the stack's height. What drifts here falls towards it, and a blast throws it all out
+	var hole := _m("hole")
+	var hm := Themes._mesh(root, Themes._quad(Vector2(16, 16)), hole, Vector3(-17.5, 14.5, -16))
+	var st := {"k": 0.0}
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		planet.rotation.y = time * 0.03
 		rim.light_energy = 1.4 + 0.7 * heat + 0.5 * beat * heat
 		rim.light_color = Color("8a5aff").lerp(Color("ff5a7a"), heat / 3.5)
+		var q := Act.blast(4.0)
+		var out_ := q * q * (1.0 - exp(-World.boom_t * 5.0))
+		st.k = Act.ease_to(st.k, World.danger, 0.35, 0.8)
+		var far: float = 0.55 + 0.75 * st.k + 0.10 * World.drive - 0.35 * out_
+		hm.scale = Vector3.ONE * maxf(far, 0.05)
+		hm.position = Vector3(lerpf(-22.5, -19.0, st.k), 4.0 + sin(time * 0.13) * 1.2, -16)
+		hole.set_shader_parameter("flare", out_)
+		var c := hm.position
 		var i := 0
 		for n: Node3D in rocks:
 			var v: Vector3 = n.get_meta("v")
-			n.rotation = v * (time * 0.6 + World.heat_t * 0.5)
-			n.position = (n.get_meta("p") as Vector3) + Vector3(0, sin(time * 0.4 + i) * (0.5 + 0.35 * heat), beat * heat * 0.25)
+			n.rotation = v * (time * 0.6 + World.heat_t * 0.5 + World.danger_t * 1.5)
+			var p := (n.get_meta("p") as Vector3) + Vector3(0, sin(time * 0.4 + i) * (0.5 + 0.35 * heat), beat * heat * 0.25)
+			var d := p - c
+			var in_: float = fposmod(i * 0.137 + World.danger_t * 0.16 + time * 0.004, 1.0) * st.k          # (round and in)
+			var a: float = in_ * 5.0
+			p = c + Vector3(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a), d.z) * (1.0 - in_)
+			n.scale = Vector3.ONE * (1.0 - in_ * in_)
+			n.position = p + (p - Vector3(0, 9, 0)).normalized() * out_ * 9.0
 			i += 1)
+	Act.shaken(root, out, BlockMesh.gem(0.22, 0.2), 150, [[Vector3(0, 9, -3), Vector3(5, 8, 1)]],
+		{"col": Color("8a5aff"), "col2": Color("ffd2a0"), "lit": 1.6, "grav": 0.0, "drag": 1.2, "out_": Vector3(22, 16, 4)}, -40.0, 3.2)
+	out.dusk = Vector3(0.62, 0.70, 1.05)
+	out.fear = Vector4(1.0, 0.52, 0.30, 0.7)
+	out.grade = Vector4(0.20, 0.66, 0.30, 1.0)
 	out.well = {"base": Color(0.012, 0.008, 0.035, 0.95), "line": Color("3a3488"), "style": 1, "line_w": 0.045}
 	out.frame = {"base": Color("2c2848"), "glow": Color("a06aff"), "metal": 0.8, "rough": 0.2, "lit": 0.35}
 	out.vignette = 0.3

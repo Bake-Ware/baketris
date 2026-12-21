@@ -31,6 +31,7 @@ static var best := 0              # the best score there is in this mode
 static var best_text := ""
 static var score := 0
 static var tall := false         # the screen is upright
+static var flash := 1.0         # how bright what flashes may be (REDUCE FLASHES)
 static var playing := false       # a person's game is on (not the menus' demo)
 
 

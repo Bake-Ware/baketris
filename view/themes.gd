@@ -20,7 +20,7 @@ const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 # how blocks of a colour that touch are joined (Joins): F they melt into one body, P each piece is one
 # solid thing and stays apart from its neighbours, C every block by itself
 const JOIN := [P, P, F, F, C, P,          # GARAGE NEON FORGE GLACIER VOXEL TUBE TOYBOX
-	F, P, P, F, P, P, C,                  # ABYSS PAPER CLOCKWORK CIRCUIT TEMPLE BAKERY COSMOS
+	F, P, P, F, P, P, P,                  # ABYSS PAPER CLOCKWORK CIRCUIT TEMPLE BAKERY COSMOS
 	P, C, C, F, C, P, F,                  # STORM PINBALL HIVE GARDEN DISCO CATHEDRAL DESERT
 	C, C, C, P, C,                        # 8-BIT 16-BIT 32-BIT 64-BIT DOT LCD
 	C, C, P, F, P,                        # TERMINAL NIXIE COMIC CLAY STUDS
