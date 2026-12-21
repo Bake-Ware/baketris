@@ -6,7 +6,6 @@ render_mode unshaded, fog_disabled;
 #include "common.gdshaderinc"
 global uniform vec4 boom_at;
 global uniform vec4 boom_col;
-global uniform vec4 mood;
 uniform vec3 lamp = vec3(-9.8, 19.0, -2.0);
 uniform float lamp_e = 1.0;
 uniform float red_e = 0.0;

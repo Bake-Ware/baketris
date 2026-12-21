@@ -13,6 +13,7 @@ void fragment() {
 	vec2 u = uv;
 	float w = in_play(uv, 0.02);
 	u.x += (ph(vec2(floor(px.y), st)) - 0.5) * 0.0016 * (1.0 - w) + band * (ph(vec2(floor(px.y * 0.5), st)) - 0.5) * 0.03 * (1.0 - 0.85 * w);
+	u.x += (ph(vec2(floor(px.y / 6.0), st)) - 0.5) * 0.10 * step(0.90, ph(vec2(floor(px.y / 40.0), floor(clock * 9.0)))) * max(boom_uv.w * 0.6, mood.x * 0.35) * (1.0 - w);      // the tape is chewed
 	vec2 o = vec2(1.0 / 1280.0, 0.0);
 	vec3 m = textureLod(TEXTURE, u, 0.0).rgb;
 	// sharp in the light, smeared to the right in the colour

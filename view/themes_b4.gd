@@ -284,6 +284,7 @@ static func _blacksun(root: Node3D, env: Environment, out: Dictionary) -> void:
 			var c: String = cols[(k * 2 + (s + 1) / 2) % 5]
 			var body: ShaderMaterial = B.call(c, Color(c).darkened(0.35).to_html(), 2)
 			var h := Kit.node(root, Vector3(x, 0, z))
+			houses.append(h)
 			Kit.put(h, Kit.box(6.0, 4.4, 5.0), body, Vector3(0, -0.8, 0))
 			var pr := PrismMesh.new()
 			pr.size = Vector3(7.2, 2.8, 5.6)
@@ -297,6 +298,17 @@ static func _blacksun(root: Node3D, env: Environment, out: Dictionary) -> void:
 				Kit.put(h, Kit.box(0.24, 1.1, 0.1), B.call("ffffff", "c8c0d0"), Vector3(-3.4 + f * 0.85, -2.5, 4.2))
 			Kit.put(h, Kit.box(7.0, 0.14, 0.08), B.call("ffffff", "c8c0d0"), Vector3(0, -2.4, 4.2))
 			Kit.put(h, Kit.ball(1.1, 12), B.call("3ab04a", "1a6a4a"), Vector3(-s * 4.4, -1.9, 2.0))
+	# nothing holds the street down when the sun is near; a blast throws it up in the air
+	out.tick.append(func(time: float, _heat: float, _beat: float) -> void:
+		var up := World.danger
+		var q := maxf(0.0, sin(minf(World.boom_t * 2.4, PI))) * exp(-World.boom_t * 0.5) if World.boom_t < 1.4 else 0.0
+		for i in houses.size():
+			var h: Node3D = houses[i]
+			var k := 0.6 + 0.13 * (i * 5 % 7)
+			h.position.y = up * k * (3.4 + sin(time * 0.7 + i * 1.7) * 0.8) + q * 4.5 * k
+			h.rotation = Vector3(sin(time * 0.31 + i) * 0.22, sin(time * 0.23 + i * 2.0) * 0.5, sin(time * 0.4 + i * 1.3) * 0.30) * up + Vector3(0.10, 0.2, 0.26) * q * (1.0 if i % 2 else -1.0))
+	out.fear = Vector4(1.0, 0.46, 0.30, 0.55)
+	out.dusk = Vector3(0.86, 0.66, 0.92)
 	out.pass = Kit.m("pass_blacksun")
 	out.pass_well = true
 	out.take = 0

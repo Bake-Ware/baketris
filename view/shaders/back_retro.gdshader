@@ -7,18 +7,22 @@ void fragment() {
 	vec3 c = vec3(0.0);
 	float hor = -0.16;
 	float y = q.y - hor;
-	c = mix(vec3(0.95, 0.20, 0.42), vec3(0.22, 0.02, 0.36), smoothstep(0.0, 0.62, y));
+	// the evening goes on with the level: the sun sinks into the sea, the sky with it; danger is a red one
+	float down = mood.y;
+	c = mix(mix(vec3(0.95, 0.20, 0.42), vec3(0.34, 0.05, 0.50), down), mix(vec3(0.22, 0.02, 0.36), vec3(0.05, 0.02, 0.22), down), smoothstep(0.0, 0.62, y));
+	c = mix(c, vec3(1.0, 0.10, 0.10) * (0.35 + 0.65 * smoothstep(0.5, 0.0, y)), mood.x * 0.55);
 	c = mix(c, vec3(0.02, 0.005, 0.10), smoothstep(0.35, 1.05, y));
 	vec2 sc = floor(q * 90.0);
 	c += step(0.993, ihash(sc)) * smoothstep(0.3, 0.9, y) * (0.5 + 0.5 * sin(clock * 2.0 + ihash(sc + 3.0) * 60.0));
 	// the sun, cut by the mist
-	vec2 s = q - vec2(0.0, hor + 0.42);
+	vec2 s = q - vec2(0.0, hor + 0.42 - 0.74 * down);
 	float r = length(s);
-	float R = 0.56 + 0.015 * beat * heat;
+	float R = 0.56 + 0.015 * beat * heat + 0.05 * mood.x;
+	s.x += mood.x * 0.05 * sin(s.y * 26.0 + clock * 3.0) * smoothstep(0.3, -0.5, s.y);              // (and it will not hold still)
 	float cut = fract(s.y * 9.0 + (clock + heat_t) * 0.12);
 	float w = mix(0.0, 0.62, smoothstep(0.30, -0.5, s.y));
-	if (r < R && cut > w) c = mix(vec3(1.0, 0.18, 0.46), vec3(1.0, 0.86, 0.22), smoothstep(-0.45, 0.5, s.y)) * 1.15;
-	c += vec3(1.0, 0.25, 0.45) * exp(-max(r - R, 0.0) * 4.0) * 0.26 * step(0.0, y) * (1.0 + 0.2 * heat);
+	if (r < R && cut > w && y > 0.0) c = mix(vec3(1.0, 0.18, 0.46), vec3(1.0, 0.86, 0.22), smoothstep(-0.45, 0.5, s.y)) * 1.15;
+	c += vec3(1.0, 0.25, 0.45) * exp(-max(r - R, 0.0) * 4.0) * 0.26 * (1.0 - 0.5 * down) * step(0.0, y) * (1.0 + 0.2 * heat);
 	// mountains, drawn in their edges
 	for (int i = 0; i < 2; i++) {
 		float fi = float(i);
@@ -36,6 +40,9 @@ void fragment() {
 		// the sea, with the sun lying on it in bars, and a road
 		float d = 0.05 / (-y + 0.012);
 		c = mix(vec3(0.06, 0.01, 0.16), vec3(0.65, 0.10, 0.42), exp(y * 7.0));
+		float front = boom_uv.z * 0.035, away = -y;                                 // a blast rolls out to the horizon as a wave of light
+		float swell = boom_uv.z > 0.01 && boom_uv.w > 0.0 ? exp(-pow((0.86 - away - front) * 14.0, 2.0)) * boom_uv.w : 0.0;
+		c += vec3(0.2, 0.9, 1.0) * swell * 0.9;
 		float wv = inoise(vec2(q.x * 6.0 * d + clock * 0.3, d * 10.0 - (clock * 1.2 + heat_t)));
 		float path = smoothstep(0.62 + 0.4 * (-y), 0.0, abs(q.x)) ;
 		c += vec3(1.0, 0.45, 0.35) * step(0.60, wv) * path * 0.8;

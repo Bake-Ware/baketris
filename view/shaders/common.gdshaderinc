@@ -5,6 +5,8 @@ global uniform float clock;   // the world's clock, seconds: TIME's place, every
 global uniform float heat_t;  // heat, summed over that clock. A speed that follows the energy is
                               // clock * a + heat_t * b, never clock * (a + b * heat): that would move the
                               // whole past along with it, and the scenery would race (tests/test_clock.gd)
+global uniform vec4 mood;      // danger, level (0..1), the held breath, a clear
+global uniform vec4 boom_uv;   // a blast: where on the screen, how far its front has come (blocks), how bright
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 345.45));

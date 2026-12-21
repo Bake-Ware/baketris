@@ -12,7 +12,7 @@ void fragment() {
 	vec2 e = min(uv, 1.0 - uv) * vec2(1.6, 1.0);
 	float ed = min(e.x, e.y) - 0.05 * length(max(0.25 - e, 0.0));
 	float fr = pn(uv * vec2(9.6, 6.0)) * 0.5 + pn(uv * vec2(28.0, 18.0)) * 0.3 + pn(uv * vec2(80.0, 50.0)) * 0.2;
-	float frost = smoothstep(0.20 + 0.02 * heat * 0.0, -0.02, ed - (fr - 0.5) * 0.28) * (1.0 - w);
+	float frost = smoothstep(0.20 + 0.22 * mood.x + 0.05 * mood.y, -0.02 + 0.10 * mood.x, ed - (fr - 0.5) * 0.28) * (1.0 - w);
 	vec2 rf = (vec2(pn(uv * vec2(60.0, 38.0)), pn(uv * vec2(60.0, 38.0) + 9.0)) - 0.5) * 0.020 * frost;
 	c = textureLod(TEXTURE, uv + rf, 0.0).rgb;
 	vec3 s = vec3(0.0);

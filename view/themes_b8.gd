@@ -181,13 +181,25 @@ static func _xmas(root: Node3D, env: Environment, out: Dictionary) -> void:
 	for k in 3:
 		Kit.put(man, Kit.ball(0.08, 8), coal, Vector3(0, 2.2 + k * 0.4, 0.86))
 	Kit.put(man, Kit.ring(0.42, 0.72, 18), Themes._std(Color("c81828"), 0, 0.9), Vector3(0, 3.3, 0))
-	Kit.put(man, Kit.cyl(0.42, 0.42, 0.7, 14), coal, Vector3(0, 4.65, 0))
-	Kit.put(man, Kit.cyl(0.72, 0.72, 0.08, 16), coal, Vector3(0, 4.32, 0))
+	var hat := Kit.node(man, Vector3(0, 4.32, 0))
+	Kit.put(hat, Kit.cyl(0.42, 0.42, 0.7, 14), coal, Vector3(0, 0.33, 0))
+	Kit.put(hat, Kit.cyl(0.72, 0.72, 0.08, 16), coal)
 	Themes._motes(root, 460, {"col": Color("ffffff"), "col2": Color("c0d8ff"), "size": 0.10, "power": 0.8, "drift": Vector3(0.4, -1.4, 0.1), "sway": 0.9, "centre": Vector3(0, 10, -3), "box": Vector3(40, 28, 18)})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		warm.light_energy = 1.7 + heat * 0.5 + beat * heat * 0.4
 		man.rotation.z = sin((time * 1.2 + World.heat_t)) * (0.02 + 0.05 * heat)
 		man.position.y = -2.3 + absf(sin((time * 2.4 + World.heat_t))) * 0.25 * heat)
+	# a blast: the trees drop their snow, and somebody loses their hat for a moment
+	out.tick.append(func(_time: float, _heat: float, _beat: float) -> void:
+		var t := World.boom_t
+		var up := maxf(0.0, 9.0 * t - 7.5 * t * t) if t < 1.2 else 0.0
+		hat.position = Vector3(sin(t * 3.0) * up * 0.12, 4.32 + up, 0)
+		hat.rotation.z = t * 5.24 if t < 1.2 else 0.0)
+	Act.shaken(root, out, Kit.ball(0.16, 6), 260, [[Vector3(-13.8, 6.0, -5.0), Vector3(3.6, 6.0, 2.0)], [Vector3(17.5, 5.0, -8.0), Vector3(3.2, 5.5, 2.0)]],
+		{"col": Color("e8f0ff"), "col2": Color("b8c8f0"), "lit": 0.4, "grav": 11.0, "drag": 1.5, "out_": Vector3(3, 1, 3)}, -2.4, 3.6)
+	Act.weather(root, out, 520, {"col": Color("ffffff"), "col2": Color("d0e0ff"), "size": 0.15, "power": 0.9, "drift": Vector3(15.0, -3.2, 0.6), "sway": 1.4, "centre": Vector3(0, 9, -2), "box": Vector3(44, 28, 8)}, func() -> float: return smoothstep(0.05, 0.9, World.danger))
+	out.fear = Vector4(0.72, 0.84, 1.0, 0.8)
+	out.dusk = Vector3(0.74, 0.76, 1.05)
 	out.pass = Kit.m("pass_xmas")
 	out.pass_well = true
 	out.take = 0

@@ -184,10 +184,12 @@ static func _retro(root: Node3D, env: Environment, out: Dictionary) -> void:
 			var z := lerpf(-58.0, 8.0, u)
 			n.position = Vector3(float(n.get_meta("s")) * (8.6 + (1.0 - u) * 1.0), -4.2, z)
 			n.visible = z < 3.0)
+	out.dusk = Vector3(0.80, 0.74, 1.05)
+	out.fear = Vector4(1.0, 0.42, 0.40, 0.45)
 	out.pass = Kit.m("pass_retro")
 	out.pass_well = true
 	out.take = 6
-	out.well = {"base": Color(0.020, 0.004, 0.045, 0.90), "line": Color("6a1a7a"), "style": 2, "line_w": 0.045}
+	out.well = {"base": Color(0.020, 0.004, 0.045, 0.955), "line": Color("6a1a7a"), "style": 2, "line_w": 0.045}
 	out.frame = {"base": Color("d8c8e8"), "glow": Color("ff50b0"), "metal": 0.9, "rough": 0.12, "lit": 0.5}
 	out.frame_only = [[Vector3(0.34, 21.2, 0.9), Vector3(-5.22, 10.1, 0)], [Vector3(0.34, 21.2, 0.9), Vector3(5.22, 10.1, 0)], [Vector3(10.8, 0.34, 0.9), Vector3(0, -0.2, 0)]]
 	out.vignette = 0.35
