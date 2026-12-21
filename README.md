@@ -232,6 +232,7 @@ Tests (headless, no display):
     godot --headless --path . --import                                   # once
     godot --headless --path . -s tests/test_rules.gd                     # against Game.java's traces
     godot --headless --path . -s tests/test_modes.gd                     # energy, smash, blast, ZEN
+    godot --headless --path . -s tests/test_themes.gd                    # all 65 theme changes in a row, a limit on each
     godot --headless --path . -s tests/test_bank.gd                      # holding banks the OVERDRIVE
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
     godot --headless --path . -s tests/test_stems.gd                     # the stems: lengths, loops
