@@ -134,6 +134,8 @@ func tick(dt: float) -> void:
 	for p: Array in pops:
 		p[1] += dt
 	pops = pops.filter(func(p: Array) -> bool: return p[1] < p[2])
+	if main.state == main.MENU and main.step == main.STEP_THEME:
+		_wall_move(dt)
 	score_v = lerpf(score_v, main.ses.game.score, 1.0 - exp(-dt * 14.0))
 	var gm: Rules = main.ses.game
 	World.best = main.settings.bests[gm.mode] if gm.mode < main.settings.bests.size() else 0
@@ -566,9 +568,18 @@ func _title(x: float, y: float, w: float) -> void:
 func _boot() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03))
 	_title(cx - 340, 360, 680)
-	var k: float = clampf(main.boot_i / 9.0, 0, 1)
-	draw_rect(Rect2(cx - 220, 470, 440, 8), Color(1, 1, 1, 0.12))
-	draw_rect(Rect2(cx - 220, 470, 440 * k, 8), Color("ffb84a"))
+	# a row of ten fills as it gets ready, and goes as rows do
+	var n: float = clampf(main.boot_i / 8.0, 0.0, 1.0) * 10.0
+	const PAL := ["ff4f9a", "3f8dff", "ffc62b", "1fc7a6", "9a55ff", "7ed321", "ff6a2b"]
+	draw_rect(Rect2(cx - 226, 474, 452, 46), Color(1, 1, 1, 0.05))
+	for i in ceili(n):
+		var c := Color(PAL[i * 3 % 7])
+		var x := cx - 220 + i * 44.0
+		draw_rect(Rect2(x + 1, 478, 42, 38), c)
+		draw_rect(Rect2(x + 1, 478, 42, 6), c.lightened(0.45))
+		draw_rect(Rect2(x + 1, 510, 42, 6), c.darkened(0.35))
+	if n >= 10.0:
+		draw_rect(Rect2(cx - 226, 474, 452, 46), Color(1, 1, 1, 0.75))
 
 
 func _menu() -> void:
@@ -735,7 +746,88 @@ func star(at: Vector2, r: float, c: Color) -> void:
 	draw_colored_polygon(pts, c)
 
 
-## The themes: tabs along the top (L1 and R1), two columns read across, a star on a favourite.
+const WALL := Rect2(60, 184, 616, 544)     # the wall of themes: cards three across, scrolling
+const CARD := Vector2(200, 125)
+const CARD_STEP := Vector2(208, 133)
+const ACROSS := 3
+const THUMBS := Vector2i(232, 145)           # assets/themes.webp (tools/make_thumbs.gd): 9 across
+var thumbs: Texture2D
+var wall_y := 0.0                            # how far down it is scrolled, in rows
+var wall_of := -1                            # the tab that is of
+var card_k := {}                             # how far each card is out of the wall: 0..1
+
+
+## The wall goes along with the cursor, a row before it is at the edge.
+func _wall_move(dt: float) -> void:
+	var M := main
+	var n: int = M.tab_list(M.tab).size()
+	var rows := ceili(n / float(ACROSS))
+	var most := maxf(0.0, rows - WALL.size.y / CARD_STEP.y)
+	var r: int = M.sel / ACROSS
+	var to := clampf(wall_y, r - 2.06, r - 1.0)
+	to = clampf(to, 0.0, most)
+	if wall_of != M.tab:
+		wall_of = M.tab
+		wall_y = clampf(r - 1.5, 0.0, most)
+		card_k.clear()
+	else:
+		wall_y = lerpf(wall_y, to, 1.0 - exp(-dt * 16.0))
+		if absf(wall_y - to) < 0.002:
+			wall_y = to
+	for k: int in card_k.keys():
+		if k != M.sel:
+			card_k[k] = move_toward(card_k[k], 0.0, dt * 7.0)
+			if card_k[k] <= 0.0:
+				card_k.erase(k)
+	card_k[M.sel] = move_toward(card_k.get(M.sel, 0.0), 1.0, dt * 9.0)
+
+
+## One theme's card: its picture, its seven colours, its name.
+func _card(i: int, th: int, at: Vector2, k: float) -> void:
+	var M := main
+	var pop_ := sin(minf(k, 1.0) * PI * 0.5)
+	var r := Rect2(at, CARD).grow_individual(9.0 * pop_, 6.0 * pop_, 9.0 * pop_, 6.0 * pop_)
+	var v := r.intersection(WALL.grow(7.0))
+	if v.size.y < 3.0:
+		return
+	hit(r.intersection(WALL), "item", i)
+	if k > 0.0:
+		draw_rect(Rect2(v.position + Vector2(4, 6), v.size), Color(0, 0, 0, 0.45 * pop_))
+		draw_rect(v.grow(4.0 * pop_), col("accent"))
+	var from := Vector2(th % 9, th / 9) * Vector2(THUMBS)
+	var q := Vector2(THUMBS) / r.size
+	var lit := 1.0 if k > 0.0 else 0.80
+	draw_texture_rect_region(thumbs, v, Rect2(from + (v.position - r.position) * q, v.size * q), Color(lit, lit, lit))
+	var nh := 27.0 + 4.0 * pop_
+	var y0 := r.end.y - nh
+	var strip := Rect2(r.position.x, y0, r.size.x, nh).intersection(v)
+	if strip.size.y > 0.0:
+		draw_rect(strip, Color(0.02, 0.02, 0.03, 0.80))
+	var pal := Themes.PALETTES[th] as Array
+	if y0 > v.position.y and y0 < v.end.y - 3.0:
+		for c in 7:
+			draw_rect(Rect2(r.position.x + r.size.x * c / 7.0, y0 - 1.0, r.size.x / 7.0 + 0.5, 3.0), Color(pal[c]))
+	var seen := clampf((v.end.y - y0) / nh * 1.6 - 0.6, 0.0, 1.0) * clampf((y0 - v.position.y) / 20.0, 0.0, 1.0)
+	if seen > 0.0:
+		var sz := fit(Themes.NAMES[th], r.size.x - 14.0, 21 + int(3.0 * pop_), HEAVY)
+		txt(Themes.NAMES[th], r.get_center().x, r.end.y - 7.0, sz, Color(1, 1, 1, seen), 1, HEAVY)
+	if M.settings.favs.has(th):
+		var s_at := Vector2(r.end.x - 17.0, r.position.y + 17.0)
+		if s_at.y - 13.0 > WALL.position.y - 7.0 and s_at.y + 13.0 < WALL.end.y + 7.0:
+			draw_circle(s_at, 13.0, Color(0, 0, 0, 0.55))
+			star(s_at, 10.0, Color("ffd23a"))
+	if k > 0.0:                                          # a shine goes over the one under the cursor
+		var x := fposmod(t * 150.0, 640.0) - 60.0
+		if x < r.size.x + 40.0 and v.size == r.size:
+			var x0 := clampf(x, 0.0, r.size.x)
+			var x1 := clampf(x + 34.0, 0.0, r.size.x)
+			var x2 := clampf(x - 6.0, 0.0, r.size.x)
+			var x3 := clampf(x - 40.0, 0.0, r.size.x)
+			if x1 - x3 > 1.0 and x1 > x0 and x2 > x3:
+				draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + x0, r.position.y), Vector2(r.position.x + x1, r.position.y), Vector2(r.position.x + x2, y0), Vector2(r.position.x + x3, y0)]), Color(1, 1, 1, 0.14))
+
+
+## The themes: tabs along the top (L1 and R1), a wall of their pictures read across, a star on a favourite.
 func _step_theme() -> void:
 	var M := main
 	var pr := Rect2(48, 104, 640, 632)
@@ -766,36 +858,20 @@ func _step_theme() -> void:
 		txt("No favourites yet.", tx, 360, 30, col("text"), 1, HEAVY)
 		txt("X marks the theme under the cursor as one.", tx, 400, 22, col("text", 0.8), 1)
 		return
-	var step_ := 38.0
-	var rows := (list.size() + 1) / 2
-	var show_ := mini(rows, 14)
-	var top: int = clampi(M.sel / 2 - show_ / 2, 0, rows - show_)
-	for r in show_:
-		for c in 2:
-			var i: int = (top + r) * 2 + c
-			if i >= list.size():
-				break
-			var t: int = list[i]
-			var x := 74.0 + c * 308.0
-			var y := 216.0 + r * step_
-			var on: bool = i == M.sel
-			hit(Rect2(x - 4, y - 28, 300, step_), "item", i)
-			if on:
-				slab(Rect2(x - 4, y - 26, 292, 34), col("accent", 0.95), 8)
-			var pal := Themes.PALETTES[t] as Array
-			for k in 7:                                       # its seven colours
-				draw_rect(Rect2(x + 6 + k * 5, y - 19, 5, 20), Color(pal[k]))
-			var tc := dark if on else col("text", 1.0 if t == M.theme_now else 0.9)
-			var sz := 25
-			while HEAVY.get_string_size(Themes.NAMES[t], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 206:
-				sz -= 1
-			txt(Themes.NAMES[t], x + 50, y, sz, tc, 0, HEAVY)
-			if M.settings.favs.has(t):
-				star(Vector2(x + 272, y - 9), 10, dark if on else col("hot"))
-	if top > 0:
-		txt("▲", 674, 214, 16, col("text", 0.7), 1)
-	if top + show_ < rows:
-		txt("▼", 674, 726, 16, col("text", 0.7), 1)
+	if thumbs == null:
+		thumbs = load("res://assets/themes.webp")
+	var r0 := maxi(0, int(floorf(wall_y)))
+	var order := range(r0 * ACROSS, mini(list.size(), (r0 + 6) * ACROSS))
+	order.erase(M.sel)
+	order.append(M.sel)                                      # the one under the cursor over its neighbours
+	for i: int in order:
+		_card(i, list[i], WALL.position + Vector2((i % ACROSS) * CARD_STEP.x, (i / ACROSS - wall_y) * CARD_STEP.y + 2.0), card_k.get(i, 0.0))
+	var rows := ceili(list.size() / float(ACROSS))
+	var shown := WALL.size.y / CARD_STEP.y
+	if rows > shown:                                         # how far down it is
+		var bar := Rect2(pr.end.x - 7.0, WALL.position.y, 3.0, WALL.size.y)
+		draw_rect(bar, col("text", 0.15))
+		draw_rect(Rect2(bar.position + Vector2(0, bar.size.y * wall_y / rows), Vector2(3.0, bar.size.y * shown / rows)), col("accent"))
 	if M.settings.theme_cycle:
 		txt("CYCLE: " + ThemeCycle.LABELS[M.settings.theme_cycle] + ", " + M.cycle_from_name(), size.x - 40, 40, 20, menu_col(), 2, SEMI, 7, menu_out())
 
@@ -907,7 +983,47 @@ func _over() -> void:
 	if main.ses.smashes or main.ses.blasts:
 		txt("%d SMASHES    %d BLASTS" % [main.ses.smashes, main.ses.blasts], cx, 426, 24, col("hot"), 1, SEMI, 6)
 	if main.over_t > 0.6:
-		_items(main.OVER_ITEMS, cx, 510, 66, 44, 1)
+		_items(main.OVER_ITEMS, cx, 608 if main.story.size() >= 8 else 510, 66, 44, 1)
+	if main.story.size() >= 8:
+		_story(456.0, clampf((main.over_t - 0.25) / 1.1, 0.0, 1.0))
+
+
+## The game that was, as a skyline of little blocks: how high the stack stood as it went on, a star over
+## each time four rows went, a flame over a blast or a smash. It builds from the left.
+func _story(y: float, k: float) -> void:
+	const N := 46
+	const S := 11.0
+	var st: PackedByteArray = main.story
+	var n := mini(N, st.size())
+	var x0 := cx - n * S * 0.5
+	var pal: Array = Themes.PALETTES[main.theme_now]
+	var base := y + 82.0
+	draw_rect(Rect2(x0 - 14, y - 16, n * S + 28, 106), Color(0.02, 0.02, 0.03, 0.55))
+	var marks := {}
+	for i: int in main.story_at:
+		var c := mini(n - 1, i * n / st.size())
+		marks[c] = maxi(marks.get(c, 0), main.story_at[i])
+	for c in n:
+		var up := clampf(k * (n + 8.0) - c, 0.0, 8.0) / 8.0
+		if up <= 0.0:
+			break
+		var hi := 0
+		for i in range(c * st.size() / n, maxi(c * st.size() / n + 1, (c + 1) * st.size() / n)):
+			hi = maxi(hi, st[i])
+		var cells := ceili(hi * 0.4)
+		for r in cells:
+			var f := clampf(up * 2.0 - r * 0.12, 0.0, 1.0)
+			draw_rect(Rect2(x0 + c * S + 0.5, base - (r + 1) * 9.0 - (1.0 - f) * 30.0, S - 1.0, 8.0), Color(Color(pal[(c / 3 + r / 2) % 7]), f))
+		var m: int = marks.get(c, 0)
+		if m and up > 0.6:
+			var at := Vector2(x0 + (c + 0.5) * S, minf(base - cells * 9.0 - 9.0, base - 14.0))
+			var z := 1.0 + 0.8 * (1.0 - clampf((up - 0.6) / 0.4, 0.0, 1.0))
+			if m == 1:
+				star(at, 7.5 * z, Color("ffd23a"))
+			else:
+				var l := (3.0 + sin(t * 9.0 + c)) * z
+				draw_colored_polygon(PackedVector2Array([at + Vector2(-5.5 * z, 2), at + Vector2(-3.0, -5.0 * z), at + Vector2(0.5, -9.0 - l), at + Vector2(4.0 * z, -4.0), at + Vector2(5.5 * z, 2), at + Vector2(0, 7)]), Color("ff5a1a") if m == 2 else Color("ff9a2a"))
+				draw_colored_polygon(PackedVector2Array([at + Vector2(-2.5, 3), at + Vector2(0.3, -4.0 - l * 0.5), at + Vector2(2.6, 3), at + Vector2(0, 6)]), Color("ffe27a"))
 
 
 ## What is written on a plate (Plates): dark under it, light over it, or a glow, as it was made.

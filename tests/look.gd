@@ -239,8 +239,12 @@ func _initialize() -> void:
 				"end":
 					await game(Rules.BAKETRIS)
 					stack(19, 11)
+					if "story" in main:
+						for k in 120:
+							main.story.append(clampi(int(5 + 4 * sin(k * 0.16) + k * 0.08 + (k % 5)), 0, 20))
+						main.story_at = {22: 1, 41: 2, 63: 1, 78: 3, 100: 2}
 					main.ses.game._finish(false)
-					await frames(90)
+					await frames(120)
 					await shot(name)
 		if main.has_method("go_menu"):
 			main.go_menu()

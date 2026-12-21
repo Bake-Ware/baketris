@@ -482,7 +482,7 @@ func _menu_drag(q: Dictionary, p: Vector2) -> void:
 	var dy: float = p.y - q.ay
 	if absf(p.x - q.x0) > TAP_SLOP * dp or absf(p.y - q.y0) > TAP_SLOP * dp:
 		q.moved = true
-	var step := MENU_STEP_DP * dp
+	var step: float = main.ui.CARD_STEP.y * main.ui.xf.get_scale().y * 0.8 if main.state == main.MENU and main.step == main.STEP_THEME and not main.on_cycle() else MENU_STEP_DP * dp
 	while absf(dy) >= step and absf(p.y - q.y0) > absf(p.x - q.x0):
 		main.touch_scroll(-1 if dy > 0 else 1)              # the list follows the finger
 		q.ay += step * signf(dy)

@@ -127,11 +127,11 @@ func wizard() -> void:
 	main.sel = 0
 	await send(DOWN)
 	await send(JOY_BUTTON_DPAD_RIGHT)
-	TestLib.eq([s.theme, main.rest_on], [3, 3], "two columns: the theme under the cursor is the one")
+	TestLib.eq([s.theme, main.rest_on], [4, 4], "three across: the theme under the cursor is the one")
 	for k in 12:
 		await frames(1)
-	TestLib.eq(main.theme_to, 3, "and is asked for once the cursor rests")
-	TestLib.ok(await themed(3), "and shown")
+	TestLib.eq(main.theme_to, 4, "and is asked for once the cursor rests")
+	TestLib.ok(await themed(4), "and shown")
 	await send(B)
 	TestLib.eq(main.step, main.STEP_MUSIC, "B goes back")
 	TestLib.eq([s.theme, main.theme_to], [0, 0], "B on THEME: the theme picked before it is back")

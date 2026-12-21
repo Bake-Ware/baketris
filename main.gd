@@ -59,6 +59,8 @@ var mode := Rules.BAKETRIS
 var ready_t := 0.0
 var go_played := false
 var over_t := 0.0
+var story := PackedByteArray()      # the game that is played: how high the stack was after each piece
+var story_at := {}                 # ... and which of them did something: 1 four rows, 2 a blast, 3 a smash
 var new_best := false
 var test_call := -1
 var joy_x := 0
@@ -525,6 +527,8 @@ func start_game(m: int) -> void:
 	go_played = false
 	new_best = false
 	over_t = 0.0
+	story.clear()
+	story_at.clear()
 	view.menu_to = 0.0
 	settings.mode = m
 	if Touch.available() and settings.touch_tips < TOUCH_TIPS and not settings.touch_pad:
@@ -737,6 +741,14 @@ func _on_hard(_t: int, _r: int, _x: int, _f: int, _to: int) -> void:
 
 
 func _on_locked(i: Dictionary) -> void:
+	if not demo and state != MULTI:
+		var g := ses.game.grid
+		var top := g.size() - 1
+		while top >= 0 and g[top] == 0:
+			top -= 1
+		story.append(top / Rules.W + 1 if top >= 0 else 0)
+		if i.cleared >= 4 and not i.landing:
+			story_at[story.size() - 1] = maxi(1, story_at.get(story.size() - 1, 0))
 	if (not demo or demo_cycles()) and cycle.lines(settings.theme_cycle, ses.game.lines):
 		next_theme = upcoming if upcoming >= 0 else cycle.next(theme_now, settings.theme_shuffle)
 	var names := ["", "SINGLE", "DOUBLE", "TRIPLE", "BAKETRIS!"]
@@ -888,6 +900,7 @@ func _on_charge(into: int, out: bool) -> void:
 
 func _on_smash(i: Dictionary) -> void:
 	_snd("smash", 0.9)
+	story_at[story.size()] = 3
 	if not demo:
 		audio.say("smash")
 		audio.boom(1.2)
@@ -900,6 +913,7 @@ func _on_blast(kind: int, chain: int, _c: Vector2) -> void:
 	if kind == Blast.SOFT:
 		_snd("zen", 0.9)
 		return
+	story_at[story.size()] = maxi(2, story_at.get(story.size(), 0))
 	_snd("blast", 1.0, 1.0 - 0.05 * mini(chain - 1, 4))
 	_snd("quake", minf(1.0, 0.7 + 0.1 * chain), 1.0 - 0.06 * mini(chain - 1, 4))
 	if not demo:
@@ -1565,7 +1579,7 @@ func nav(d: String) -> void:
 		audio.play("move", 0.6)
 		take_choice()
 		return
-	if state == MENU and step == STEP_THEME and (d == "left" or d == "right"):     # two columns, read across
+	if state == MENU and step == STEP_THEME and (d == "left" or d == "right"):     # a wall of cards, read across
 		if on_cycle():
 			_adjust_cycle(CYCLE_ROWS[sel], 1 if d == "right" else -1)
 			audio.play("tick", 0.4)
@@ -1575,15 +1589,11 @@ func nav(d: String) -> void:
 		take_choice()
 		return
 	if state == MENU and step == STEP_THEME and not on_cycle():
-		if n > 2 or d == "up" or sel + 2 < n:
-			var to := sel + (2 if d == "down" else -2)
-			if to >= n:
-				to = n - 1 if sel / 2 < (n - 1) / 2 else sel % 2        # the last, short row; then round to the top
-			elif to < 0:
-				to = (n - 1) / 2 * 2 + sel % 2
-				if to >= n:
-					to -= 2
-			sel = clampi(to, 0, n - 1)
+		const W := GameUI.ACROSS
+		var last := (n - 1) / W
+		if last > 0:
+			var row := posmod(sel / W + (1 if d == "down" else -1), last + 1)      # (round from the bottom to the top)
+			sel = mini(row * W + sel % W, n - 1)
 		audio.play("move", 0.6)
 		take_choice()
 		return
