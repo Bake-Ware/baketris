@@ -22,6 +22,10 @@ var met := PackedByteArray()       # the sides (1 up, 2 down, 4 left, 8 right) w
 var fuse_t := 9.0                  # s since they met
 var cut_t := 9.0                   # s since the last cut
 var serial := 0
+var ember := 0.0                  # s a piece that has landed goes on glowing (0: it does not), and what it touched
+var born := PackedFloat32Array()   # when each did
+var now := 0.0
+var fresh_at := -99.0
 var loose := false                 # what comes next is single blocks (a blast has thrown them)
 
 
@@ -31,6 +35,8 @@ func _init() -> void:
 	ids.resize(n)
 	cut.resize(n)
 	met.resize(n)
+	born.resize(n)
+	born.fill(-99.0)
 
 
 func reset() -> void:
@@ -38,6 +44,7 @@ func reset() -> void:
 	ids.fill(0)
 	cut.fill(0)
 	met.fill(0)
+	born.fill(-99.0)
 	fuse_t = 9.0
 	cut_t = 9.0
 
@@ -59,6 +66,7 @@ func sync(g: PackedByteArray, rows: Array = [], cols: Array = [], singles := fal
 		ids.resize(n)
 		cut.resize(n)
 		met.resize(n)
+		born.resize(n)
 	# as it stood before the rows went
 	var full := g
 	if not rows.is_empty():
@@ -120,8 +128,15 @@ func sync(g: PackedByteArray, rows: Array = [], cols: Array = [], singles := fal
 		if c < w - 1 and full[i + 1] == v and ids[i + 1] != ids[i]:
 			met[i] |= 8
 			met[i + 1] |= 4
+	if ember > 0.0:
+		for i in fresh:
+			born[i] = now
+			for q: int in [i - w, i + w, i - 1 if i % w > 0 else -1, i + 1 if i % w < w - 1 else -1]:       # (what it lies against takes some of its heat)
+				if q >= 0 and q < n and full[q] and now - born[q] > ember * 0.35:
+					born[q] = now - ember * 0.35
 	if not fresh.is_empty():
 		fuse_t = 0.0
+		fresh_at = now
 	loose = false
 	if not rows.is_empty():
 		_close_up(full, g, rows, w, n)
@@ -175,11 +190,13 @@ func _close_up(full: PackedByteArray, g: PackedByteArray, rows: Array, w: int, n
 				ids[to * w + c] = ids[r * w + c]
 				cut[to * w + c] = cut[r * w + c]
 				met[to * w + c] = met[r * w + c]
+				born[to * w + c] = born[r * w + c]
 		to += 1
 	for i in range(to * w, n):
 		ids[i] = 0
 		cut[i] = 0
 		met[i] = 0
+		born[i] = -99.0
 	# where the two sides of the gap meet, and are of a colour
 	for r: int in rows:
 		var at := r - rows.filter(func(q: int) -> bool: return q < r).size()
@@ -205,6 +222,7 @@ func put(g: PackedByteArray, ids_: PackedInt32Array) -> void:
 ## Time goes by. True while something still moves.
 func step(dt: float) -> bool:
 	var was := fuse_t < FUSE_T or cut_t < COOL_T
+	now += dt
 	fuse_t += dt
 	cut_t += dt
-	return was
+	return was or (ember > 0.0 and fresh_at + ember > now)

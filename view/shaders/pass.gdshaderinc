@@ -69,8 +69,9 @@ global uniform vec4 mood;              // danger, level (0..1), the held breath,
 global uniform vec4 boom_uv;           // a blast: where (0..1), how far its front has come, how bright
 global uniform vec4 boom_col;
 uniform vec4 haze = vec4(0.03, 0.035, 0.05, 0.42);     // what it fades to near the well, and how much
-uniform vec4 grade = vec4(0.45, 0.70, 0.30, 1.0);      // near the well: colour taken out, how bright the brights stay; corners; the moods' strength
+uniform vec4 grade = vec4(0.30, 0.70, 0.30, 1.0);      // near the well: colour taken out, how bright the brights stay; corners; the moods' strength
 uniform vec3 dusk = vec3(0.80, 0.74, 1.02);            // the light when the level is high
+uniform vec4 fear = vec4(1.0, 0.42, 0.34, 1.0);        // the light when the stack is near the top, and how strong
 // how far outside the well (or the nearest of a table's) a place is, in blocks
 float well_far(vec2 uv) {
 	if (nwells > 0) {
@@ -88,17 +89,22 @@ float well_far(vec2 uv) {
 }
 vec3 world(vec3 c, vec2 uv) {
 	float d = well_far(uv);
-	float out_ = smoothstep(0.35, 2.4, d);                        // (its frame and the meter are its own)
-	if (nwells == 0) out_ *= 1.0 - in_plates(uv);
+	float out_ = smoothstep(0.35, 0.70, d);                        // (its frame and the meter are its own)
+	if (nwells == 0) {
+		out_ *= 1.0 - in_plates(uv);
+		float m = (well.x - uv.x) * 10.1 / max(well.z - well.x, 0.0001) - 0.80;
+		out_ *= 1.0 - smoothstep(0.26, 0.17, abs(m)) * step(well.y, uv.y);       // the meter
+	}
 	vec3 w = c;
-	float near = exp(-max(d, 0.0) / 5.5);
+	float near = exp(-max(d, 0.0) / 4.2);
 	float l = lum(w);
 	// depth: the colour goes out of it and the brights come down, most beside the well
-	w = mix(w, vec3(l), grade.x * (0.35 + 0.65 * near));
-	float top = grade.y;
+	w = mix(w, vec3(l), grade.x * (0.12 + 0.88 * near));
+	float top = mix(1.0, grade.y, 0.25 + 0.75 * near);
 	float over = max(l - top * 0.55, 0.0);
 	w *= (l - over + over * top * 0.45 / (over + top * 0.45)) / max(l, 0.001);
-	w = mix(w, haze.rgb, haze.a * (0.25 + 0.75 * near));
+	w = mix(w, haze.rgb, haze.a * (0.05 + 0.95 * near) * (1.0 - 0.45 * smoothstep(0.25, 0.8, l)));      // (what is light goes darker in its own colour, not grey)
+	w *= 1.0 - haze.a * near * 0.55 * smoothstep(0.25, 0.8, l);
 	w *= 1.0 - 0.30 * exp(-max(d - 1.0, 0.0) * 0.45);              // the well stands in front of it: its shadow
 	vec2 q = uv - 0.5;
 	w *= 1.0 - grade.z * smoothstep(0.25, 0.95, dot(q, q) * 2.6);
@@ -106,8 +112,8 @@ vec3 world(vec3 c, vec2 uv) {
 	float m = grade.w;
 	w *= mix(vec3(1.0), dusk, mood.y * m);
 	float edge = smoothstep(0.12, 0.62, dot(q, q) * 1.9);
-	w = mix(w, vec3(lum(w)) * vec3(1.0, 0.42, 0.34), mood.x * m * (0.30 + 0.45 * edge));
-	w += vec3(0.30, 0.03, 0.01) * mood.x * m * edge * (0.75 + 0.25 * sin(clock * 4.2));
+	w = mix(w, vec3(lum(w)) * fear.rgb, mood.x * m * fear.a * (0.30 + 0.45 * edge));
+	w += max(fear.rgb - 0.36, 0.0) * 0.46 * mood.x * m * fear.a * edge * (0.75 + 0.25 * sin(clock * 4.2));
 	w *= 1.0 - 0.62 * mood.z;
 	w *= 1.0 + 0.16 * mood.w;
 	c = mix(c * (1.0 - 0.30 * mood.z * step(0.0, d)), w, out_);

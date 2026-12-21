@@ -220,7 +220,7 @@ vec3 block_lights(vec3 w, vec3 nw, float own) {
 		float q = dot(d, d);
 		l += boom_col.rgb * boom_at.w * (0.12 + 0.88 * max(0.0, dot(nw, d) / sqrt(q + 0.01))) / (1.0 + q * 0.012);
 	}
-	return l * lights;
+	return l / (1.0 + 0.40 * max(l.r, max(l.g, l.b))) * lights;      // (however bright it is, the shape of what it falls on stays)
 }
 
 // 1 at a block's outer edges, 0 in the middle of its faces: a weld is not an edge
@@ -309,5 +309,9 @@ void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
 		emi += (mix(hot_col.rgb, vec3(1.0), 0.35) * 0.9 + all) * die_b.w * exp(-k * 7.0) * step(0.0005, k);
 		if (die_how == 8) emi += hot_col.rgb * 3.0 * smoothstep(0.30, 0.0, abs(p.y - (-0.65 + 1.7 * k)));
 		if (die_how == 4) emi += pals[bk_kind] * 1.6 * smoothstep(0.1, 0.4, k);
+	}
+	if (dying > 0.5 || bk.w > 0.002) {         // white hot, but not so white that there is nothing to see in it
+		float q = max(emi.r, max(emi.g, emi.b));
+		emi *= q > 1.0 ? (1.0 + 0.55 * (1.0 - exp(1.0 - q))) / q : 1.0;
 	}
 }

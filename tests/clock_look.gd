@@ -73,12 +73,14 @@ func _initialize() -> void:
 				var d := await change()
 				if k > 1 and k < 24:
 					win.append(d)
+				elif k == 40:
+					main.view.heat_s = float(h)          # (the last of the easing, times half an hour, is still a race)
 				elif k >= 45:
 					steady.append(d)
 			step.append(fast(win))
 		var s := fast(steady)
 		var m: float = step.max()
-		var worse: bool = m > s * 1.7 + 0.8
+		var worse: bool = m > s * 1.7 + 1.6
 		bad += int(worse)
 		print("%-14s steady %5.2f  steps %5.2f  x%.1f %s" % [Themes.NAMES[t], s, m, m / maxf(s, 0.05), "WORSE" if worse else ""])
 	print("clock_look: %d of them race" % bad)

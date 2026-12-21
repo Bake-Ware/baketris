@@ -16,10 +16,10 @@ static func block_mesh(t: int) -> ArrayMesh:
 		STORM: return BlockMesh.profiled(0.485, 0.05, [[0.04, 0.0], [0.025, 0.035], [0.035, 0.035], [0.025, -0.02]])      # a ring of copper round a glazed panel
 		PINBALL: return BlockMesh.profiled(0.48, 0.09, [[0.02, 0.0], [0.03, -0.03], [0.02, 0.0]])
 		HIVE: return BlockMesh.hexcell(0.485, 0.06, 0.345, 0.10)
-		GARDEN: return BlockMesh.profiled(0.485, 0.03, [[0.065, 0.0], [0.008, -0.018]])
+		GARDEN: return BlockMesh.plant(0.45, 0.10, 64)
 		DISCO: return BlockMesh.mosaic(0.472, 4, 0.02)
 		CATHEDRAL: return BlockMesh.profiled(0.485, 0.04, [[0.05, 0.0], [0.05, -0.055], [0.01, -0.07]])
-	return BlockMesh.profiled(0.482, 0.045, [[0.035, 0.0], [0.012, 0.018]])
+	return BlockMesh.sandy(0.488, 0.08, [-0.27, 0.05, 0.31], 6, 0.028)
 
 
 static func build(t: int, root: Node3D, env: Environment, out: Dictionary) -> void:
@@ -303,7 +303,8 @@ static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
 				for j in 95:
 					var off := Vector3(rng.randfn() * 2.6, rng.randfn() * 1.2, rng.randfn() * 1.6)
 					fol.append(Transform3D(Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)).scaled(Vector3.ONE * (0.7 + rng.randf() * 0.5)), q + off))
-	Themes._multi(root, Themes._quad(Vector2(1.05, 1.05)), _m("foliage"), fol)
+	var leaves := _m("foliage")
+	Themes._multi(root, Themes._quad(Vector2(1.05, 1.05)), leaves, fol)
 	var red := Themes._std(Color("8a1e14"), 0.0, 0.5)
 	for s in [-1, 1]:                                                                        # a gate far back
 		Themes._mesh(root, _cyl(0.7, 0.85, 20, 14), red, Vector3(s * 8.4, 7.5, -24))
@@ -333,7 +334,14 @@ static func _garden(root: Node3D, env: Environment, out: Dictionary) -> void:
 			(lan[i][1] as StandardMaterial3D).emission_energy_multiplier = (1.2 + 0.55 * heat + 0.3 * beat * heat) * f
 			(lan[i][2] as OmniLight3D).light_energy = (1.1 + 0.7 * heat) * f
 			if i >= 2:
-				lan[i][0].rotation.z = sin(time * 0.9 + i) * (0.04 + 0.04 * heat))
+				var q := Act.blast(3.0)
+				lan[i][0].rotation.z = sin(time * 0.9 + i) * (0.04 + 0.04 * heat) + sin(World.boom_t * 4.2 + i) * 0.45 * q * q * World.boom_side
+		leaves.set_shader_parameter("wind", World.danger * 0.8 + Act.blast(1.6)))
+	# the stack near the top is a wind that strips the trees; a blast shakes them bare for a moment
+	Act.weather(root, out, 420, {"col": Color("ffc4d0"), "col2": Color("ff7a98"), "size": 0.17, "power": 0.6, "drift": Vector3(9.0, -2.0, 0.6), "sway": 1.8, "centre": Vector3(0, 9, -3), "box": Vector3(44, 26, 14)}, func() -> float: return smoothstep(0.05, 0.9, World.danger))
+	Act.shaken(root, out, Themes._quad(Vector2(0.55, 0.42)), 220, [[Vector3(-13, 13, -8), Vector3(5, 4, 3)], [Vector3(15, 13, -9), Vector3(5, 4, 3)]],
+		{"col": Color("ff9ab0"), "col2": Color("ffd4dc"), "lit": 0.35, "grav": 9.0, "drag": 3.0, "out_": Vector3(7, 3, 6)}, -1.9, 4.5)
+	out.dusk = Vector3(0.50, 0.42, 0.78)
 	out.well = {"base": Color(0.022, 0.016, 0.024, 0.94), "line": Color("4a3a44"), "style": 2, "line_w": 0.026}
 	out.frame = {"base": Color("3a0f0c"), "glow": Color("ff9a4a"), "metal": 0.0, "rough": 0.2, "lit": 0.10}
 	out.vignette = 0.32
@@ -494,19 +502,36 @@ static func _desert(root: Node3D, env: Environment, out: Dictionary) -> void:
 				Themes._mesh(piv, BlockMesh.box(Vector3(1.5, 0.08, 0.85 - q * 0.17)), Themes._std(Color("4a7a30"), 0.0, 0.8), Vector3(0.7 + q * 1.25, 0.25 - q * q * 0.26, 0), Vector3(0, 0, 0.1 - q * 0.36))
 			leaf.append(piv)
 	var tiles := Themes.palette(19)
-	for k in 6:                                                                                # jars
+	tiles.append(Color("f6d8a0"))
+	var layers := PackedVector3Array()
+	for c: Color in tiles:
+		c = c.srgb_to_linear()
+		layers.append(Vector3(c.r, c.g, c.b))
+	for k in 6:                                                                                # bottles, the seven sands laid in them
 		var s := -1 if k % 2 else 1
 		var jar := Node3D.new()
 		jar.position = Vector3(s * (8.0 + k * 0.8), -1.4, 0.4 - (k % 3) * 1.4)
 		root.add_child(jar)
-		Themes._mesh(jar, _ball(0.95, 16), Themes._std(tiles[k].lerp(Color("c89a62"), 0.35), 0, 0.25), Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.15, 1))
-		Themes._mesh(jar, _cyl(0.5, 0.38, 0.7, 14), Themes._std(tiles[k].lerp(Color("c89a62"), 0.35), 0, 0.25), Vector3(0, 1.2, 0))
+		Themes._mesh(jar, _ball(0.95, 20), _m("sandart", {"sands": layers, "seed": k * 1.7}), Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.15, 1))
+		Themes._mesh(jar, _cyl(0.30, 0.36, 0.9, 14), _m("sandart", {"sands": layers, "seed": k * 1.7 + 0.9}), Vector3(0, 1.3, 0))
+		Themes._mesh(jar, _cyl(0.27, 0.24, 0.34, 10), tr, Vector3(0, 1.85, 0))
 	Themes._motes(root, 240, {"col": Color("ffe0a8"), "col2": Color("e8b070"), "size": 0.08, "power": 0.35, "drift": Vector3(2.4, 0.05, 0.2), "sway": 0.5})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		sun.light_color = Color("ffe6bc").lerp(Color("ffa060"), heat / 3.4)
 		sun.light_energy = 1.3 + 0.06 * heat * beat
 		for i in leaf.size():
-			leaf[i].rotation.z = sin((time * 0.9 + World.heat_t * 0.5) + i * 0.7) * (0.05 + 0.04 * heat))
+			leaf[i].rotation.z = sin((time * 0.9 + World.heat_t * 0.5) + i * 0.7) * (0.05 + 0.04 * heat) + sin(time * 13.0 + i * 1.9) * 0.06 * World.danger - 0.16 * World.danger
+		env.fog_density = 0.016 * World.danger)
+	# the stack near the top is a sandstorm; a blast shakes the sand off the ruins
+	env.fog_enabled = true
+	env.fog_light_color = Color("c8864a")
+	env.fog_density = 0.0
+	env.fog_sky_affect = 0.0
+	Act.weather(root, out, 800, {"col": Color("ffdca0"), "col2": Color("d89a58"), "size": 0.075, "power": 0.55, "drift": Vector3(26.0, -1.4, 1.5), "sway": 1.4, "centre": Vector3(0, 8, -2), "box": Vector3(46, 26, 14)}, func() -> float: return smoothstep(0.05, 0.9, World.danger))
+	Act.shaken(root, out, BlockMesh.rock(4, Vector3.ONE * 0.24, 0.7, 4), 260, [[Vector3(-14, 14, -6), Vector3(4, 0.5, 1)], [Vector3(-11.6, 9, -4), Vector3(1, 0.5, 1)], [Vector3(16, 6, -8.5), Vector3(1, 0.5, 1)], [Vector3(11.6, 14, -4), Vector3(1, 0.5, 1)]],
+		{"col": Color("c89a62"), "col2": Color("f0d0a0"), "grav": 15.0, "out_": Vector3(1.6, 0.6, 1.8)}, -2.4, 3.8)
+	out.fear = Vector4(1.0, 0.62, 0.26, 0.8)
+	out.dusk = Vector3(0.95, 0.42, 0.30)
 	out.well = {"base": Color(0.165, 0.105, 0.070, 0.96), "line": Color("70502e"), "style": 0, "line_w": 0.022}
 	out.frame = {"base": Color("c8965a"), "glow": Color("ff9a3a"), "metal": 0.0, "rough": 0.9, "lit": 0.0}
 	var fp := []

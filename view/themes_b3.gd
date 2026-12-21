@@ -108,29 +108,47 @@ static func _kaiju(root: Node3D, env: Environment, out: Dictionary) -> void:
 		r.name = "R"
 		Kit.put(c, Themes._quad(Vector2(1.4, 1.4)), Kit.m("glow", {"col": Color("ff3020"), "power": 0.9, "shape": 2}), Vector3(0, -0.3, 0.4))
 		copters.append(c)
+	var near := [0.0, 0.0, 0.0]            # how near they want to be, are, and how loud they roar
 	var beam := Kit.put(root, Themes._quad(Vector2(44, 2.2)), Kit.m("glow", {"col": Color("60ffd8"), "power": 0.0, "shape": 2, "beat_k": 0.3, "heat_k": 0.0}), Vector3(0, 13.0, -19.5), Vector3(0, 0, 0.12))
 	Themes._motes(root, 260, {"col": Color("ff8a3a"), "col2": Color("ffd080"), "size": 0.09, "power": 1.2, "drift": Vector3(0.5, 1.6, 0.2), "sway": 1.0})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		var st := (time * 0.7 + World.heat_t * 0.5)
-		a.rotation.z = sin(st) * 0.05
-		a.position.y = -2.0 - absf(sin(st)) * 0.4 + beat * heat * 0.10
-		a.get_node("ArmL").rotation.x = 0.3 + sin(st * 1.3) * 0.5
-		a.get_node("ArmR").rotation.x = 0.3 - sin(st * 1.3) * 0.5
+		# danger brings them nearer, a step at a time; a blast makes them roar, and what they do shakes the town
+		near[0] = lerpf(near[0], World.danger, 1.0 - exp(-World.dt * 1.2))
+		var step_ := floorf(near[0] * 5.0) / 5.0
+		near[1] = move_toward(near[1], step_, World.dt * 0.7)
+		var walk := absf(sin(PI * 5.0 * near[1]))
+		var roar := smoothstep(0.0, 0.18, World.boom_t) * smoothstep(2.6, 1.6, World.boom_t)
+		near[2] = lerpf(near[2], roar, 1.0 - exp(-World.dt * 13.0))
+		var cower := World.over
+		a.position.x = -25.0 + 4.5 * near[1]
+		a.position.z = -24.0 + 7.0 * near[1]
+		(b[0] as Node3D).position = Vector3(27.0 - 5.0 * near[1], -2.0 + walk * 0.4, -27.0 + 7.0 * near[1])
+		a.rotation.z = sin(st) * 0.05 + sin(World.boom_t * 47.0) * 0.012 * near[2]
+		a.rotation.x = -0.20 * near[2] + 0.10 * cower
+		a.position.y = -2.0 - absf(sin(st)) * 0.4 + beat * heat * 0.10 + walk * 0.7
+		a.get_node("ArmL").rotation.x = 0.3 + sin(st * 1.3) * 0.5 - 1.7 * near[2]
+		a.get_node("ArmR").rotation.x = 0.3 - sin(st * 1.3) * 0.5 - 1.7 * near[2]
 		var nk: Array = b[1]
 		for i in nk.size():
-			nk[i].position.x = sin(st * 0.8 + i * 0.35) * i * 0.32 - i * 0.35
+			nk[i].position.x = sin(st * 0.8 + i * 0.35) * i * 0.32 * (1.0 - near[2] * 0.7) - i * 0.35 * (1.0 - near[2])
 		b[2].position = nk[-1].position + Vector3(-0.3, 1.3, 0.5)
 		b[2].rotation.z = sin(st * 0.8 + 3.0) * 0.25
 		for i in copters.size():
 			var u := (time + World.heat_t * 0.4) * (0.25 + 0.06 * i) + i * 2.1
-			copters[i].position = Vector3(cos(u) * (14 + i * 3), 13.0 + i * 2.2 + sin(u * 2.3), -15.0 + sin(u) * 5.0)
+			copters[i].position = Vector3(cos(u) * (14 + i * 3 + 7.0 * near[2]), 13.0 + i * 2.2 + sin(u * 2.3) + 5.0 * near[2], -15.0 + sin(u) * 5.0)      # (they get out of the way)
+			copters[i].rotation.z = 0.35 * near[2]
 			copters[i].rotation.y = -u - PI / 2
 			copters[i].get_node("R").rotation.y = time * 30.0
 		var on := smoothstep(0.75, 1.0, sin(time * 0.9)) * smoothstep(1.0, 2.6, heat)
-		(beam.material_override as ShaderMaterial).set_shader_parameter("power", on * 1.2)
-		eye.emission_energy_multiplier = 0.7 + 0.5 * heat + 0.4 * beat * heat
-		eye2.emission_energy_multiplier = 0.7 + 0.5 * heat + 0.4 * beat * heat
-		fire.light_energy = 2.4 + heat + sin(time * 9.0) * 0.4)
+		(beam.material_override as ShaderMaterial).set_shader_parameter("power", on * 1.2 + 2.6 * near[2])
+		beam.rotation.z = 0.12 + 0.55 * near[2]
+		beam.position.y = 13.0 + 6.0 * near[2]
+		eye.emission_energy_multiplier = 0.7 + 3.0 * near[2] + World.danger + 0.5 * heat + 0.4 * beat * heat
+		eye2.emission_energy_multiplier = 0.7 + 3.0 * near[2] + World.danger + 0.5 * heat + 0.4 * beat * heat
+		fire.light_energy = 2.4 + heat + sin(time * 9.0) * 0.4 + 2.0 * World.danger)
+	Act.shaken(root, out, Kit.box(0.7, 0.5, 0.6), 90, [[Vector3(-13, 7, -13), Vector3(4, 3, 4)], [Vector3(13, 7, -14), Vector3(4, 3, 4)], [Vector3(-20, 9, -20), Vector3(5, 3, 4)], [Vector3(20, 9, -21), Vector3(5, 3, 4)]], {"col": Color("3a3230"), "col2": Color("6a4a3a"), "lit": 0.12, "out_": Vector3(5, 7, 4)})
+	Act.weather(root, out, 260, {"col": Color("ff6a1a"), "col2": Color("ffc060"), "size": 0.13, "power": 1.6, "drift": Vector3(2.5, 5.0, 0.6), "sway": 1.6}, func() -> float: return maxf(World.danger, Act.blast(3.0) * 0.9))
 	out.pass = Kit.m("pass_kaiju")
 	out.pass_well = true
 	out.take = 4

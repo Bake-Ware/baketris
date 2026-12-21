@@ -38,6 +38,7 @@ void fragment() {
 		col *= mix(vec3(1.0), ln * mask * 1.10, crt) * inb;
 		col *= 1.0 + 0.012 * sin(clock * 55.0) * crt;
 	}
-	col = mix(col, flash_col, clamp(flash, 0.0, 1.0));
+	float fl_ = clamp(flash, 0.0, 1.0);                      // (light on what is there, not a sheet of white over it)
+	col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - fl_ * flash_col * (0.30 + 0.80 * dot(col, vec3(0.33))));
 	COLOR = vec4(col, 1.0);
 }

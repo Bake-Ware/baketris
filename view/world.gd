@@ -5,6 +5,7 @@ extends RefCounted
 ## smoothed: nothing here jumps but the blast.
 
 static var time := 0.0
+static var dt := 0.016             # this frame's, of the same clock
 static var heat_t := 0.0          # the energy step, summed over the clock: a speed that follows it is
                                   # time * a + heat_t * b, never time * (a + b * heat) (common.gdshaderinc)
 static var danger_t := 0.0        # the same of danger

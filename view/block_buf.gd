@@ -88,6 +88,7 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 	var melt := way == Joins.FUSE and j.fuse_t < Joins.FUSE_T
 	var melt_k := clampf(j.fuse_t / Joins.FUSE_T, 0.0, 0.985)
 	var cuts := way == Joins.PIECE or (way == Joins.FUSE and falls)
+	var ember := j.ember if way == Joins.FUSE else 0.0
 	var cool := 0.0
 	if cuts:
 		cool = 0.9 * exp(-j.cut_t * 4.0) if way == Joins.PIECE and j.cut_t < Joins.COOL_T else 0.0
@@ -160,6 +161,9 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 			elif torn > 0.0:                               # it is being pulled apart: a neck, till it lets go
 				nb += (j.cut[i] >> 2) * 256
 				z += clampf(torn * 0.7, 0.0, 0.98) if torn < 1.0 else 0.98 * clampf(torn, 0.0, 1.0)
+		elif ember > 0.0 and j.now - j.born[i] < ember:
+			var e := 1.0 - (j.now - j.born[i]) / ember
+			z += 0.95 * e * e
 		buf[o] = 1.0
 		buf[o + 1] = 0.0
 		buf[o + 2] = 0.0

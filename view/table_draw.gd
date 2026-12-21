@@ -213,6 +213,7 @@ func _draw(dt: float) -> void:
 			f.colors(v.pal_ui)
 	last_theme = v.theme
 	for j in joins:
+		j.ember = v.tdata.get("ember", 0.0)
 		if j.step(dt):
 			same = false
 	if same:
@@ -230,7 +231,7 @@ func _draw(dt: float) -> void:
 		if meter:
 			(meter.material_override as ShaderMaterial).set_shader_parameter("fill", s.energy.e if s.settings.energy else 0.0)
 	var bl := table.blast
-	var hot := 0.0 if bl.done else 0.9 * exp(-bl.t * 2.3)
+	var hot := 0.0 if bl.done else 0.9 * exp(-bl.t * 5.5)
 	for k in bl.used:
 		if bl.state[k] != TableBlast.FLY:
 			continue

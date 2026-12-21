@@ -151,6 +151,8 @@ var boom_w := Vector3.ZERO
 var boom_c4 := Color.WHITE
 var boom_room := 0.0                # and on the place
 var boom_r := 0.0
+var gust := 0.0
+var gust_at := Vector3.ZERO
 var boom_last := -9.0
 var scorch_k := 0.0                 # what it burnt into the wall: how black, going to
 var scorch_to := 0.0
@@ -173,6 +175,7 @@ var cracks_cb := Callable()         # (screen place) a block hit the glass
 var dive := {}
 var last_grid := PackedByteArray()
 var joins := Joins.new()           # which piece each block came with, what has just met what
+var cracked := false
 var way := Joins.PIECE             # how this theme joins them (Themes.JOIN)
 var dirty := true
 var pvis := Vector2.ZERO            # where the piece is drawn
@@ -514,8 +517,9 @@ func _assemble(t: int) -> Dictionary:
 		if m:
 			m.set_shader_parameter("haze", Vector4(hz.r, hz.g, hz.b, b.data.get("haze_k", 0.20 if pale < 0.5 else 0.22)))
 			m.set_shader_parameter("grade", b.data.get("grade", Vector4(0.24, 0.72 if pale < 0.5 else 0.95, b.data.vignette, 1.0)))
-			if b.data.has("dusk"):
-				m.set_shader_parameter("dusk", b.data.dusk)
+			for q: String in ["dusk", "fear"]:
+				if b.data.has(q):
+					m.set_shader_parameter(q, b.data[q])
 	_build_well(t, b)
 	b.backs = b.root.get_children().filter(func(n: Node) -> bool: return n.has_meta("back"))
 	for n: Node3D in b.backs:
@@ -1061,6 +1065,7 @@ func update(dt: float, playing: bool) -> void:
 	armed_s = move_toward(armed_s, 1.0 if arm else 0.0, dt * 4.0)
 	var cdt := dt * (1.0 - 0.94 * World.hush)
 	clock += cdt
+	World.dt = cdt
 	World.heat_t += heat_s * cdt
 	World.danger_t += World.danger * cdt
 	RenderingServer.global_shader_parameter_set("clock", clock)
@@ -1160,7 +1165,12 @@ func _stack(dt: float) -> void:
 	if row_t > 0:
 		row_t = maxf(0.0, row_t - dt)
 		dirty = true
+	joins.ember = tdata.get("ember", 0.0)
 	var moving := joins.step(dt)
+	var crack: bool = not flying and not ses.pending.is_empty() and ses.pending.kind != Blast.SOFT      # in the breath before a blast all there is cracks into its single blocks
+	if crack != cracked:
+		cracked = crack
+		dirty = true
 	var changed := dirty or moving or g != last_grid
 	if not (changed or flying or not dive.is_empty() or morph_from >= 0):
 		return
@@ -1183,7 +1193,7 @@ func _stack(dt: float) -> void:
 		if vis.size() < bl.used:
 			vis.resize(bl.used)
 		var ease_ := 1.0 - exp(-dt * 24.0)
-		var cool := 0.0 if soft else exp(-bl.t * 2.3)
+		var cool := 0.0 if soft else exp(-bl.t * 5.5)          # white hot, and soon their own colours again
 		for b in bl.used:
 			if bl.state[b] == Blast.GONE:
 				continue
@@ -1205,7 +1215,7 @@ func _stack(dt: float) -> void:
 			for r in fall.size():
 				fall[r] *= f
 		joins.sync(g)
-		bb.grid(g, Vector3.ZERO, 1.0, fall, hide, field, joins, way)
+		bb.grid(g, Vector3.ZERO, 1.0, fall, hide, field, joins, Joins.CELLS if cracked else way)
 		if changed:
 			last_grid = g.duplicate()
 			_heights(g)
@@ -1646,6 +1656,7 @@ func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
 	kick_v += Vector3(0, -(9.0 + minf(dist, 20) * 0.55), -4.0) * shake_m
 	squash = 1.0
 	World.land = 1.0
+	_gust(Vector3(x + 0.5 - 4.0, to, 0), 1.0)
 	var cl: PackedInt32Array = Rules.CELLS[t][r]
 	var low := {}
 	var high := {}
@@ -1668,6 +1679,13 @@ func _on_hard(t: int, r: int, x: int, from: int, to: int) -> void:
 			_flare(2, Vector3(wx, (top + bot) * 0.5, 0.1), Vector2(0.48, maxf(0.1, top - bot) * 0.5), 0.26, pal[t] * 1.5)
 
 
+## Something came down here: what grows and hangs in a theme's blocks feels it (the shaders' gust).
+func _gust(at: Vector3, k: float) -> void:
+	if k >= gust:
+		gust = k
+		gust_at = at + at_off
+
+
 func _on_locked(i: Dictionary) -> void:
 	var rows: Array = i.rows
 	var cleared: int = i.cleared
@@ -1676,6 +1694,7 @@ func _on_locked(i: Dictionary) -> void:
 		if not i.hard:
 			add_trauma(0.08)
 			kick_v += Vector3(0, -2.0, 0) * shake_m
+			_gust(Vector3(World.piece_x, World.piece_y, 0), 0.45)
 		return
 	if i.landing:                       # its rows have gone one by one already
 		if i.pc:
@@ -1919,6 +1938,7 @@ func _on_landed(count: int, _rows: int) -> void:
 		add_trauma(0.22)
 		kick_v += Vector3(0, -9, 0) * shake_m
 		World.land = 1.0
+		_gust(Vector3(0, 6, 0), 1.4)
 		for k in 10:                                  # it all settles: dust out of the bottom of it
 			_puff(Vector3(rng.randf_range(-5, 5), rng.randf() * 1.0, 0.6), Vector3(rng.randf_range(-3, 3), 0.6, 1.0), 1.6 + rng.randf(), 0.5 + rng.randf() * 0.3, 0.2)
 
@@ -2138,6 +2158,9 @@ func _lights(dt: float) -> void:
 	World.smash_t += dt
 	World.clear *= exp(-dt * 5.0)
 	World.land *= exp(-dt * 9.0)
+	if gust > 0.0:
+		gust = gust * exp(-dt * 3.4) if gust > 0.01 else 0.0
+		RenderingServer.global_shader_parameter_set("gust", Vector4(gust, gust_at.x, gust_at.y, 0.0))
 	World.hush = move_toward(World.hush, 1.0 if boom_in > 0.0 else 0.0, dt * (22.0 if boom_in > 0.0 else 9.0))
 	var rs := RenderingServer
 	var e := boom_e if boom_e > 0.004 else 0.0

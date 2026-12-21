@@ -52,7 +52,7 @@ const GROUP := [3, 5, 2, 2, 0, 7,
 const PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
 	["ff2f9e", "2fa8ff", "ffbe24", "18ffc4", "9c4cff", "9aff2c", "ff5526"],
-	["ff3f74", "58a8ff", "ffb021", "35e0a8", "a868ff", "b4e032", "ff4d12"],
+	["ff3a78", "2a78ff", "ffb818", "18e0a8", "9a3cff", "a4f020", "ff4410"],
 	["ff4fb0", "2f9fff", "ffc030", "20e8c0", "8a50ff", "98e830", "ff5a30"],
 	["ff3f9f", "3f9fff", "ffcf2f", "2fefbf", "9f5fff", "9fef2f", "ff5f2f"],
 	["e0588f", "3f93d4", "f0b02c", "36ad95", "8460c0", "8dbb3c", "e2592f"],
@@ -66,10 +66,10 @@ const PALETTES := [
 	["e0407c", "3f8fd8", "e8b02c", "1fae94", "7f5cc8", "8fbf30", "e2581c"],
 	["ff3f8f", "2f9cff", "ffc81e", "18dcb0", "9a50ff", "90e82a", "ff5a20"],
 	["f0488c", "3fa0e8", "ffcf2a", "20c4a4", "9058d8", "a0d82c", "f25c18"],
-	["e04478", "3a86d0", "e8ae28", "20a890", "8a58c4", "86b82c", "e2501c"],
+	["e8245c", "2f6cff", "ffb40c", "4ecab4", "b85cf0", "5cb81e", "ff4a14"],
 	["ff3fa0", "2fa4ff", "ffc424", "14e4c0", "a04cff", "9cf02c", "ff5c24"],
 	["ff4a86", "3f8cff", "ffc02c", "20d8a8", "9858ff", "94e034", "ff5a22"],
-	["d0406c", "2f78c8", "e8a41c", "159c8c", "7448b0", "7aa424", "d44a18"],
+	["e08a90", "5c78b8", "dca02c", "f0e8d8", "4a3e58", "8c9440", "b0401c"],
 	["f83888", "3878f8", "f8b800", "00d8a8", "9850f8", "88d818", "f85820"],
 	["e83c8c", "3c88e8", "f0b028", "20c8a0", "8c50e0", "90cc30", "f06028"],
 	["d84080", "3c80c8", "d8a030", "2cb090", "8858c8", "88b038", "d85c30"],
@@ -313,7 +313,7 @@ static func block_mesh(t: int) -> ArrayMesh:
 	match t:
 		0: return BlockMesh.paneled(0.485, 0.05, 0.13, -0.055, 0.045)
 		1: return BlockMesh.paneled(0.475, 0.07, 0.07, -0.14, 0.0, 0.07)
-		2: return BlockMesh.paneled(0.48, 0.11, 0.02, 0.07, 0.0, 0.17)
+		2: return BlockMesh.rounded(0.485, 0.13, 3)
 		3: return BlockMesh.rounded(0.485, 0.17, 4)
 		4: return BlockMesh.voxels(0.485, 3, 0.012)
 		5: return BlockMesh.rounded(0.48, 0.085, 2)
@@ -767,7 +767,7 @@ static func _forge(root: Node3D, env: Environment, out: Dictionary) -> void:
 	env.fog_density = 0.012
 	_sun(root, Color("ffc9a0"), 0.9, Vector3(-40, 28, 0))
 	var low := _omni(root, Color("ff5a14"), 5.0, Vector3(0, -2.5, 5.0), 22.0)
-	_mesh(root, _quad(Vector2(120, 80)), shader_mat("bg_lava"), Vector3(0, -2.2, -22), Vector3(-PI / 2, 0, 0))
+	var lake := _mesh(root, _quad(Vector2(120, 80)), shader_mat("bg_lava"), Vector3(0, -2.2, -22), Vector3(-PI / 2, 0, 0))
 	var rock := shader_mat("bg_rock")
 	_mesh(root, BlockMesh.rock(8, Vector3(44, 34, 7), 0.5, 14), rock, Vector3(0, 12, -34))
 	for d: Array in [[-13.5, -5, 2.6, 13], [-18, -11, 3.6, 18], [14, -6, 2.8, 14], [18.5, -10, 3.8, 18], [-24, -18, 5, 22], [24, -18, 5, 22], [-11, -14, 2.0, 9], [11.5, -15, 2.0, 8]]:
@@ -781,8 +781,19 @@ static func _forge(root: Node3D, env: Environment, out: Dictionary) -> void:
 	_mesh(root, BlockMesh.rock(21, Vector3(9.5, 2.0, 4.0), 0.35, 9), rock, Vector3(0, -2.9, 0))
 	_motes(root, 320, {"col": Color("ff6a1a"), "col2": Color("ffc04a"), "size": 0.10, "power": 1.6, "drift": Vector3(0.3, 2.2, 0.2), "sway": 0.9})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		low.light_energy = (4.5 + heat * 1.8 + beat * (0.5 + heat)) * (0.9 + 0.1 * sin(time * 7.0) * sin(time * 3.1)))
+		low.light_energy = (4.5 + heat * 1.8 + beat * (0.5 + heat) + 5.0 * World.danger + 6.0 * World.clear) * (0.9 + 0.1 * sin(time * 7.0) * sin(time * 3.1))
+		var q := Act.blast(2.4)
+		lake.position.y = -2.2 + 2.6 * World.danger + sin(World.boom_t * 5.0) * 0.7 * q * q)      # the lava comes up as the stack does
+	# danger: the mountain spits; a blast brings the roof down, and the lake throws it back
+	Act.weather(root, out, 420, {"col": Color("ff5a12"), "col2": Color("ffd060"), "size": 0.15, "power": 2.2, "drift": Vector3(0.8, 7.5, 0.6), "sway": 1.6, "centre": Vector3(0, 9, -3), "box": Vector3(40, 28, 14)}, func() -> float: return smoothstep(0.05, 0.9, World.danger))
+	Act.shaken(root, out, BlockMesh.rock(6, Vector3.ONE * 0.55, 0.7, 4), 70, [[Vector3(-14, 24, -9), Vector3(5, 3, 4)], [Vector3(14, 24, -9), Vector3(5, 3, 4)], [Vector3(0, 27, -18), Vector3(8, 2, 3)]],
+		{"col": Color("1a1210"), "col2": Color("5a2a18"), "lit": 0.1, "grav": 26.0, "out_": Vector3(2, 0, 3)}, -2.6, 3.4)
+	Act.shaken(root, out, BlockMesh.rock(3, Vector3.ONE * 0.3, 0.6, 4), 160, [[Vector3(-12, -2.6, -5), Vector3(4, 0.2, 3)], [Vector3(12, -2.6, -5), Vector3(4, 0.2, 3)]],
+		{"col": Color("ff5a10"), "col2": Color("ffc850"), "lit": 2.6, "grav": 22.0, "out_": Vector3(3.5, 24, 3)}, -2.9, 2.6)
+	out.dusk = Vector3(0.75, 0.30, 0.30)
 	out.well = {"base": Color(0.03, 0.012, 0.008, 0.90), "line": Color("5a2010"), "style": 1, "line_w": 0.05}
+	out.ember = 2.6
+	out.hot_col = Vector4(1.0, 0.45, 0.10, 0.30)
 	out.frame = {"base": Color("1c1412"), "glow": Color("ff5a12"), "metal": 0.6, "rough": 0.5, "lit": 0.55}
 	out.vignette = 0.28
 
@@ -803,6 +814,7 @@ static func _glacier(root: Node3D, env: Environment, out: Dictionary) -> void:
 	_mesh(root, BlockMesh.rock(31, Vector3(9.5, 1.6, 4.5), 0.3, 9), snow, Vector3(0, -2.2, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
+	var spikes: Array[Node3D] = []
 	for k in 26:
 		var s := -1 if k % 2 else 1
 		var far := rng.randf()
@@ -821,13 +833,27 @@ static func _glacier(root: Node3D, env: Environment, out: Dictionary) -> void:
 			m = cy
 		var h := 3.5 + rng.randf() * 9.0 * (0.5 + far)
 		var at := Vector3(s * (10.5 + far * 18 + rng.randf() * 3), -2.8 + h * 0.5, -2.5 - far * 24)
-		_mesh(root, m, ice, at, Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, s * rng.randf_range(-0.25, 0.05)), Vector3(1.0 + h * 0.10, h, 1.0 + h * 0.10))
+		spikes.append(_mesh(root, m, ice, at, Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, s * rng.randf_range(-0.25, 0.05)), Vector3(1.0 + h * 0.10, h, 1.0 + h * 0.10)))
+		spikes[-1].set_meta("z", spikes[-1].rotation.z)
 	for k in 7:                                                                          # far peaks
 		_mesh(root, BlockMesh.rock(60 + k, Vector3(11, 9 + 5 * (k % 3), 6), 0.6, 8), _std(Color("3d607c"), 0.0, 0.9), Vector3(-42 + k * 14, -3, -52))
 	_motes(root, 420, {"col": Color("ffffff"), "col2": Color("b8dcff"), "size": 0.085, "power": 0.75, "drift": Vector3(0.7, -1.3, 0.1), "sway": 0.8, "centre": Vector3(0, 10, -3), "box": Vector3(40, 28, 18)})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		aur.light_energy = 1.2 + heat * 0.9 + beat * heat * 0.4
-		aur.light_color = Color.from_hsv(0.44 + 0.14 * sin(time * 0.6) + 0.08 * heat, 0.7, 1.0))
+		aur.light_energy = 1.2 + heat * 0.9 + beat * heat * 0.4 + World.clear * 2.0
+		aur.light_color = Color.from_hsv(0.44 + 0.14 * sin(time * 0.6) + 0.08 * heat, 0.7, 1.0)
+		env.fog_density = 0.009 + 0.030 * World.danger                                      # the white-out
+		ice.set_shader_parameter("crack", Act.blast(2.6))
+		var q := Act.blast(1.1)
+		for i in spikes.size():                                                             # they ring with it
+			spikes[i].rotation.z = float(spikes[i].get_meta("z")) + sin(World.boom_t * (38.0 + i) + i) * 0.035 * q * q)
+	# danger is a blizzard; a blast brings the snow down off both slopes, and cracks light up in the ice
+	Act.weather(root, out, 700, {"col": Color("ffffff"), "col2": Color("d0e8ff"), "size": 0.10, "power": 0.8, "drift": Vector3(17.0, -5.5, 1.0), "sway": 1.3, "centre": Vector3(0, 9, -2), "box": Vector3(46, 30, 16)}, func() -> float: return smoothstep(0.1, 1.0, World.danger))
+	Act.shaken(root, out, BlockMesh.rock(4, Vector3.ONE * 0.42, 0.6, 4), 150, [[Vector3(-13, 9, -9), Vector3(5, 3, 4)], [Vector3(13, 10, -9), Vector3(5, 3, 4)], [Vector3(-10, 14, -14), Vector3(4, 2, 3)], [Vector3(11, 15, -14), Vector3(4, 2, 3)]],
+		{"col": Color("dcecf6"), "col2": Color("a8d0e8"), "lit": 0.25, "grav": 17.0, "out_": Vector3(3, 1, 7)}, -2.6, 4.0)
+	out.fear = Vector4(0.72, 0.86, 1.0, 0.6)                                                # (not the red one: a white-out)
+	out.dusk = Vector3(0.52, 0.56, 0.92)
+	out.haze = Color("0c2a44")
+	out.haze_k = 0.12
 	out.well = {"base": Color(0.012, 0.045, 0.085, 0.80), "line": Color("2f6a90"), "style": 0, "line_w": 0.022}
 	out.frame = {"base": Color("8fc4dc"), "glow": Color("5fe8ff"), "metal": 0.1, "rough": 0.12, "lit": 0.35}
 

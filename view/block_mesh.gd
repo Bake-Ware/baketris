@@ -362,6 +362,59 @@ static func _welds(m: ArrayMesh, h: float, o: float, panel: float) -> ArrayMesh:
 	return m
 
 
+## A bush with what grows on it: a soft cube, and n leaves of eight corners each that the shader puts where
+## its kind of plant has them. A leaf's corners: UV how far along it and across it, UV2.x its number, red 1.
+static func plant(h: float, r: float, n: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var base := _start(st, rounded(h, r, 2))
+	const L := [[0.0, 0.0], [0.34, -1.0], [0.34, 0.0], [0.34, 1.0], [0.72, -1.0], [0.72, 0.0], [0.72, 1.0], [1.0, 0.0]]
+	const T := [0, 2, 1, 0, 3, 2, 1, 2, 5, 1, 5, 4, 2, 3, 6, 2, 6, 5, 4, 5, 7, 5, 6, 7]
+	st.set_color(Color(1, 0, 0))
+	st.set_normal(Vector3.BACK)
+	for i in n:
+		st.set_uv2(Vector2(i, 0))
+		for c: Array in L:
+			st.set_uv(Vector2(c[0], c[1]))
+			st.add_vertex(Vector3(c[0] - 0.5, c[1] * 0.1, 0.5))
+		for k: int in T:
+			st.add_index(base + k)
+		base += L.size()
+	return _welds(st.commit(), h, h - r, h - r)
+
+
+## A soft cube and, for each stream of grains that may run off its underside, n tiny ones (UV2: where across
+## it, and their number; red 1).
+static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var base := _start(st, rounded(h, r, 2))
+	st.set_color(Color(1, 0, 0))
+	st.set_normal(Vector3.BACK)
+	st.set_uv(Vector2.ZERO)
+	for i in streams.size():
+		for k in n:
+			st.set_uv2(Vector2(streams[i], i * n + k))
+			for c: Array in [[-1, 0], [0, -1], [1, 0], [0, 1]]:
+				st.add_vertex(Vector3(c[0], c[1], 0) * size)
+			for q: int in [0, 2, 1, 0, 3, 2]:
+				st.add_index(base + q)
+			base += 4
+	return _welds(st.commit(), h, h - r, h - r)
+
+
+static func _start(st: SurfaceTool, m: ArrayMesh) -> int:
+	var arr := m.surface_get_arrays(0)
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color(0, 0, 0))
+	st.set_uv2(Vector2.ZERO)
+	for i in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		st.set_normal(arr[Mesh.ARRAY_NORMAL][i])
+		st.set_uv(arr[Mesh.ARRAY_TEX_UV][i])
+		st.add_vertex(arr[Mesh.ARRAY_VERTEX][i])
+	for i: int in arr[Mesh.ARRAY_INDEX]:
+		st.add_index(i)
+	return arr[Mesh.ARRAY_VERTEX].size()
+
+
 ## A cube in pieces: cut by the planes half way between the seeds (in -0.5..0.5). Each corner carries
 ## the middle and the number of the piece it is of (CUSTOM0), and whether it is of a cut face (CUSTOM1.x).
 static func fracture(h: float, seeds: PackedVector3Array) -> ArrayMesh:

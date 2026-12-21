@@ -115,6 +115,21 @@ func game(mode: int) -> void:
 	main.ses.game.lines = 27
 	await frames(2)
 
+## Where each block of the stack is on the screen, for tools/contrast.py: [kind, x, y] each, and the well's corners.
+func cells(name: String) -> void:
+	var v: BoardView = main.view
+	var g: PackedByteArray = main.ses.game.grid
+	var out_ := {"cells": [], "well": [], "size": [root.size.x, root.size.y], "name": Themes.NAMES[v.theme], "way": ["FUSE", "PIECE", "CELLS"][Themes.JOIN[v.theme]] if "JOIN" in Themes else ""}
+	var k := Vector2(root.size) / v.get_viewport().get_visible_rect().size
+	for i in g.size():
+		if g[i]:
+			var p := v.on_screen(Vector3(i % 10 - 4.5, i / 10 + 0.5, 0.5)) * k
+			out_.cells.append([g[i] - 1, p.x, p.y])
+	for c: Vector3 in [Vector3(-5, 0, 0.5), Vector3(5, 20, 0.5)]:
+		var p := v.on_screen(c) * k
+		out_.well.append_array([p.x, p.y])
+	FileAccess.open("%s/%s.json" % [out, name], FileAccess.WRITE).store_string(JSON.stringify(out_))
+
 func level(n: int) -> void:
 	main.ses.game.lines = n * 10 - 3
 	main.ses.game.level = n
@@ -179,6 +194,7 @@ func _initialize() -> void:
 						else:
 							main.ses.energy.e = 0.4
 						await frames(1)
+					cells(name)
 					await shot(name)
 				"drop":
 					await game(Rules.BAKETRIS)
