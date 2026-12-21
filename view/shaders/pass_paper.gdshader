@@ -26,6 +26,15 @@ void fragment() {
 	float cut = min(e.x, e.y) - 0.020 - 0.012 * sin(uv.x * 40.0 + sin(uv.y * 23.0)) * 0.5 - 0.010 * pn(px / 24.0);
 	c = mix(vec3(0.93, 0.87, 0.75) * (1.0 + tooth), c, smoothstep(-0.002, 0.002, cut));
 	c *= 1.0 - 0.35 * smoothstep(0.016, 0.0, cut) * step(0.0, cut);
+	// the stack near the top: the sheet has caught fire at its edges, and it eats its way in
+	if (mood.x > 0.02) {
+		float f = min(e.x, e.y) * 1.25 - mood.x * 0.20 - (pn(px / 60.0) - 0.5) * 0.16 - (pn(px / 17.0 + vec2(0.0, clock * 0.3)) - 0.5) * 0.045 + 0.02;
+		float keep = 1.0 - w;
+		c = mix(c, c * vec3(0.50, 0.30, 0.16), smoothstep(0.10, 0.0, f) * keep);
+		c = mix(c, vec3(0.035, 0.020, 0.016) + vec3(0.9, 0.22, 0.03) * smoothstep(0.78, 0.92, pn(px / 6.0 + vec2(0.0, clock * 0.9))) * smoothstep(-0.10, -0.01, f) * 0.6, smoothstep(0.004, -0.004, f) * keep);
+		float fl = pn(vec2(px.x / 16.0, px.y / 26.0 + clock * 4.0));
+		c += vec3(1.0, 0.46, 0.10) * (exp(-abs(f) * 130.0) * 1.1 + exp(-abs(f - 0.02) * 32.0) * fl * 0.55) * keep * smoothstep(0.02, 0.2, mood.x);
+	}
 	c *= 1.0 + 0.03 * sin((uv.x + uv.y) * 5.0 + (clock * 0.4 + heat_t * 0.3));
 	COLOR = vec4(world(c, UV), 1.0);
 }

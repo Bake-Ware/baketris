@@ -80,3 +80,19 @@ static func bolt(root: Node3D, out: Dictionary, a: Vector3, b: Vector3, w: float
 ## On and off by itself, more often the higher k (0..1) is: 1 while it is on. i: which of several.
 static func spit(i: int, rate: float, k: float) -> float:
 	return 1.0 if fposmod(sin(floor(World.time * rate + i * 0.37) * 12.9 + i * 7.0) * 437.5, 1.0) < k else 0.0
+
+
+## Things that stand about jump when a blast goes off, each in its own time, and land with a wobble.
+static func hop(out: Dictionary, nodes: Array, high := 2.0, turn := 0.5) -> void:
+	var at := nodes.map(func(n: Node3D) -> Array: return [n.position, n.rotation])
+	var st := {"on": false}
+	out.tick.append(func(_time: float, _heat: float, _beat: float) -> void:
+		var on := World.boom_t < 2.2
+		if not on and not st.on:
+			return
+		st.on = on
+		for i in nodes.size():
+			var t := maxf(0.0, World.boom_t - 0.05 - 0.03 * (i % 7))
+			var up := maxf(0.0, sin(t * 6.5)) * exp(-t * 2.6) if on else 0.0
+			nodes[i].position = at[i][0] + Vector3(0, up * high * (0.7 + 0.13 * (i * 5 % 7)), 0)
+			nodes[i].rotation = at[i][1] + Vector3(0, 0, sin(t * 11.0 + i) * exp(-t * 3.0) * turn * (1.0 if i % 2 else -1.0) if on else 0.0))

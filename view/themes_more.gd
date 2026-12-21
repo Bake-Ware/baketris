@@ -39,12 +39,8 @@ static func block_mesh(t: int) -> ArrayMesh:
 			return BlockMesh.merge(parts)
 		TEMPLE:                                                     # carved: two steps in
 			return BlockMesh.profiled(0.485, 0.035, [[0.10, 0.0], [0.012, -0.045], [0.07, -0.045], [0.012, -0.085]])
-		BAKERY:                                                     # a bun under icing
-			var ice := BlockMesh.pillow(0.39, 0.16, 2)
-			var parts := [[BlockMesh.rounded(0.475, 0.14, 2), Transform3D(), Color(0, 0, 0)]]
-			for f: Array in BlockMesh.AX:
-				parts.append([ice, Transform3D(Basis(f[0], f[1], f[2] * 0.22), f[2] * 0.425), Color(1, 0, 0)])
-			return BlockMesh.merge(parts)
+		BAKERY:
+			return BlockMesh.rounded(0.486, 0.115, 3)
 	return BlockMesh.rounded(0.482, 0.075, 2)
 
 
@@ -190,13 +186,22 @@ static func _paper(root: Node3D, env: Environment, out: Dictionary) -> void:
 		b.set_meta("k", k)
 		birds.append(b)
 	Themes._motes(root, 110, {"col": Color("f0a0a0"), "col2": Color("f4e0c0"), "size": 0.16, "power": 0.35, "drift": Vector3(0.8, -0.7, 0.1), "sway": 1.0, "square": true})
+	out.fear = Vector4(1.0, 0.72, 0.48, 0.35)                                               # (it burns instead: pass_paper)
+	out.dusk = Vector3(1.0, 0.72, 0.62)
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		sun.light_color = Color("fff2dc").lerp(Color("ffc49a"), heat / 3.5)
-		for i in hills.size():
-			hills[i].position.y = float(hills[i].get_meta("y")) + beat * heat * 0.06 * (i - 2)
+		for i in hills.size():                                                              # a book that pops up: a blast claps it shut, and it stands up again
+			var t: float = World.boom_t - 0.04 * i
+			var fold := 0.0
+			if t < 3.0:
+				fold = 1.45 * smoothstep(0.0, 0.16, t) if t < 0.5 else 1.45 * exp(-(t - 0.5) * 2.6) * cos((t - 0.5) * 7.0)
+			hills[i].rotation.x = -fold
+			var half := (hills[i].mesh as QuadMesh).size.y * 0.5
+			hills[i].position.y = float(hills[i].get_meta("y")) + beat * heat * 0.06 * (i - 2) - half * (1.0 - cos(fold))
+			hills[i].position.z = -34.0 + i * 6.5 - half * sin(fold)
 		for i in clouds.size():
 			clouds[i].position.x = float(clouds[i].get_meta("x")) + sin(time * 0.22 + i) * 0.7
-			clouds[i].rotation.z = sin(time * 0.6 + i * 2.0) * (0.04 + heat * 0.03)
+			clouds[i].rotation.z = sin(time * 0.6 + i * 2.0) * (0.04 + heat * 0.03 + 0.10 * World.danger) + sin(World.boom_t * 5.0 + i) * 0.8 * Act.blast(3.0) * Act.blast(3.0)
 		for b: Node3D in birds:
 			var k: int = b.get_meta("k")
 			var ph := (time * 0.10 + World.heat_t * 0.05) + k * 0.9
@@ -461,10 +466,11 @@ static func _bakery(root: Node3D, env: Environment, out: Dictionary) -> void:
 	loaf.radius = 1.0
 	loaf.height = 2.0
 	var crust := Themes._std(Color("b8742e"), 0, 0.8)
+	var loose := []                                            # what jumps on its shelf when there is a blast
 	for d: Array in [[12.2, 6.9, 1.6, 0.75], [15.6, 7.0, 1.4, 0.85], [19.0, 6.9, 1.6, 0.75], [13.0, 17.9, 1.5, 0.8], [17.0, 18.0, 1.9, 0.9], [-13.0, 16.4, 1.6, 0.8], [-17.4, 16.4, 1.5, 0.8]]:
-		Themes._mesh(root, loaf, crust, Vector3(d[0], d[1], -5.4), Vector3.ZERO, Vector3(d[2], d[3], 0.9))
+		loose.append(Themes._mesh(root, loaf, crust, Vector3(d[0], d[1], -5.4), Vector3.ZERO, Vector3(d[2], d[3], 0.9)))
 		for k in 3:
-			Themes._mesh(root, loaf, Themes._std(Color("e8c48a"), 0, 0.9), Vector3(d[0] - 0.6 + k * 0.6, d[1] + d[3] * 0.72, -5.0), Vector3(0, 0, 0.5), Vector3(0.12, 0.36, 0.4))
+			Themes._mesh(loose[-1], loaf, Themes._std(Color("e8c48a"), 0, 0.9), Vector3((-0.6 + k * 0.6) / d[2], 0.72, 0.45), Vector3(0, 0, 0.5), Vector3(0.12 / d[2], 0.36 / d[3], 0.45))
 	var jar := CylinderMesh.new()
 	jar.top_radius = 0.8
 	jar.bottom_radius = 0.8
@@ -495,13 +501,20 @@ static func _bakery(root: Node3D, env: Environment, out: Dictionary) -> void:
 		pipe_.inner_radius = 2.2 - k * 0.65
 		pipe_.outer_radius = 2.6 - k * 0.65
 		Themes._mesh(cake, pipe_, Themes._std(Color("fff6ea"), 0, 0.4), Vector3(0, 1.5 + k * 1.5, 0))
+	loose.append(cake)
 	var cherry := SphereMesh.new()
 	cherry.radius = 0.45
 	cherry.height = 0.9
 	Themes._mesh(cake, cherry, Themes._std(Color("c81a2a"), 0, 0.15), Vector3(0, 5.0, 0))
+	Act.hop(out, loose, 1.6, 0.35)
+	# danger: something is burning; a blast fills the place with flour
+	Act.weather(root, out, 90, {"col": Color("3a2a20"), "col2": Color("6a4a34"), "size": 2.6, "power": 0.30, "drift": Vector3(0.8, 3.2, 0.2), "sway": 1.6, "centre": Vector3(-14, 10, -1.5), "box": Vector3(12, 24, 3)}, func() -> float: return smoothstep(0.15, 0.95, World.danger))
+	Act.weather(root, out, 260, {"col": Color("fff4e4"), "col2": Color("ffe8cc"), "size": 0.55, "power": 0.34, "drift": Vector3(0.2, -1.6, 0.1), "sway": 1.6, "centre": Vector3(0, 9, -3), "box": Vector3(44, 26, 8)}, func() -> float: return Act.blast(5.0) * minf(1.0, World.boom_t * 4.0))
+	out.fear = Vector4(1.0, 0.55, 0.28, 0.75)
+	out.dusk = Vector3(1.0, 0.80, 0.66)
 	Themes._motes(root, 140, {"col": Color("fff6e8"), "col2": Color("ffe0b0"), "size": 0.12, "power": 0.22, "drift": Vector3(0.1, 0.35, 0.05), "sway": 1.1})
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
-		glow.light_energy = 1.2 + 1.6 * heat + 0.8 * beat * heat
+		glow.light_energy = 1.2 + 1.6 * heat + 0.8 * beat * heat + 3.0 * World.danger
 		glow.omni_range = 16.0 + heat * 2.0
 		cake.rotation.y = (time * 0.15 + World.heat_t * 0.3)
 		cake.scale = Vector3(1 + 0.03 * beat * heat, 1 - 0.04 * beat * heat, 1 + 0.03 * beat * heat)
