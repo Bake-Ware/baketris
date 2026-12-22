@@ -20,14 +20,14 @@ enc() {  # name src start(s) length(s) poster-at(s) crf [height kept, of 2400: t
 }
 # (the game starts 6 frames after its START line: 339 in the hero's movie, 159 in the others)
 # (CRF chosen for size: the hero under 6 MB; the footage is busy, every frame full of particles and passes)
-enc hero hero 5.75 28 1.0 36
-enc clip-blast clip_GARAGE 2.75 7 0.85 35
+enc hero hero 5.75 28 1.0 35
+enc clip-blast clip_GARAGE 2.75 7 0.85 33
 enc clip-smash clip_KAIJU 2.75 7 3.1 34
 enc clip-theme clip_DESERT 2.75 7 0.05 32
 enc clip-table table 2.75 8 0.95 35 2080
 [ -n "$ONLY" ] && [ "$ONLY" != hero-sound ] && exit 0
 # the hero with the game's own sound (the movie writer's mix, in sync)
-ffmpeg -v error -y -ss 5.75 -i scratch/rec/hero.avi -t 28 -vf "$V" -c:v libx264 -color_range tv -profile:v high -preset slow -crf 36 -g 120 -c:a aac -b:a 96k -movflags +faststart "$O/hero-sound.mp4"
+ffmpeg -v error -y -ss 5.75 -i scratch/rec/hero.avi -t 28 -vf "$V" -c:v libx264 -color_range tv -profile:v high -preset slow -crf 35 -g 120 -c:a aac -b:a 96k -movflags +faststart "$O/hero-sound.mp4"
 KB=$(( ($(stat -c %s "$O/hero-sound.mp4") * 8 / 1000 - 96 * 28) / 28 ))
 ffmpeg -v error -y -ss 5.75 -i scratch/rec/hero.avi -t 28 -an -vf "$V" -c:v libvpx-vp9 -color_range tv -b:v ${KB}k -pass 1 -passlogfile scratch/enc/hs -row-mt 1 -deadline good -cpu-used 4 -g 120 -f webm /dev/null
 ffmpeg -v error -y -ss 5.75 -i scratch/rec/hero.avi -t 28 -vf "$V" -c:v libvpx-vp9 -color_range tv -b:v ${KB}k -pass 2 -passlogfile scratch/enc/hs -row-mt 1 -deadline good -cpu-used 2 -g 120 -c:a libopus -b:a 96k "$O/hero-sound.webm"
