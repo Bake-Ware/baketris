@@ -132,6 +132,8 @@ func music() -> void:
 	var len_ := a.music.ask(MusicPlayer.LEN)
 	var p0 := a.place()
 	var t0 := Time.get_ticks_usec()
+	var heard := func() -> float: return float(JavaScriptBridge.eval("bakeMusic.context.currentTime", true)) if OS.has_feature("web") else Time.get_ticks_usec() / 1e6
+	var h0: float = heard.call()                     # by the sound's own clock: without a sound card a busy browser's runs behind the real time, and the song with it
 	a.want_layers = 3
 	var ok := await until(func() -> bool: return int(a.music.ask(MusicPlayer.LAYERS)) != 0, 12.0)
 	check(ok, "the energy's layers come in")
@@ -142,8 +144,9 @@ func music() -> void:
 		frame[1] = now
 		return now - t0 > 3000000, 5.0)
 	var moved := fposmod(a.place() - p0, len_)
-	var real := (Time.get_ticks_usec() - t0) / 1e6
-	check(absf(moved - real) < 0.12 + frame[0] / 1e6, "the music's clock: %.3f s in %.3f s (the longest frame %.3f s)" % [moved, real, frame[0] / 1e6])
+	var real: float = heard.call() - h0
+	check(absf(moved - real) < 0.12 + frame[0] / 1e6, "the music's clock: %.3f s in %.3f s of sound (%.3f s of time, the longest frame %.3f s)" % [moved, real, (Time.get_ticks_usec() - t0) / 1e6, frame[0] / 1e6])
+	check(real > 0.3, "and it runs")
 	check(a.music.ask(MusicPlayer.MISSED) - late <= 1.0, "late %d times (its notes take %.1f MB)" % [int(a.music.ask(MusicPlayer.MISSED) - late), a.music.ask(MusicPlayer.USED) / 1e6])
 
 
