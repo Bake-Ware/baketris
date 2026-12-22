@@ -135,10 +135,15 @@ func music() -> void:
 	a.want_layers = 3
 	var ok := await until(func() -> bool: return int(a.music.ask(MusicPlayer.LAYERS)) != 0, 12.0)
 	check(ok, "the energy's layers come in")
-	await until(func() -> bool: return Time.get_ticks_usec() - t0 > 3000000, 5.0)
+	var frame := [0, Time.get_ticks_usec()]          # the longest: the page hears where the song is between frames, so what it says can be one old
+	await until(func() -> bool:
+		var now := Time.get_ticks_usec()
+		frame[0] = maxi(frame[0], now - frame[1])
+		frame[1] = now
+		return now - t0 > 3000000, 5.0)
 	var moved := fposmod(a.place() - p0, len_)
 	var real := (Time.get_ticks_usec() - t0) / 1e6
-	check(absf(moved - real) < 0.12, "the music's clock: %.3f s in %.3f s" % [moved, real])
+	check(absf(moved - real) < 0.12 + frame[0] / 1e6, "the music's clock: %.3f s in %.3f s (the longest frame %.3f s)" % [moved, real, frame[0] / 1e6])
 	check(a.music.ask(MusicPlayer.MISSED) - late <= 1.0, "late %d times (its notes take %.1f MB)" % [int(a.music.ask(MusicPlayer.MISSED) - late), a.music.ask(MusicPlayer.USED) / 1e6])
 
 
