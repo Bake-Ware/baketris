@@ -53,7 +53,7 @@ storage; fetched themes stay cached, so it plays offline once they have been fet
 
 ![A 4-line clear in GARAGE: the stack blown apart](docs/blast.jpg)
 
-![Four players at one table in RETROWAVE: the middle well's blast thrown into its neighbours](docs/table.jpg)
+![Four players at one table in COSMOS: one well's blast thrown into its neighbours](docs/table.jpg)
 
 ![On a phone, upright: GLACIER, STORM, RETROWAVE, and the menu](docs/phone.jpg)
 

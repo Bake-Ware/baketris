@@ -37,11 +37,11 @@ func _initialize() -> void:
 	var themes: Array = []
 	match scene:
 		"hero":
-			themes = [Themes.NAMES.find("TOON"), Themes.NAMES.find("NEON"), Themes.NAMES.find("OILS")]
+			themes = [Themes.NAMES.find("GARDEN"), Themes.NAMES.find("FORGE"), Themes.NAMES.find("GLACIER")]
 		"table":
-			themes = [Themes.NAMES.find("STORM")]
+			themes = [Themes.NAMES.find("COSMOS")]
 		_:
-			themes = [Themes.NAMES.find(scene.substr(5))]
+			themes = [Themes.NAMES.find(scene.substr(5).replace("_", " "))]
 	if scene.begins_with("tour:"):
 		themes = Array(scene.substr(5).replace("_", " ").split(",")).map(func(n: String) -> int: return Themes.NAMES.find(n))
 	for t: int in themes:                                   # everything warm first (the start is cut off)
@@ -51,7 +51,7 @@ func _initialize() -> void:
 	main.set_theme_now(themes[0])
 	await frames(60)
 	print("START %d" % Engine.get_process_frames())
-	if scene == "table":
+	if scene.begins_with("table"):
 		await table(secs)
 	else:
 		await single(themes, secs, scene == "hero" or themes.size() > 1)

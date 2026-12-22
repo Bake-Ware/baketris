@@ -2,8 +2,9 @@
 # The processor's work a frame, as a test with a limit: the instructions the main thread executes (counted by the
 # processor itself, tools/icount.c), one player playing and blasting and eight wells blasting at once, against the
 # numbers stored in tests/work.txt. More than a tenth over a stored number fails. A count hardly depends on what
-# else the machine is doing (runs differ by under 1%), so this can be asked at any time; it does depend on the
-# engine's version and the graphics driver, so after a change of those store the numbers again.
+# else the machine is doing with one player (runs differ by a few percent), but the eight wells' does: under a load of 20
+# the same commit counted 28 to 33 where it counts 24 on a quiet machine. A failure there alone: ask again when
+# it is quiet, or count the commit that stored the number beside it. It also depends on the engine's version and the graphics driver, so after a change of those store the numbers again.
 #   GODOT=/path/to/godot tools/work.sh            compare        (about 2 minutes; Linux, sway, gcc, a GPU)
 #   GODOT=/path/to/godot tools/work.sh --store    store the numbers as they are now
 cd "$(dirname "$0")/.." || exit 1
