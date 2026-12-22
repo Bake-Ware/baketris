@@ -4,6 +4,7 @@ extends Node
 enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI, BENCH }       # MULTI: a table (multi.gd has it); BENCH: the benchmark (bench.gd)
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SCORE ATTACK", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS, Multi.M_SCORE]
+const DOES := ["TEST VOICE", "BENCHMARK", "BACK"]       # settings that are something to do, not to set
 const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "REDUCE FLASHES", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the start-game wizard (state MENU)
@@ -1236,6 +1237,10 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 					multi.cpu_takes_over()
 		return
 	match kind:
+		"key" when arg == "MORE":                     # the settings, a page on (from the end: to the top)
+			sel = sel + 18 if sel + 11 < rows.size() - 1 else 0
+			sel = mini(sel, rows.size() - 2)
+			audio.play("move", 0.6)
 		"key":
 			var b: int = {"A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "START": JOY_BUTTON_START, "Y": JOY_BUTTON_Y, "X": JOY_BUTTON_X}.get(arg, -1)
 			if b >= 0:
@@ -1274,7 +1279,8 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 						take_choice()
 						audio.play("move", 0.6)
 				SETTINGS:
-					if i == sel:
+					if i == sel or rows[i] in DOES:      # (things to do: one tap)
+						sel = i
 						activate()
 					else:
 						sel = i
@@ -1740,7 +1746,7 @@ func value(row: String) -> String:
 		"ANNOUNCER": return on.call(settings.announcer)
 		"ANNOUNCER VOLUME": return pct.call(settings.vol_voice)
 		"BAKETRIS CALL": return ["A", "B", "C"][settings.call_take]
-		"TEST VOICE": return "PRESS A"
+		"TEST VOICE": return "TAP" if by_touch() else "PRESS A"
 		"ENERGY": return on.call(settings.energy)
 		"OVERDRIVE SMASH": return "ALL MODES" if settings.smash_all else "BAKETRIS + ZEN"
 		"GHOST": return on.call(settings.ghost)
@@ -1751,7 +1757,7 @@ func value(row: String) -> String:
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
 		"REDUCE FLASHES": return on.call(settings.calm_flash)
 		"CAMERA TILT": return on.call(settings.tilt)
-		"BENCHMARK": return "A MINUTE" if hint_name("A") == "" else "PRESS " + hint_name("A")
+		"BENCHMARK": return "TAP: A MINUTE" if by_touch() else "A MINUTE" if hint_name("A") == "" else "PRESS " + hint_name("A")
 		"RUMBLE", "HAPTICS": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
 		"SCREEN": return ["PORTRAIT", "LANDSCAPE", "AUTO"][settings.screen]

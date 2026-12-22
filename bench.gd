@@ -8,6 +8,7 @@ const EACH := 8.0                  # s of each that count
 const SETTLE := 0.8                # s of each that do not (its first frames)
 const BLAST := 3.2                 # s in: the four lines
 const PATH := "user://benchmark.txt"
+const AGAIN := "The graphics driver was still readying shaders. Run it again: that one counts."
 
 var main: Node
 var on := false
@@ -21,6 +22,7 @@ var bot := Bot.new()
 var all: Array = []                # per theme: {"name", "dt": ms each, "gpu": ms each}
 var lines: Array = []              # the result: [what, value] each
 var was := {}                      # what it puts back
+var first_run := false             # a frame so long that shaders were still being readied
 
 
 func start() -> void:
@@ -169,6 +171,7 @@ func _finish() -> void:
 		dt.append_array(d.dt)
 		gp.append_array(d.gpu)
 	var known := mean(gp) > 0.01
+	first_run = low(dt, 0.0) > 400.0
 	var full: Vector2i = main.get_window().size
 	var px: Vector2i = main.view.vp.size
 	lines = [["DEVICE", device()], ["GRAPHICS CHIP", RenderingServer.get_video_adapter_name()],
@@ -176,13 +179,15 @@ func _finish() -> void:
 		["WORST FRAME", "%.1f ms" % low(dt, 0.0)], ["GPU, AVERAGE", "%.2f ms" % mean(gp) if known else "not known here"],
 		["GPU, 1% HIGH", "%.2f ms" % low(gp, 0.01) if known else "not known here"],
 		["SCREEN", "%d x %d" % [full.x, full.y]], ["RENDER SCALE", "%d%%%s" % [roundi(100.0 * px.x / maxf(full.x, 1)), " (AUTO)" if main.scale_auto() else ""]],
-		["GRAPHICS", "LIGHT" if main.view.light else "FULL"], ["VERSION", ProjectSettings.get_setting("application/config/version")]]
+		["GRAPHICS", "LIGHT" if main.view.light else "FULL"], ["VERSION", ProjectSettings.get_setting_with_override("application/config/version")]]
 	var s := "BAKETRIS BENCHMARK  %s\n" % Time.get_datetime_string_from_system(false, true)
 	for l: Array in lines:
 		s += "%-16s %s\n" % l
 	s += "system           %s, %s\n\n%-14s %8s %8s %9s\n" % [OS.get_name(), RenderingServer.get_current_rendering_method(), "theme", "fps", "1% low", "GPU ms"]
 	for d: Dictionary in all:
 		s += "%-14s %8.0f %8.0f %9.2f\n" % [d.name, 1000.0 / maxf(mean(d.dt), 0.01), 1000.0 / maxf(low(d.dt, 0.01), 0.01), mean(d.gpu)]
+	if first_run:
+		s += "\n%s\n" % AGAIN
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(s)
@@ -200,7 +205,7 @@ func draw(ui: GameUI) -> void:
 		var k := (at + clampf(t / (SETTLE + EACH), 0.0, 1.0)) / THEMES.size()
 		ui.draw_rect(Rect2(w * 0.5 - 180, y, 360, 6), Color(1, 1, 1, 0.25))
 		ui.draw_rect(Rect2(w * 0.5 - 180, y, 360 * k, 6), ui.col("accent"))
-		ui.txt("BENCHMARK  %d / %d    %s stops it" % [at + 1, THEMES.size(), main.hint_name("B")], w * 0.5, y - 12, 20, ui.hud_text(), 1, GameUI.SEMI, 7, ui.hud_out())
+		ui.txt("BENCHMARK  %d / %d    %s stops it" % [at + 1, THEMES.size(), "a tap" if main.by_touch() else main.hint_name("B")], w * 0.5, y - 12, 20, ui.hud_text(), 1, GameUI.SEMI, 7, ui.hud_out())
 		ui.hit(Rect2(Vector2.ZERO, ui.size), "key", "B")
 		return
 	ui._dim(0.72)
@@ -234,5 +239,7 @@ func draw(ui: GameUI) -> void:
 		ui.txt("%.0f / %.0f" % [f, lo], x + bw - 32, y, 18, ui.col("text"), 2)
 		y += 27.0
 	ui.txt("frames a second, and the slowest hundredth.  Saved: %s" % PATH, x + 32, y + 12, 15, ui.col("text", 0.65))
-	ui.txt("%s  BACK" % main.hint_name("B"), x + bw - 32, y + 40, 20, ui.col("accent"), 2)
+	if first_run:
+		ui.txt(AGAIN, x + 32, y + 34, 15, ui.col("accent"))
+	ui.txt("%s  BACK" % ("TAP:" if main.by_touch() else main.hint_name("B")), x + bw - 32, y + 60, 20, ui.col("accent"), 2)
 	ui.hit(Rect2(Vector2.ZERO, ui.size), "key", "B")

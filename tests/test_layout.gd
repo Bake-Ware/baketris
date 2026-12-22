@@ -63,6 +63,16 @@ func one(sh: Array, tall: bool, notch: bool, pad: bool) -> void:
 	var safe: Rect2 = main.safe_rect()
 	var out: Array = main.ui.hits.filter(func(h: Array) -> bool: return not inside(h[0], safe))
 	TestLib.ok(out.is_empty(), "%s: the menu inside the safe part %s" % [what, out.slice(0, 2)])
+	# the first run's preparation: its SKIP inside too, and over none of the menu's own buttons
+	var cold: Array = main.cold.duplicate()
+	main.cold = [1, 2, 3]
+	await frames(2)
+	var skip: Array = main.ui.hits.filter(func(h: Array) -> bool: return h[1] == "skip")
+	TestLib.ok(skip.size() == 1 and inside(skip[0][0], safe), "%s: SKIP inside the safe part" % what)
+	out = main.ui.hits.filter(func(h: Array) -> bool: return h[1] != "skip" and skip.size() == 1 and h[0].intersects(skip[0][0]))
+	TestLib.ok(out.is_empty(), "%s: SKIP over no button %s" % [what, out.slice(0, 2)])
+	main.cold = cold
+	await frames(1)
 	main.mode = Rules.MARATHON
 	main.go_step(main.STEP_LEVEL)
 	await frames(3)

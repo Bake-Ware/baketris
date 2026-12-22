@@ -604,7 +604,7 @@ func _title(x: float, y: float, w: float) -> void:
 
 
 func _boot() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03))
+	draw_rect(Rect2(-xf.origin, size), Color(0.02, 0.02, 0.03))
 	_title(cx - 340, 360, 680)
 	# a row of ten fills as it gets ready, and goes as rows do
 	var n: float = clampf(main.boot_i / 8.0, 0.0, 1.0) * 10.0
@@ -634,13 +634,16 @@ func _menu() -> void:
 	if not M.cold.is_empty() and M.cold.size() < Themes.COUNT:
 		if Touch.available():                            # a phone: a bar, and SKIP (they are prepared when first used)
 			var done: int = Themes.COUNT - M.cold.size()
-			var r := Rect2(size.x - 330, 742, 200, 6)
+			# (upright the bottom is the buttons' row: it goes to the top there)
+			var y: float = main.safe_rect().position.y - xf.origin.y + 40.0 if portrait else 742.0
+			var x: float = minf(size.x, main.safe_rect().end.x) - xf.origin.x
+			var r := Rect2(x - 330, y, 200, 6)
 			draw_rect(r, Color(1, 1, 1, 0.15))
 			draw_rect(Rect2(r.position, Vector2(r.size.x * done / Themes.COUNT, r.size.y)), col("accent"))
-			txt("preparing themes %d / %d" % [done, Themes.COUNT], r.position.x, 736, 17, menu_col(), 0, SEMI, 6, menu_out())
-			slab(Rect2(size.x - 112, 720, 84, 32), col("accent", 0.9), 6)
-			txt("SKIP", size.x - 70, 743, 20, on_accent(), 1, HEAVY)
-			hit(Rect2(size.x - 130, 712, 120, 46), "skip")
+			txt("preparing themes %d / %d" % [done, Themes.COUNT], r.position.x, y - 6, 17, menu_col(), 0, SEMI, 6, menu_out())
+			slab(Rect2(x - 112, y - 22, 84, 32), col("accent", 0.9), 6)
+			txt("SKIP", x - 70, y + 1, 20, on_accent(), 1, HEAVY)
+			hit(Rect2(x - 130, y - 30, 120, 46), "skip")
 		else:
 			txt("preparing themes: %d of %d" % [Themes.COUNT - M.cold.size(), Themes.COUNT], size.x - 40, 776, 18, menu_col(), 2, SEMI, 6, menu_out())
 	var last: bool = M.steps()[-1] == M.step
@@ -966,14 +969,16 @@ func _settings() -> void:
 	txt("SETTINGS", 80, 84, 46, col("accent"), 0, HEAVY)
 	var y := 118.0
 	var all: Array = main.rows
-	var show_ := mini(all.size(), 22)
+	var touch: bool = main.by_touch()                      # (a row of buttons at the foot then)
+	var show_ := mini(all.size(), 21 if touch else 22)
 	var top: int = clampi(main.sel - show_ / 2, 0, all.size() - show_)
 	for k in show_:
 		var i := top + k
 		var on: bool = i == main.sel
 		var row: String = all[i]
-		hit(Rect2(60, y - 25, 400, 29.6), "item", i)
-		if row != "BACK" and row != "TEST VOICE":
+		var does: bool = row in main.DOES                 # (nothing to set: the whole row is one button)
+		hit(Rect2(60, y - 25, 616 if does else 400, 29.6), "item", i)
+		if not does:
 			hit(Rect2(460, y - 25, 108, 29.6), "adj", [i, -1])
 			hit(Rect2(568, y - 25, 108, 29.6), "adj", [i, 1])
 		if on:
@@ -982,8 +987,11 @@ func _settings() -> void:
 		txt(row, 84, y, 23, col("text") if on else col("text", 0.8), 0)
 		var v: String = main.value(row)
 		if v != "":
-			txt(("◂  %s  ▸" % v) if on and row != "TEST VOICE" else v, 656, y, 23, col("accent") if on else col("dim"), 2)
+			txt(("◂  %s  ▸" % v) if on and not does else v, 656, y, 23, col("accent") if on else col("dim"), 2)
 		y += 29.6
+	if touch:
+		_touch_row([["B", "BACK"], ["MORE", "MORE SETTINGS" if top + show_ < all.size() - 1 else "TO THE TOP"]])
+		return
 	if top > 0:
 		txt("▲", 668, 100, 16, col("dim"), 1)
 	if top + show_ < all.size():

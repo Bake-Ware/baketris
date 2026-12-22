@@ -20,6 +20,8 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
   up or down, the more so the longer the game had been open. It keeps its pace now.
 - The theme step is a wall of pictures. GAME OVER draws the game you played as a skyline. By touch the menus have buttons
   of their own, and a star on every theme for the favourites.
+- By touch, the settings have their own BACK and MORE SETTINGS buttons, the first start's SKIP is out of the menu's way, and
+  the start picture fills an upright screen.
 - The camera leans with the piece, the stack and (on a phone) the hand: CAMERA TILT turns the phone's part off.
 - New settings: REDUCE FLASHES, and BENCHMARK, a run of about a minute through several themes whose result stays on the
   screen (and in `benchmark.txt` in the game's user folder). RENDER SCALE's AUTO works in finer steps.
