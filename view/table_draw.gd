@@ -195,35 +195,67 @@ func draw(dt: float, _playing: bool) -> void:
 	us += Time.get_ticks_usec() - t0
 
 
-var last_grids: Array = []            # the stacks as last drawn: unchanged, only what flies is drawn again
+var parts: Array[BlockBuf] = []       # each well's stack, worked out only when it has changed
+var lasts: Array = []                 # ... from what: [grid, out, thrown about]
+var thrown := PackedByteArray()       # wells a blast is in: what lands there is single blocks
+var throw_t := 99.0
 var n_still := 0
 var last_theme := -1
 
 
+## The wells the blast that is on has blocks from, or for.
+func _thrown() -> void:
+	var bl := table.blast
+	if bl.used == 0 or bl.done:
+		if thrown.has(1):
+			thrown.fill(0)
+	elif bl.t < throw_t:
+		thrown.fill(0)
+		for k in bl.used:
+			thrown[bl.from[k]] = 1
+			thrown[bl.dest[k]] = 1
+	throw_t = bl.t if bl.used > 0 and not bl.done else 99.0
+
+
 func _draw(dt: float) -> void:
 	var bb := v.stack_b
-	var same := last_grids.size() == table.seats.size() and v.morph_from < 0 and last_theme == v.theme
-	if same:
+	if parts.size() != table.seats.size():
+		parts = []
+		lasts = []
 		for s in table.seats:
-			if s.game.grid != last_grids[s.index][0] or s.out != last_grids[s.index][1]:
-				same = false
-				break
+			parts.append(BlockBuf.new(null))
+			lasts.append([PackedByteArray(), false, 0])
+		thrown.resize(parts.size())
+		thrown.fill(0)
+	_thrown()
+	var all := v.morph_from >= 0 or last_theme != v.theme
 	if last_theme != v.theme:
 		for f in fields:
 			f.colors(v.pal_ui)
 	last_theme = v.theme
-	for j in joins:
+	var same := true
+	for s in table.seats:
+		var i := s.index
+		var j := joins[i]
+		var g := s.game.grid
+		var was: Array = lasts[i]
 		j.ember = v.tdata.get("ember", 0.0)
-		if j.step(dt):
-			same = false
+		var moves := j.step(dt)
+		if not (all or moves or g != was[0] or s.out != was[1] or thrown[i] != was[2]):
+			continue
+		same = false
+		var way := v.way
+		if thrown[i]:                                      # (whose piece each was does not matter now: no need to work it out till it is over)
+			way = Joins.FUSE if way == Joins.FUSE else Joins.CELLS
+		else:
+			j.sync(g, [], [], was[2] == 1)
+		parts[i].n = 0
+		parts[i].grid(g, origins[i], 0.35 if s.out else 1.0, NO_FALL, {}, fields[i], j, way)
+		lasts[i] = [g.duplicate(), s.out, thrown[i]]
 	if same:
 		bb.n = n_still
 	else:
-		bb.n = 0
-		last_grids = table.seats.map(func(s: Seat) -> Array: return [s.game.grid.duplicate(), s.out])
-		for s in table.seats:
-			joins[s.index].sync(s.game.grid, [], [], table.blast.used > 0)
-			bb.grid(s.game.grid, origins[s.index], 0.35 if s.out else 1.0, NO_FALL, {}, fields[s.index], joins[s.index], v.way)
+		bb.put(parts)
 	n_still = bb.n
 	for s in table.seats:
 		var w := _well_of(s.index)
@@ -231,14 +263,8 @@ func _draw(dt: float) -> void:
 		if meter:
 			(meter.material_override as ShaderMaterial).set_shader_parameter("fill", s.energy.e if s.settings.energy else 0.0)
 	var bl := table.blast
-	var hot := 0.0 if bl.done else 0.9 * exp(-bl.t * 5.5)
-	for k in bl.used:
-		if bl.state[k] != TableBlast.FLY:
-			continue
-		var x := bl.xf(k)                      # the physics world: rows of wells far apart in z
-		var row := roundi(x.origin.z / TableBlast.ROW_Z)
-		x.origin += Vector3(0, -row * ROW_H, -row * TableBlast.ROW_Z)
-		bb.add(x, bl.colors[k] - 1, 1.0, fmod(k * 0.377, 1.0), 0, hot)
+	if bl.used > 0:
+		_air(bb, bl)
 	if not same or bl.used > 0 or drew_air:
 		bb.flush(v.morph_from >= 0)
 	drew_air = bl.used > 0
@@ -249,6 +275,48 @@ func _draw(dt: float) -> void:
 			var f: float = st[1] / st[2]
 			st[0].visible = f < 1.0
 			(st[0].material_override as ShaderMaterial).set_shader_parameter("power", 2.2 * pow(1.0 - f, 1.6))
+
+
+## What is in the air, straight into the array: over a thousand of them, eight wells at once.
+func _air(bb: BlockBuf, bl: TableBlast) -> void:
+	var hot := 0.0 if bl.done else 0.9 * exp(-bl.t * 8.5)
+	var buf := bb.buf
+	bb.buf = PackedFloat32Array()                          # (one owner, or the first number written copies it all)
+	var n := bb.n
+	var o := n * BlockBuf.S
+	var ps := PhysicsServer3D
+	for k in bl.used:
+		if bl.state[k] != TableBlast.FLY:
+			continue
+		if n >= bb.cap:
+			break
+		var x: Transform3D = ps.body_get_state(bl.pool[k], PhysicsServer3D.BODY_STATE_TRANSFORM)
+		var b := x.basis
+		var at := x.origin
+		var row := roundi(at.z / TableBlast.ROW_Z)     # the physics world: rows of wells far apart in z
+		var c := b.x
+		buf[o] = c.x
+		buf[o + 4] = c.y
+		buf[o + 8] = c.z
+		c = b.y
+		buf[o + 1] = c.x
+		buf[o + 5] = c.y
+		buf[o + 9] = c.z
+		c = b.z
+		buf[o + 2] = c.x
+		buf[o + 6] = c.y
+		buf[o + 10] = c.z
+		buf[o + 3] = at.x
+		buf[o + 7] = at.y - row * ROW_H
+		buf[o + 11] = at.z - row * TableBlast.ROW_Z
+		buf[o + 12] = bl.colors[k] * 4.0 - 3.0             # (its kind * 4 + 1)
+		buf[o + 13] = 0.0
+		buf[o + 14] = hot
+		buf[o + 15] = fmod(k * 0.377, 1.0) * 0.98
+		o += BlockBuf.S
+		n += 1
+	bb.n = n
+	bb.buf = buf
 
 
 func _well_of(i: int) -> Node3D:

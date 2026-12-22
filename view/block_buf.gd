@@ -13,10 +13,11 @@ var n := 0
 var cap := 0
 
 
+## Without a multimesh: a part, put into another (put).
 func _init(m: MultiMesh, tw: MultiMesh = null) -> void:
 	mm = m
 	twin = tw
-	size(m.instance_count)
+	size(m.instance_count if m else Rules.W * Rules.H)
 
 
 func size(c: int) -> void:
@@ -184,6 +185,19 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 		n += 1
 	if field:
 		field.fill(g)
+
+
+## All of what these hold, one after the other.
+func put(parts: Array[BlockBuf]) -> void:
+	var b := PackedFloat32Array()
+	n = 0
+	for p in parts:
+		if p.n > 0:
+			b.append_array(p.buf.slice(0, p.n * S))
+			n += p.n
+	n = mini(n, cap)
+	b.resize(cap * S)
+	buf = b
 
 
 ## Hands them over.
