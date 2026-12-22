@@ -51,7 +51,7 @@ for t in "${T[@]}"; do
             xcrun -sdk $sdk libtool -static -o $B/$d/libbake_music.a $B/$d/*.o
         done
         xcodebuild -create-xcframework -library $B/dev/libbake_music.a -library $B/sim/libbake_music.a -output $OUT/libbake_music.ios.xcframework >/dev/null ;;
-    web) need_zig; $ZIG cc $F -target wasm32-wasi -mcpu=generic+simd128+bulk_memory -mexec-model=reactor -s -Wl,--export=malloc,--export=free -Wl,-z,stack-size=1048576 -o ../web/music/player.wasm src/wasm.c $CORE -lm ;;
+    web) need_zig; $ZIG cc $F -target wasm32-wasi -mcpu=generic+simd128+bulk_memory -mexec-model=reactor -s -Wl,--export=malloc,--export=free -Wl,-z,stack-size=1048576 -o ../web/music/music.wasm src/wasm.c $CORE -lm ;;
     cli) need_zig; $ZIG cc $F -mcpu=x86_64_v2 -o ../build/player src/cli.c $CORE -lm -lpthread ;;
     *) echo "native/build.sh: $t?" >&2; exit 2 ;;
     esac

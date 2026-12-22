@@ -76,9 +76,14 @@ static int lev_guess(uint32_t b, Levels *l) {
 	return c;
 }
 #ifdef __wasm__
-static double clock_s(void) { return 0; }
+// from the page's worker: the time (s), and a chance to mix what is due now while a long piece of rendering runs
+__attribute__((import_module("env"), import_name("now"))) double js_now(void);
+__attribute__((import_module("env"), import_name("breathe"))) void js_breathe(void);
+static double clock_s(void) { return js_now(); }
+#define breathe js_breathe
 #else
 static double clock_s(void) { struct timespec t; timespec_get(&t, TIME_UTC); return t.tv_sec + t.tv_nsec / 1e9; }
+static void breathe(void) {}
 #endif
 
 // -- the rendering side ------------------------------------------------------------------------------------------------------------------
@@ -90,6 +95,7 @@ static void render_into(Slot *s) {
 	double t = clock_s(); deck_render(s->d, o); P.busy += clock_s() - t; P.made += (double)BLOCK / SR; atomic_store_explicit(&s->wr, w + BLOCK, memory_order_release);
 }
 static int top_up(int enough) {                                   // the emptiest ring first; enough: those that have this much are left
+	breathe();
 	Slot *b = 0; int64_t least = enough < RING - BLOCK + 1 ? enough : RING - BLOCK + 1;
 	for (int i = 0; i < SLOTS; i++) { Slot *s = &P.sl[i]; int st = atomic_load(&s->state); if (st != S_READY && st != S_PLAY && st != S_FADE) continue; int64_t have = atomic_load_explicit(&s->wr, memory_order_relaxed) - atomic_load_explicit(&s->rd, memory_order_acquire); if (have < least) { least = have; b = s; } }
 	if (!b) return 0;
@@ -142,12 +148,14 @@ int player_step(void) {
 		return 1;
 	}
 	if (top_up(RING)) return 1;
+#ifndef __wasm__                                                   // (a browser measures in a second worker: player_measure)
 	for (int i = 0; i < SLOTS; i++) {                          // nothing pressing: measure what plays on a guess
 		Slot *s = &P.sl[i]; if (atomic_load(&s->state) != S_PLAY || !s->guessed) continue;
 		const Style *st = &P.st.s[s->style]; Song *so = P.song[s->song].s; Levels lv; s->guessed = 0;
 		if (deck_measure(&P.bank, so, st, &lv, 10, while_measuring, 0)) { lev_keep(so->hash, st->hash, &lv); deck_level(s->d, &lv); } else s->guessed = 1;
 		return 1;
 	}
+#endif
 	return 0;
 }
 
@@ -199,6 +207,24 @@ void player_mix(float *lr, int frames) {
 	}
 }
 
+#ifdef __wasm__
+// -- for a browser: a second one of these measures, and a third, on the page itself, answers questions about what is heard -------------
+int player_measure(int song, int style, uint8_t *out) {
+	Song *so = song > 0 && song < MAX_SONGS ? P.song[song].s : 0; Levels lv; if (!so || style < 0 || style >= P.st.n || !deck_measure(&P.bank, so, &P.st.s[style], &lv, 10, 0, 0)) return 0;
+	lev_pack(out, so->hash, P.st.s[style].hash, &lv); return LEV_BYTES;
+}
+int player_due(void) {                             // is there something to mix?
+	if (P.play_i >= 0) return 1;
+	for (int i = 0; i < SLOTS; i++) if (atomic_load(&P.sl[i].state) == S_READY) return 1;
+	return 0;
+}
+int player_guessed(void) { return P.play_i >= 0 && P.sl[P.play_i].guessed ? P.sl[P.play_i].style : -1; }
+double player_at(void) { return (double)atomic_load(&P.pos); }
+void player_tell(int song, int heard, int style, int wish, double pos, int loops, int bar, int layers) {
+	P.wish.song = song; P.wish.style = wish; atomic_store(&P.playing, heard); atomic_store(&P.waiting, song > 0 && !heard); atomic_store(&P.style, style); atomic_store(&P.pos, (int64_t)pos); atomic_store(&P.loops, loops); atomic_store(&P.bar, bar); atomic_store(&P.layers, layers);
+}
+#endif
+
 // -- the game's side ---------------------------------------------------------------------------------------------------------------------------
 int player_start(int threaded) {
 	if (P.up) return 1;
@@ -208,7 +234,7 @@ int player_start(int threaded) {
 #elif defined(_WIN32)
 	InitializeSRWLock(&P.lk);
 #endif
-	for (int i = 0; i < SLOTS; i++) { P.sl[i].cur = -1; for (int k = 0; k < STEMS; k++) for (int c = 0; c < 2; c++) if (!(P.sl[i].r[k][c] = calloc(RING, sizeof(float)))) return 0; }
+	for (int i = 0; i < SLOTS && threaded >= 0; i++) { P.sl[i].cur = -1; for (int k = 0; k < STEMS; k++) for (int c = 0; c < 2; c++) if (!(P.sl[i].r[k][c] = calloc(RING, sizeof(float)))) return 0; }
 	return 1;
 }
 static int ready(void) { return P.vs.n > 0 && P.st.n > 0; }
@@ -263,7 +289,11 @@ int player_put(int op, const uint8_t *d, int n) {
 	switch (op) {
 	case P_VOICES: if (P.vs.n) return 1; r = voices_parse(&P.vs, (const char *)d, n) == 0; if (!r) snprintf(P.err, 160, "voices: %s", P.vs.err); else bank_init(&P.bank, &P.vs, (sizeof(void *) == 4 ? 16u : 24u) << 20); return r;
 	case P_STYLESHEET: if (P.st.n || !P.vs.n) return P.st.n > 0; r = styles_parse(&P.st, &P.vs, (const char *)d, n) == 0; if (!r) snprintf(P.err, 160, "styles: %s", P.st.err); if (ready() && P.threaded) return wt_start(); return r;
-	case P_LEVELS: n = n / LEV_BYTES * LEV_BYTES; if (n <= 0) return 0; lock(&P.lk); P.lev = realloc(P.lev, P.nlev + n); memcpy(P.lev + P.nlev, d, n); P.nlev += n; unlock(&P.lk); return n / LEV_BYTES;
+	case P_LEVELS: n = n / LEV_BYTES * LEV_BYTES; if (n <= 0) return 0; lock(&P.lk); P.lev = realloc(P.lev, P.nlev + n); memcpy(P.lev + P.nlev, d, n); P.nlev += n; unlock(&P.lk);
+#ifdef __wasm__
+		if (n == LEV_BYTES && P.play_i >= 0 && P.sl[P.play_i].guessed) { Slot *q = &P.sl[P.play_i]; Levels l; if (lev_find(d, n, P.song[q->song].s->hash, P.st.s[q->style].hash, &l)) { q->guessed = 0; deck_level(q->d, &l); } }
+#endif
+		return n / LEV_BYTES;
 	case P_MIDI: { Song *s = song_from_midi(d, n, "", P.err); if (!s) return 0; lock(&P.lk); for (int i = 1; i < MAX_SONGS; i++) if (!P.song[i].s) { P.song[i] = (SongRef){s, 0, 0}; r = i; break; } unlock(&P.lk); if (!r) { song_free(s); snprintf(P.err, 160, "Too many songs at once."); } return r; }
 	case P_FIND_STYLE: for (int i = 0; i < P.st.n; i++) if ((int)strlen(P.st.s[i].name) == n && !memcmp(P.st.s[i].name, d, n)) return i; return -1;
 	}

@@ -18,6 +18,7 @@ typedef struct {
 } File;
 
 static int by_t(const void *a, const void *b) { const Mark *x = a, *y = b; return x->t < y->t ? -1 : x->t > y->t; }
+static int by_place(const void *a, const void *b) { const Raw *x = a, *y = b; return x->a != y->a ? (x->a < y->a ? -1 : 1) : x->key != y->key ? (int)y->key - x->key : x->lane - y->lane; }
 static int by_a(const void *a, const void *b) { const Raw *x = a, *y = b; return x->on != y->on ? (x->on < y->on ? -1 : 1) : x->key != y->key ? (int)y->key - x->key : x->lane - y->lane; }
 static int by_f(const void *a, const void *b) { float x = *(const float *)a, y = *(const float *)b; return x < y ? -1 : x > y; }
 static int by_d(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
@@ -280,7 +281,7 @@ Song *song_from_midi(const uint8_t *d, int len, const char *name, char *err) {
 		s->nbars = o; total = at2; free(full); free(old); free(mv);
 	}
 	if (s->nbars < 1) { snprintf(err, 160, "There is no music in that file."); song_free(s); s = 0; goto out; }
-	s->nsteps = total; { int k = 0; for (int i = 0; i < nn; i++) if (n[i].a >= 0 && n[i].a < total - 0.01) n[k++] = n[i]; nn = f->nn = k; } B = s->bar;
+	s->nsteps = total; { int k = 0; for (int i = 0; i < nn; i++) if (n[i].a >= 0 && n[i].a < total - 0.01) n[k++] = n[i]; nn = f->nn = k; } B = s->bar; qsort(n, nn, sizeof(Raw), by_place);
 	if (nn < 1) { snprintf(err, 160, "There is no music in that file."); song_free(s); s = 0; goto out; }
 	// -- lanes: what each is like
 	int NL = f->nlanes; ix = malloc(sizeof(int) * nn); sky = calloc(NL + 1, sizeof(SV)); float score[MAX_LANES + 1], mean[MAX_LANES + 1], mono[MAX_LANES + 1], rate[MAX_LANES + 1]; int isbass[MAX_LANES + 1] = {0}, cnt[MAX_LANES + 1]; double allkey = 0; int nk = 0, pitched = 0;

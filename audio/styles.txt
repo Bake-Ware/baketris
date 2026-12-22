@@ -1,6 +1,6 @@
 # How each theme plays a song: one style a theme (core/songs.gd: STYLES), read by native/src/style.c.
 #   room SECONDS BRIGHT DARK PRE      the reverb: how long, where it is dull above and thin below (Hz), how late (s)
-#   drum NAME PATTERN GAIN PAN [thin] [ducks] [kick|snare]     a drum of voices.txt, dB. thin: rests in a verse; ducks: others make way for
+#   drum NAME PATTERN GAIN PAN [thin] [firm] [ducks] [kick|snare]     a drum of voices.txt, dB. thin: rests in a verse; firm: hardly softer there; ducks: others make way for
 #        it; kick, snare: plays a file's own kick or snare drum where it has one. fill: only in every fourth bar. intro: a song's first bars
 #   part STEM ROLE VOICE[+VOICE] PATTERN key=value ...
 #        STEM: base always plays; bass2, gtr2, lead come in with the energy
@@ -19,27 +19,27 @@ style garage        # grunge: two guitars through hot amplifiers, hard left and 
   balance off
   verb .21
   crash gcrash quarters
-  drum gkick x.....x.x....... -4.15 0 ducks kick p68=x........... slow=x.....x.........
+  drum gkick x.....x.x....... -3.1 0 ducks firm kick p68=x........... slow=x.....x.........
   drum gsnare ....X.......X... -8 .05 snare p68=......X..... slow=........X.......
   drum ghat o.X.o.X.o.X.o.X. -17 .45 p68=o.X.o.X.o.X. slow=ooXoooXoooXoooXo
   intro gkick x.......x....... -4.15 0 ducks
   intro gsnare ........X.X.X.X. -8 .05 thin
   part base chord riffl X---m-m-..m-m-m- voice=riff mute=palm p68=X-----X---m- slow=X-m-m-m-X-m-m-m- when=loud gain=1.94 pan=-.75 gate=1 jit=90 amp=9
   part base chord riffr X---m-m-..m-m-m- voice=riff mute=palm p68=X-----X---m- slow=X-m-m-m-X-m-m-m- when=loud gain=1.94 pan=.75 gate=1 jit=90 late=9 amp=8.2
-  part base bass gtbass r.r.r.r.r.r.r.r. gate=1.95 when=chorus,late gain=3.5 drive=1.9 eq=20:-30,36:-6,50:0,140:1,500:-2,900:0,1800:-8,4000:-30,24000:-80 duck=.45,.11
+  part base bass gtbass r.r.r.r.r.r.r.r. gate=1.95 when=chorus,late gain=4 drive=1.9 eq=20:-26,36:-2,50:2.5,75:2,140:1,500:-2,900:0,1800:-8,4000:-30,24000:-80 duck=.45,.11
   part base mel gtlead when=loud gate=1 gain=3.3 amp=4 eq=20:-40,180:-10,300:0,24000:0 delay=3,.2,2,.57 verb=.09
   part base mel gtleadlo when=chorus gate=1 oct=-1 gain=-1.9 amp=4 eq=20:-40,180:-10,300:0,24000:0 delay=3,.2,2,.57 verb=.09
   # a verse in six-eight: a piano; in four: a guitar that wavers
   part base mel piano when=verse,68 gate=1.15 gain=2.7 pan=-.1 hp=70 lp=9000 hall=.23
   part base arp piano 0.1.2.3.2.1. p68=0.1.2.3.2.1. when=verse,68 reg=51 gate=1.6 gain=-4 pan=-.1 hp=70 lp=9000 hall=.23
-  part base bass gtcreep r-----.......... p68=r-----...... when=verse,68 gain=-1 drive=1.9 duck=.45,.11
+  part base bass gtcreep r-----.......... p68=r-----...... when=verse,68 gain=4.5 drive=1.9 duck=.45,.11
   part base mel gtverse when=verse,44 gate=1 gain=.4 amp=2.2 eq=20:-40,180:-10,300:0,24000:0 chorus=.7,.004 hall=.28
   part base arp gtwob 0-1-2-3-2-1-2-1- when=verse,44 reg=51 gate=1.8 gain=-1.4 amp=1.6 chorus=.9,.006 hall=.41
-  part base bass gtcreep r-----......a-a- when=verse,44 gain=3 drive=1.9 duck=.45,.11
+  part base bass gtcreep r-----......a-a- when=verse,44 gain=8.5 drive=1.9 duck=.45,.11
   part bass2 bass gritbass r.rrorrfr.rrofaa,r.rrorrfr.rrofaa,r.rrorrfr.rrofaa,r.rrr.orf.rrorra p68=r.rrorr.rfoa,r.rorrr.rofa oct=-1 lo=26 gate=1 gain=4.9 drive=4 eq=20:-60,70:-30,160:-12,320:-2,700:2,1300:2,2400:-5,4500:-22,24000:-80 duck=.65,.12
   part bass2 bass subsine r.rrorrfr.rrofaa,r.rrorrfr.rrofaa,r.rrorrfr.rrofaa,r.rrr.orf.rrorra p68=r.rrorr.rfoa,r.rorrr.rofa oct=-1 lo=26 gate=1 gain=-3.1 eq=20:-30,32:-3,45:0,80:-1,130:-10,300:-40,24000:-90 duck=.65,.12
-  part gtr2 chord stabl ..x.m.x...xmm.x.,..x.m.x..x.xm.xx p68=x.xm..x.xm..,x.mx.xx.mx.x mute=palm strings reg=60 gate=1 jit=120 amp=5 gain=1 pan=-.95 eq=20:-80,110:-48,180:-14,260:-1,450:0,700:1,1200:-1,3200:1.5,24000:0
-  part gtr2 chord stabr ..x.m.x...xmm.x.,..x.m.x..x.xm.xx p68=x.xm..x.xm..,x.mx.xx.mx.x mute=palm strings reg=60 gate=1 jit=120 late=13 amp=5 gain=1 pan=.95 eq=20:-80,110:-48,180:-14,260:-1,450:0,700:1,1200:-1,3200:1.5,24000:0
+  part gtr2 chord stabl ..x.m.x...xmm.x.,..x.m.x..x.xm.xx p68=x.xm..x.xm..,x.mx.xx.mx.x mute=palm strings reg=60 gate=1 jit=120 amp=5 gain=1 pan=-.95 eq=20:-80,110:-48,180:-12,260:1.5,450:.5,700:1,1200:-1,3200:1.5,24000:0
+  part gtr2 chord stabr ..x.m.x...xmm.x.,..x.m.x..x.xm.xx p68=x.xm..x.xm..,x.mx.xx.mx.x mute=palm strings reg=60 gate=1 jit=120 late=13 amp=5 gain=1 pan=.95 eq=20:-80,110:-48,180:-12,260:1.5,450:.5,700:1,1200:-1,3200:1.5,24000:0
   part lead harm gtharm gate=1 amp=6 gain=1.2 pan=.22 eq=20:-80,180:-40,320:-8,500:0,1000:1,2400:2,4200:1,24000:0 delay=2,.28,2,.69 verb=.14
 
 style neon        # synthwave

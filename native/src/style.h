@@ -14,7 +14,7 @@ typedef struct {
 	float amp, drive, hp, lp, trem_d, trem_r, duck, duck_s, dbl, chorus, chorus_d, del, del_a, del_b, del_lp, verb, hall; int taps, cab;
 	CurvePt eq[MAX_CURVE]; int neq;
 } Part;
-typedef struct { int v, slot, fill, intro, thin, ducks; char pat[28], p68[28], slow[28]; float gain, pan; int kind; } Drum;     // kind: 0 other 1 kick 2 snare
+typedef struct { int v, slot, fill, intro, thin, ducks, firm; char pat[28], p68[28], slow[28]; float gain, pan; int kind; } Drum;     // kind: 0 other 1 kick 2 snare
 typedef struct {
 	char name[20]; uint32_t hash;
 	float room[5], hall[5]; int gshape, has_hall; float swing, bus_drive, low, mel, dverb, ddrive; int balance;

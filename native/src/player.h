@@ -20,12 +20,17 @@ enum {                                     // player_put(op, bytes): 1 or an id 
 	P_VOICES = 1, P_STYLESHEET, P_LEVELS, P_MIDI, P_FIND_STYLE,
 };
 enum { P_ERROR = 1, P_NEW_LEVELS, P_INFO };       // player_get(op, a)
-int player_start(int threaded);
+int player_start(int threaded);                             // -1: it never plays, only answers
 void player_end(void);
 double player_do(int op, double a, double b);
 int player_put(int op, const uint8_t *d, int n);
 int player_get(int op, int a, uint8_t *out, int max);      // answers how many bytes there are
 void player_mix(float *lr, int frames);                    // 48 kHz stereo; never waits
+int player_measure(int song, int style, uint8_t *out);     // these five: only as WebAssembly
+int player_due(void);
+int player_guessed(void);
+double player_at(void);
+void player_tell(int song, int heard, int style, int wish, double pos, int loops, int bar, int layers);
 int player_step(void);                                     // some rendering; 0 when there is none to do
 #ifdef BK_ENGINE_H
 #define LEV_BYTES (12 + 2 * (2 * MAX_PARTS + 4 + STEMS))

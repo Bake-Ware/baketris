@@ -64,7 +64,7 @@ int styles_parse(Styles *st, const Voices *vs, const char *text, int len) {
 			snprintf(d->pat, 28, "%s", w.w[2]); d->gain = strtof(w.w[3], 0);
 			for (int i = 4; i < w.n; i++) {
 				char *k = w.w[i], *v = strchr(k, '='); if (v) *v++ = 0;
-				if (!strcmp(k, "thin")) d->thin = 1; K("ducks") d->ducks = 1; K("kick") d->kind = 1; K("snare") d->kind = 2; else if (v && !strcmp(k, "p68")) snprintf(d->p68, 28, "%s", v); else if (v && !strcmp(k, "slow")) snprintf(d->slow, 28, "%s", v);
+				if (!strcmp(k, "thin")) d->thin = 1; K("ducks") d->ducks = 1; K("firm") d->firm = 1; K("kick") d->kind = 1; K("snare") d->kind = 2; else if (v && !strcmp(k, "p68")) snprintf(d->p68, 28, "%s", v); else if (v && !strcmp(k, "slow")) snprintf(d->slow, 28, "%s", v);
 				else if (i == 4 && !v) d->pan = strtof(k, 0); else BAD("%s?", k);
 			}
 			if (bad) break;
@@ -251,7 +251,7 @@ static int by_int(const void *a, const void *b) { return *(const int *)a - *(con
 
 static void hit(Cx *c, Evs *o, const Drum *d, double pos, float v, int bar, int *cap) {
 	int at = (int)(frame(c, pos) + 0.5); Voice *w = &c->vs->v[d->v]; (void)w;
-	push(o, (Ev){at, 0, d->pan, 1, (int16_t)d->v, (uint8_t)(d->kind == 1), (uint8_t)(rng_next(&c->rng) % 3), dbg(d->gain) * v * c->s->bar[bar].dyn * (0.94f + 0.06f * rnd(c))});
+	push(o, (Ev){at, 0, d->pan, 1, (int16_t)d->v, (uint8_t)(d->kind == 1), (uint8_t)(rng_next(&c->rng) % 3), dbg(d->gain) * v * (d->firm ? 0.75f + 0.25f * c->s->bar[bar].dyn : c->s->bar[bar].dyn) * (0.94f + 0.06f * rnd(c))});
 	if (d->ducks) { if (c->a->nkick == *cap) { *cap = *cap ? *cap * 2 : 256; c->a->kick = realloc(c->a->kick, sizeof(int) * *cap); } c->a->kick[c->a->nkick++] = at; }
 }
 static void play_kit(Cx *c, Evs *o) {

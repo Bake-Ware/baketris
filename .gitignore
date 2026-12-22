@@ -16,4 +16,4 @@ export_credentials.cfg
 web/packs.json
 web/theme_shaders.json
 audio/lib/
-web/music/player.wasm
+web/music/music.wasm
