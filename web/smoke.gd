@@ -130,6 +130,7 @@ func music() -> void:
 	check(await until(func() -> bool: return a.playing() and a.music.ask(MusicPlayer.WAITING) == 0.0, 15.0), "and plays")
 	var late := a.music.ask(MusicPlayer.MISSED)
 	var len_ := a.music.ask(MusicPlayer.LEN)
+	await frames(3)                                  # (after a long frame the page has yet to hear where the song is)
 	var p0 := a.place()
 	var t0 := Time.get_ticks_usec()
 	var heard := func() -> float: return float(JavaScriptBridge.eval("bakeMusic.context.currentTime", true)) if OS.has_feature("web") else Time.get_ticks_usec() / 1e6
