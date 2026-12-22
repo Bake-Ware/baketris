@@ -1,5 +1,25 @@
 # Changes
 
+## 2.0.0
+
+Bring your own music. The songs are played live now, from notes, by each theme's own band.
+
+- **Any MIDI file is a song.** ADD A MIDI, in the MUSIC step and in the settings: choose a file, drop it on the window or the
+  page, open it with Baketris or share it there (Android), pick it from a list with the pad (the Deck: save it to
+  Downloads, Music or the game's `midi` folder), or give a link. The game finds the tune, the bass, the chords and the drums in it,
+  and all 65 themes play it in their own style, with the energy's layers coming in as ever. YOUR SONGS renames and removes.
+- **FIND SONGS**: about 3,400 free pieces, from Bach to ragtime, folk tunes and carols, on shelves and searchable by title,
+  composer or instrument, by pad, finger or keyboard. A plays one at once in the theme that is on; KEEP IT adds it to your songs.
+  Every piece shows its composer, its licence and where it comes from.
+- **The three songs sound as they did**, each theme's arrangement measured against the recording it replaces; they are now played,
+  not played back. Verses and choruses, layers on bar lines, and the crossing from one theme's style into the next at the same place
+  in the song are as before. The same small synthesiser runs on every platform, the browser too.
+- **Far smaller downloads.** Android 41 MB (it was 220), Linux and the Deck about a fifth, Windows and macOS less than half. In a
+  browser a new theme no longer waits for its music.
+- Windows comes as a .zip now, two files that belong together: the game, and the `.dll` that plays the music.
+- If the music's player cannot run on a machine, the game goes on without music and says so once.
+- What you add stays on your device; the game sends nothing. Bests, favourites and settings are kept from 1.9.
+
 ## 1.9.0
 
 The look and the speed of it, all through. The rules, the scoring, the timing and the controls are as they were.

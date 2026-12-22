@@ -15,8 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "dist", "site")
 HOST = "https://baketris.bake.systems/"
 SOURCE = "https://github.com/Bake-Ware/baketris"           # the only links off the site: plain links, nothing loaded
-ON_SERVER = {"baketris-1.9.0-android.apk", "baketris.apk", "baketris-1.9.0-windows-x86_64.exe", "baketris-1.9.0-macos.zip",
-             "baketris-1.9.0-linux-x86_64.tar.gz", "baketris-1.9.0-deck.tar.gz"}
+V = re.search(r'^config/version="(.*)"', open(os.path.join(ROOT, "project.godot"), encoding="utf-8").read(), re.M).group(1)
+ON_SERVER = {"baketris.apk"} | {"baketris-%s-%s" % (V, f) for f in ("android.apk", "windows-x86_64.zip", "macos.zip", "linux-x86_64.tar.gz", "deck.tar.gz")}
 
 bad = []
 html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
@@ -39,7 +39,13 @@ for r in refs:
     elif not re.search(r"\.[a-z0-9]+$", r):
         continue  # a meta content that is not a file
     r = r[2:] if r.startswith("./") else r
+    r = r.removesuffix("?v=" + V)
+    if "?" in r or "{" in r:
+        bad.append("an odd name: " + r)
     files.add(r)
+for f in ON_SERVER - {"baketris.apk"}:
+    if not os.path.isfile(os.path.join(ROOT, "dist", V, f)):
+        bad.append("not in dist/%s: %s" % (V, f))
 for f in sorted(files):
     if f in ON_SERVER:
         if os.path.exists(os.path.join(OUT, f)):

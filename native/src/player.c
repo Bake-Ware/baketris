@@ -82,7 +82,11 @@ __attribute__((import_module("env"), import_name("breathe"))) void js_breathe(vo
 static double clock_s(void) { return js_now(); }
 #define breathe js_breathe
 #else
+#ifdef _WIN32
 static double clock_s(void) { struct timespec t; timespec_get(&t, TIME_UTC); return t.tv_sec + t.tv_nsec / 1e9; }
+#else
+static double clock_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+#endif
 static void breathe(void) {}
 #endif
 

@@ -122,7 +122,7 @@ func library() -> void:
 	for i: int in SongLibrary.shelves[0][1]:
 		TestLib.ok(SongLibrary.right(i, SongLibrary.here(i)), "%s comes with the game" % SongLibrary.songs[i].t)
 	for e: Dictionary in SongLibrary.songs:
-		if e.t == "" or e.c == "" or e.f == "" or not e.u.begins_with("https://") or e.n < 10 or not SongLibrary.licences.has(e.l) or (e.l != "PD" and e.a == ""):
+		if e.t == "" or e.c == "" or e.f == "" or not e.u.begins_with("https://") or e.n < 10 or not SongLibrary.licences.has(e.l) or (e.l not in ["PD", "OWN"] and e.a == ""):
 			TestLib.ok(false, "a piece without its composer, licence, source or credit: %s" % e)
 	for n: Array in [["joplin", "Joplin"], ["maple le", "Maple Leaf Rag"], ["BACH, minuet", "Bach"], ["entertain", "Entertainer"]]:
 		var r := SongLibrary.find(n[0])

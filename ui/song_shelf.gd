@@ -836,7 +836,7 @@ func _foot(ui: GameUI) -> void:
 	if rows and page == FIND and rows[sel].has("id"):
 		var i: int = rows[sel].id
 		var e: Dictionary = SongLibrary.songs[i]
-		l = ["%s.  %s, %s" % [e.s if e.s else "Music", e.i.to_lower() if e.i else "", SongLibrary.clock(e.n)], "%s%s" % [SongLibrary.licence(i), ", " + e.a if e.a else ""], "From " + SongLibrary.host(e.u)]
+		l = ["%s.  %s, %s" % [e.s if e.s else "Music", e.i.to_lower() if e.i else "", SongLibrary.clock(e.n)], "%s%s" % [SongLibrary.licence(i), ", " + e.a if e.a else ""], "From " + SongLibrary.host(e.u) if e.l != "OWN" else ""]
 	elif page in [MINE, ONE] and (rows or page == ONE):
 		var a := Songs.about(one if page == ONE else rows[sel].song)
 		l = [a.get("maker", ""), a.get("licence", ""), ("From " + SongLibrary.host(a.source)) if a.get("source") else ""].filter(func(s: String) -> bool: return s != "")

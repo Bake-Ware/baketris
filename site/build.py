@@ -140,6 +140,34 @@ def wall(html):
     return html.replace("<!-- themes -->", "\n".join(li))
 
 
+VERSION = re.search(r'^config/version="(.*)"', open(os.path.join(ROOT, "project.godot"), encoding="utf-8").read(), re.M).group(1)
+
+
+def sizes():
+    """The downloads' sizes in MB, from dist/<version>, and what the browser version loads to start (as brotli)."""
+    d = os.path.join(ROOT, "dist", VERSION)
+    mb = {}
+    for f in os.listdir(d):
+        m = re.match(r"baketris-[0-9.]+-(android|windows|macos|linux|deck)", f)
+        if m:
+            mb[m.group(1)] = round(os.path.getsize(os.path.join(d, f)) / 1e6)
+    web = os.path.join(ROOT, "dist", "web")
+    mb["play"] = round(sum(os.path.getsize(os.path.join(web, f)) for f in os.listdir(web) if f.endswith(".br")) / 1e6)
+    return mb
+
+
+def fill(html):
+    """{V} and {MB:android}: the version, and a download's size."""
+    mb = sizes()
+    return re.sub(r"\{MB:(\w+)\}", lambda m: str(mb[m.group(1)]), html).replace("{V}", VERSION)
+
+
+def stamp(html, css):
+    """?v=VERSION on the page's own files, so that a new version's are asked for at once (pictures and films keep their names)."""
+    own = r"(style\.css|page\.js|fonts/[a-z]+\.woff)"
+    return re.sub(r'((?:href|src)=")%s"' % own, r"\1\2?v=%s\"" % VERSION, html), re.sub(r'(url\("?)%s("?\))' % own, r"\1\2?v=%s\3" % VERSION, css)
+
+
 def main():
     if not os.path.isdir(os.path.join(OUT, "media")):
         sys.exit("dist/site/media is missing: run tools/record.sh and tools/encode_site.sh first")
@@ -149,8 +177,9 @@ def main():
     size = logo()
     html = open(out("index.html"), encoding="utf-8").read()
     html = re.sub(r'(class="logo" src="logo.png" )width="\d+" height="\d+"', r'\1width="%d" height="%d"' % size, html)
-    html = wall(html)
+    html, css = stamp(fill(wall(html)), open(os.path.join(SRC, "style.css"), encoding="utf-8").read())
     open(out("index.html"), "w", encoding="utf-8").write(html)
+    open(out("style.css"), "w", encoding="utf-8").write(css)
     og(art())
     icons()
     total = 0

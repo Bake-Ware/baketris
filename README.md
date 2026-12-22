@@ -11,7 +11,8 @@ A falling-block game in 3D, made with Godot 4.7.1, for the Steam Deck, Windows, 
 (and iPhones, built from source). A 4-line clear blows what is left of the stack apart and the blocks tumble down
 into a new one. Playing fast charges a meter to OVERDRIVE, whose next hard drop smashes straight through to the floor.
 There are 65 themes, each with its own blocks, world, sounds and style of music, and up to eight players at one table,
-people and CPUs, whose blasts land in each other's wells.
+people and CPUs, whose blasts land in each other's wells. The music is played live from notes: bring any MIDI file, or find
+one in the game, and all 65 themes play it in their own style.
 
 ## Download
 
@@ -19,12 +20,12 @@ From the [Releases page](https://github.com/Bake-Ware/baketris/releases), or fro
 
 | Platform | File | First run |
 |---|---|---|
-| Windows 10/11, x86_64 | `baketris-<version>-windows-x86_64.exe` | One file, nothing to install: run it. It is not code-signed, so SmartScreen may warn: **More info**, then **Run anyway**. |
+| Windows 10/11, x86_64 | `baketris-<version>-windows-x86_64.zip` | Unpack it into a folder and run `Baketris.exe`; the `.dll` beside it plays the music, so keep them together. It is not code-signed, so SmartScreen may warn: **More info**, then **Run anyway**. |
 | macOS 10.13+ (Intel and Apple silicon) | `baketris-<version>-macos.zip` | See [below](#macos-the-first-time): it is not signed or notarised. |
 | Linux x86_64 | `baketris-<version>-linux-x86_64.tar.gz` | `tar xf baketris-*-linux-x86_64.tar.gz && baketris/baketris.sh`, or `baketris/install.sh` to put it in `~/Games/Baketris` and the desktop's menu. Vulkan needed. |
 | Steam Deck | `baketris-<version>-deck.tar.gz` | In Desktop Mode, `tar xf baketris-*-deck.tar.gz && baketris/install.sh`; it tells you how to add it to Steam (no Proton). |
 | Android 7+, arm64 | `baketris-<version>-android.apk` | Open it on the phone and allow installing from that app, or `adb install`. It is `systems.bake.baketris3d`; Vulkan, or OpenGL ES 3 where there is none. |
-| A browser (iPhone and iPad too) | <https://baketris.bake.systems/play/> | Nothing to install; about 15 MB to start, each theme's sounds fetched as it comes. See [below](#in-a-browser). |
+| A browser (iPhone and iPad too) | <https://baketris.bake.systems/play/> | Nothing to install; about 12 MB to start, each theme's sounds fetched as it comes. See [below](#in-a-browser). |
 | iPhone | none yet | Play in Safari (above), or build it yourself from source with Xcode (see [Building](#building)); there is no App Store or TestFlight build yet. |
 
 ### macOS, the first time
@@ -46,6 +47,33 @@ downloads: it draws with WebGL 2 (Godot's Compatibility renderer), the blocks' c
 CPU, the sound effects have no panning or limiter, and a theme can stutter the first time it comes on while its shaders
 compile. An iPhone or iPad starts on LIGHT graphics at 70% resolution. Settings and bests are kept in the browser's
 storage; fetched themes stay cached, so it plays offline once they have been fetched. Only Chromium has been tried.
+
+## Your own songs
+
+Any Standard MIDI File (`.mid`, `.midi`) becomes the game's music. The game finds the tune, the bass, the chords and the drums in
+it, works out the harmony bar by bar, and the theme that is on plays it with its own instruments: a rag on 8-BIT's square waves,
+a hymn on GARAGE's guitars. The energy's added layers come in as ever; where a file has nothing for one, it is made from the
+harmony. MUSIC and SETTINGS have two ways to a song:
+
+- **FIND SONGS**: a library of about 3,400 free pieces, on shelves (FAMOUS, RAGTIME, FOLK, SPOOKY, FAST, CHRISTMAS, BACH, BEETHOVEN...)
+  and searchable by title, composer, instrument or style, with a pad, a finger or a keyboard. A plays a piece at once in the theme
+  that is on; KEEP IT puts it among your songs. The list is part of the game and the thirty-two on the first shelf too; the others
+  are fetched from baketris.bake.systems when you play them. Each shows its composer, its licence and where it comes from.
+- **ADD A MIDI**: the system's file picker (Android, desktop, browser); a folder's files in a list you can use with a pad (`Downloads`,
+  `Music`, and `midi` beside the game: a file saved there shows up by itself); a link. A file can also be
+  dropped on the window or the page, opened with Baketris or shared to it (Android), or named on the command line.
+  In a browser a link works only where the other site allows its files to be read by other pages; most do not. Save the file and choose it.
+
+Songs you add stay on your device (`songs/` in the game's user folder, or the browser's storage): the game sends nothing anywhere. They
+stand in the MUSIC step and the SONG setting with the built-in ones, CYCLE plays them too, and YOUR SONGS renames and removes them.
+Formats 0 and 1 are read, up to 4 MB; format 2 (loose patterns) is refused. A MIDI file from the web may be somebody's
+copyright: that is between you and them, for your own ears.
+
+The library's pieces come from the [Mutopia Project](https://www.mutopiaproject.org), the [Open Hymnal](http://openhymnal.org) and
+[Wikimedia Commons](https://commons.wikimedia.org), all in the public domain or under Creative Commons BY or BY-SA licences, and from
+twenty-two old tunes set for the game by hand (`tools/library/`). Every one went through the game's own arranger first; what came out
+dull, or did not read, was left out. The full list with licences and links is
+[SOURCES.txt](https://baketris.bake.systems/midi/SOURCES.txt).
 
 ## Pictures
 
@@ -206,14 +234,18 @@ editor and press Play, or:
 
     GODOT=/path/to/godot-4.7.1 packaging/build.sh deck      # dist/baketris-<version>-deck.tar.gz
     GODOT=/path/to/godot-4.7.1 packaging/build.sh linux     # dist/baketris-<version>-linux-x86_64.tar.gz
-    GODOT=/path/to/godot-4.7.1 packaging/build.sh windows   # dist/baketris-<version>-windows-x86_64.exe
+    GODOT=/path/to/godot-4.7.1 packaging/build.sh windows   # dist/baketris-<version>-windows-x86_64.zip
     GODOT=/path/to/godot-4.7.1 packaging/build.sh macos     # dist/baketris-<version>-macos.zip
 
-All of them build on Linux. With `BAKE=1` and a display the Linux builds' shaders go in compiled (a quicker first
+All of them build on Linux. The music's player is compiled first, by `native/build.sh` (Zig's C compiler, which it fetches with pip
+into `build/zig` if there is none; the Android NDK for a phone; Xcode for iOS). To run from the source, once: `native/build.sh linux`
+(or `macos`, `windows`). Without it the game runs, silent but for its sounds, and says so.
+
+With `BAKE=1` and a display the Linux builds' shaders go in compiled (a quicker first
 start); after adding a shader run `tools/make_baked.sh`.
 
 For a browser: `packaging/build_web.sh` (with the 4.7.1 `web_nothreads_release.zip` template, and `brotli`) builds
-`dist/web`: the engine, a core pack and a pack per theme's sounds and per song in each style (`tools/make_packs.gd`),
+`dist/web`: the engine, the music's player, a core pack and a pack per theme's sounds (`tools/make_packs.gd`),
 with hashed names and gzip and brotli copies. `python3 tests/web_serve.py dist/web 8060` serves it at
 <http://127.0.0.1:8060/play/>; `node tests/web_smoke.mjs dist/web` runs it in headless Chromium (`?smoke` in the page's
 address: themes, a game, a blast, a table, real input, packs failing, saves kept over a reload).
@@ -224,7 +256,7 @@ Capabilities (a free Apple ID will do; it may want a bundle identifier of your o
 On a Mac the script also builds an unsigned `.ipa`. iPhone builds have not been tried on a device yet.
 
 For Android: `packaging/build_apk.sh` (dist/baketris-<version>-android.apk; `EMULATOR=1` also an x86_64 OpenGL build for
-the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK and a Java SDK in Godot's
+the SDK emulator). It needs the official 4.7.1 Android export templates, the Android SDK, its NDK and a Java SDK in Godot's
 editor settings, and a keystore; the keystore's user and password go in `.godot/export_credentials.cfg`, never in git.
 
 Tests (headless, no display):
@@ -235,8 +267,9 @@ Tests (headless, no display):
     godot --headless --path . -s tests/test_themes.gd                    # all 65 theme changes in a row, a limit on each
     godot --headless --path . -s tests/test_bank.gd                      # holding banks the OVERDRIVE
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
-    godot --headless --path . -s tests/test_stems.gd                     # the stems: lengths, loops
-    godot --headless --path . -s tests/test_music.gd                     # styles crossing, in real time
+    godot --headless --path . -s tests/test_stems.gd                     # every song in every style: stems, layers, loops, levels
+    godot --headless --path . -s tests/test_music.gd                     # the live player, in real time: styles crossing, layers
+    godot --headless --fixed-fps 60 --path . -s tests/test_songs.gd      # MIDI files of all kinds, the library, adding and keeping
     godot --headless --path . -s tests/test_table.gd                     # the blast across 2-8 wells
     godot --headless --fixed-fps 60 --path . -s tests/test_multi.gd      # join screen, pads, rounds, SCORE ATTACK
     godot --headless --fixed-fps 60 --path . -s tests/test_cpu.gd        # the CPU levels, head to head, eight for 10 min
@@ -268,20 +301,24 @@ The download page is `site/` (`python3 site/build.py`), its clips recorded from 
 
 Everything is synthesised here; nothing is taken from any game.
 
-- **Music** (`tools/make_music.py`, `tools/music/`; numpy, ffmpeg): the songs, each arranged and synthesised in
-  sixty-five styles, one a theme: its own instruments, kit, playing and room (`styles.py`, `styles_more.py`; GARAGE, the
-  grunge, is `garage.py`). Each of those is four stems, the base the same length in every style of a song, the others that
-  long or exactly half of it: `base` always plays; CHARGED adds `bass2`, SURGING `gtr2`, OVERDRIVE `lead`, on bar lines with a 120 ms fade, sample-locked
-  (four players started in one mix). A change of theme crosses two of those over, started in step. No tempo, pitch or filter
-  changes ever. Every stem and layer combination is measured and every added note checked against its bar:
-  `assets/music/report.json`; how far apart the styles are: `python3 tools/music/compare.py`.
+- **Music** (`native/`, `audio/`): played live by a small synthesiser written for this game (plain C, no libraries; `native/src`). The songs
+  are MIDI files (`audio/songs`), read like anybody's. `song.c` reads a file and finds the tune, the bass, the figures, the drums, the
+  key and each bar's chords; `style.c` gives them to a theme's band; `voice.c` and `dsp.c` are the instruments (plucked and bowed strings,
+  FM, pulse waves, organs, amplified guitars, drums, rooms); `engine.c` plays four stems: `base` always, CHARGED adds a bass or a low part,
+  SURGING a second guitar or its like, OVERDRIVE the lead, on bar lines with a 120 ms fade. A change of theme crosses into the new style at
+  the same place in the song. The instruments and the 65 styles are text: `audio/voices.txt`, `audio/styles.txt`, a few lines each,
+  explained at their top. `audio/levels.bin` (`tools/make_levels.sh`) is how loud every part must be, measured beforehand; for a song of
+  yours the game measures it as it first plays.
+  A worker thread renders about a second ahead and the audio thread only mixes, so nothing there waits, allocates or reads files. The
+  player is a Godot extension on the desktops and phones; in a browser the same C is WebAssembly in a worker that feeds an AudioWorklet
+  (`web/music`). Until 1.9 the music was 780 recorded files, 181 MB; it is 130 KB of notes, text and measurements now.
 - **Effects** (`tools/make_sfx.py`; numpy): ten a theme (`sfx_more.py` from the 21st on), and the shared ones.
 - **Announcer** (`tools/make_announcer.py`; Piper, ffmpeg): Piper's en_US "joe" medium voice, pitched down and
   processed, mastered to about -11 LUFS. Loudness before and after: `assets/voice/README`.
 
 ### The songs
 
-Three, each in all sixty-five styles (the MUSIC step and the SONG setting: the three, CYCLE, OFF):
+Three, each in all sixty-five styles (the MUSIC step and the SONG setting: the three, your own, CYCLE, OFF):
 
 | Song | | Key, metre, tempo | Form (one loop) |
 |---|---|---|---|
@@ -293,8 +330,7 @@ VICTORY LAP is a slow stadium anthem: a verse on keys that climbs, then a big pl
 line (the OVERDRIVE layer) the stacked guitars. UNDERTOW is slow and heavy: drowsy verses on a wobbling clean guitar over
 a creeping bass, chords a little wrong for the key, then a thick distorted chorus. Their melodies and chords are new,
 written here (`tools/music/songs.py`); they take a kind of music, not anybody's song. KOROBEINIKI's notes were written out
-here by hand; no MIDI, sheet-music files or recordings were used. (Until 1.5 there were eleven more public-domain songs;
-they went to make the game smaller.)
+here by hand. `tools/make_songs.py` writes them as MIDI files; nothing in the player knows them from yours.
 
 ## Credits
 
@@ -304,6 +340,8 @@ Made by [Bake](https://github.com/Bake-Ware), written with Claude Code.
 - Fonts: Fira Sans Compressed and Condensed, by The Mozilla Foundation and Telefonica S.A. (SIL Open Font License 1.1).
 - Announcer: made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its en_US "joe" medium voice
   (rhasspy/piper-voices, MIT; trained on joe's dataset, CC0). Piper itself is not part of the game.
+- The song library: the [Mutopia Project](https://www.mutopiaproject.org) and its typesetters, the [Open Hymnal](http://openhymnal.org),
+  and the makers named with each piece on [Wikimedia Commons](https://commons.wikimedia.org).
 - KOROBEINIKI: a Russian folk song of the 19th century, public domain, arranged here.
 - Everything else (code, the 65 themes, the music, the sounds, the art) was made for this game.
 

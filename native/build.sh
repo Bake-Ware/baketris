@@ -34,7 +34,7 @@ for t in "${T[@]}"; do
     windows) need_zig; $ZIG cc $F -target x86_64-windows-gnu -mcpu=x86_64_v2 -shared -s -o $B/bake_music.windows.x86_64.dll src/godot.c $CORE; cp $B/bake_music.windows.x86_64.dll $OUT/ ;;
     macos)
         need_zig
-        for a in x86_64:x86_64_v2 aarch64:apple_m1; do $ZIG cc $F -target ${a%:*}-macos.11.0 -mcpu=${a#*:} -shared -s -Wl,-install_name,@rpath/libbake_music.macos.dylib -o $B/bake_music.${a%:*}.dylib src/godot.c $CORE; done
+        for a in x86_64:x86_64_v2:10.13 aarch64:apple_m1:11.0; do IFS=: read -r a m v <<< "$a"; $ZIG cc $F -target $a-macos.$v -mcpu=$m -shared -s -Wl,-install_name,@rpath/libbake_music.macos.dylib -o $B/bake_music.$a.dylib src/godot.c $CORE; done
         python3 fat.py $OUT/libbake_music.macos.dylib $B/bake_music.x86_64.dylib $B/bake_music.aarch64.dylib ;;
     android | android-emulator)
         N=${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/ndk/* 2>/dev/null | sort -V | tail -1)}

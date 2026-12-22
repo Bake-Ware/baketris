@@ -12,11 +12,17 @@ name, and the Android version code (`major * 10000 + minor * 100 + patch`: 1.7.0
    `baketris-1.7.0-<target>.<ext>` and `SHA256SUMS`. Try the builds.
 3. Commit, then tag and push: `git tag v1.7.0 && git push origin main v1.7.0`.
 4. The Release workflow builds everything again from the tag and attaches it to the GitHub Release
-   `v1.7.0`: `deck.tar.gz`, `linux-x86_64.tar.gz`, `windows-x86_64.exe`, `macos.zip`, `android.apk` (and
+   `v1.7.0`: `deck.tar.gz`, `linux-x86_64.tar.gz`, `windows-x86_64.zip`, `macos.zip`, `android.apk` (and
    `ios-unsigned.ipa`, see below). A tag that does not match `project.godot` fails the build.
 5. The download page (`site/`) points at the new files: copy them to the server beside it. Its footage comes from
    `tools/record.sh` and `tools/encode_site.sh`, its small pictures from `tests/look.gd` and `tools/site_stills.py`; then
    `python3 site/build.py` and `python3 site/check.py`.
+
+6. The song library is served beside the game, at `/midi/`: `python3 -I tools/library/collect.py` gathers the pieces (hours; it keeps what it
+   has), `python3 -I tools/library/build.py scratch/midi/library` writes `dist/midi/` and the game's own copy in `audio/library/`. Names
+   are taken from what is in the files, so old games go on finding theirs: add to the folder on the server, never clear it.
+
+After any change to `audio/voices.txt`, `audio/styles.txt`, `audio/songs` or `native/src` that changes a sound: `tools/make_levels.sh`.
 
 ## A preview
 

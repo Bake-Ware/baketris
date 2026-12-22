@@ -696,8 +696,10 @@ func _crumbs(y: float) -> void:
 		var dark := on_accent()
 		txt(M.STEP_NAMES[all[i]], x + w * 0.5 - 7, y + 18, 15, dark if on else col("text", 0.6), 1)
 		var sz := 21
-		while SEMI.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w - 34 and sz > 11:
+		while SEMI.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w - 34 and sz > 14:
 			sz -= 1
+		while v.length() > 4 and SEMI.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w - 34:      # (a song of one's own can be called anything)
+			v = v.trim_suffix("…").left(-1).strip_edges() + "…"
 		txt(v, x + w * 0.5 - 7, y + 39, sz, dark if on else col("text", 0.95 if i < at else 0.6), 1)
 		x += w + 8.0
 
