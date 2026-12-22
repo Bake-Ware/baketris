@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a preview that installs beside the released game and keeps its own saves:
-#   GODOT=/path/to/godot-4.7.1 tools/preview.sh            into dist/next/ (ONLY="deck android web" builds some)
+#   GODOT=/path/to/godot-4.7.1 tools/preview.sh            into dist/next/ (OUT=... for elsewhere; ONLY="deck android web" builds some)
 #   deck      baketris-<v>-deck.tar.gz      goes to ~/Games/BaketrisNext, "Baketris Next" in the menu
 #   android   baketris-<v>-android.apk      systems.bake.baketris3d.next, "Baketris Next", signed with the same key
 #   web       web/                          to be served beside /play/ (say, at /next/)
@@ -13,7 +13,7 @@ export GODOT=${GODOT:-godot}
 V=$(sed -n 's/^config\/version\.next="\(.*\)"/\1/p' project.godot)
 [ -n "$V" ] || { echo "preview: no config/version.next in project.godot" >&2; exit 2; }
 B=build/next
-OUT=dist/next
+OUT=${OUT:-dist/next}
 mkdir -p "$B" "$OUT"
 touch build/.gdignore dist/.gdignore
 KEEP=build/.export_presets.cfg.next
@@ -62,7 +62,7 @@ for t in ${ONLY:-deck android web}; do
         [ -s "$OUT/baketris-$V-android.apk" ]
         ;;
     web)
-        NEXT=1 OUT=$PWD/$OUT/web packaging/build_web.sh
+        NEXT=1 OUT=$(cd "$OUT" && pwd)/web packaging/build_web.sh
         ;;
     *) echo "preview: no target $t" >&2; exit 2 ;;
     esac

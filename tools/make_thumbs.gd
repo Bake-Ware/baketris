@@ -20,7 +20,7 @@ func _initialize() -> void:
 	main.settings.path = "user://thumbs.json"
 	main.settings.song = Settings.MUSIC_OFF
 	main.settings.theme_cycle = 0
-	var look: Object = load("res://tests/look.gd").new()
+	var look: Object = load("res://tests/packer.gd").new()
 	var rows := ceili(Themes.COUNT / float(ACROSS))
 	var sheet := Image.create(W * ACROSS, H * rows, false, Image.FORMAT_RGB8)
 	var g: PackedByteArray = look.packed(8, 11)
@@ -61,5 +61,4 @@ func _initialize() -> void:
 		sheet.blit_rect(im, Rect2i(0, 0, W, H), Vector2i(t % ACROSS * W, t / ACROSS * H))
 	sheet.save_webp(out, true, 0.86)
 	print("themes.webp: %d KB" % (FileAccess.get_file_as_bytes(out).size() / 1024))
-	look.free()
 	quit()
