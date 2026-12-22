@@ -5,6 +5,9 @@
 //   node tests/web_smoke.mjs DIST_WEB [--part=game] [--gpu] [--size=1280x800] [--phone] [--ios]
 //        [--worklet-fails=N] [--offline-at=SECONDS] [--shots=PREFIX@s1,s2] [--timeout=600] [--then=PART] [--json=FILE]
 // --worklet-fails=N: each of the engine's two sound worklets fails to load N times first (web/shell.html tries again).
+// --cpu=N: the page's processor held down N times (DevTools). --net=KB/S[,MS]: a slow line, so many ms away.
+// --ms=N: --part=late with frames of N ms.
+// --packs=slow:MS, cut:N or hang:N: each pack that late; the first N of them broken off half way, or half sent and then nothing more.
 // --then=PART loads the page again (the same browser profile) with ?smoke=PART after the first is done.
 // Needs Node 22 (fetch, WebSocket) and Chrome or Chromium (CHROME=path, else found on the PATH).
 import { spawn, execFileSync } from "node:child_process";
@@ -53,8 +56,10 @@ const page = targets.find((t) => t.type === "page");
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let id = 0;
-const wait = {}, log = [], errors = [], net = { urls: {}, bytes: {} };
+const wait = {}, log = [], errors = [], net = { urls: {}, bytes: {}, asked: {} };
+if (opt.live) log.push = (l) => { console.log(l); return Array.prototype.push.call(log, l); };        // --live: each line as it comes
 let t0 = Date.now();
+const packsBad = opt.packs && !String(opt.packs).startsWith("slow");
 let outage = false;                       // the smoke has the packs' server failing on purpose
 const ts = () => ((Date.now() - t0) / 1000).toFixed(1);
 ws.addEventListener("message", (m) => {
@@ -66,18 +71,23 @@ ws.addEventListener("message", (m) => {
 		log.push(`${ts()} [${p.type}] ${s}`);
 		if (s.includes("[smoke] outage on")) outage = true;
 		if (s.includes("[smoke] outage off")) outage = false;
-		if ((p.type === "error" || p.type === "assert") && !(outage && /WARNING: pack |at: push_warning/.test(s))) errors.push(s);
+		if ((p.type === "error" || p.type === "assert") && !((outage || packsBad) && /WARNING: pack |at: push_warning/.test(s))) errors.push(s);
 	} else if (d.method === "Runtime.exceptionThrown") {
 		const s = p.exceptionDetails.exception?.description || p.exceptionDetails.text;
 		log.push(`${ts()} [EXCEPTION] ${s}`);
 		errors.push(s);
 	} else if (d.method === "Log.entryAdded") {
 		log.push(`${ts()} [log ${p.entry.level}] ${p.entry.text} ${p.entry.url || ""}`);
-		if (p.entry.level === "error" && !((outage || opt["offline-at"]) && /\/packs\//.test(p.entry.url || ""))) errors.push(p.entry.text + " " + (p.entry.url || ""));
+		if (p.entry.level === "error" && !((outage || packsBad || opt["offline-at"]) && /\/packs\//.test(p.entry.url || ""))) errors.push(p.entry.text + " " + (p.entry.url || ""));
 	} else if (d.method === "Network.responseReceived") {
 		net.urls[p.requestId] = p.response.url;
+	} else if (d.method === "Network.requestWillBeSent") {
+		if (/\/packs\//.test(p.request.url)) { net.asked[p.requestId] = p.request.url.split("/").pop(); log.push(`${ts()} [net] ${net.asked[p.requestId]} asked for`); }
+	} else if (d.method === "Network.loadingFailed") {
+		if (net.asked[p.requestId]) log.push(`${ts()} [net] ${net.asked[p.requestId]} failed: ${p.errorText}`);
 	} else if (d.method === "Network.loadingFinished") {
 		net.bytes[p.requestId] = p.encodedDataLength;
+		if (net.asked[p.requestId]) log.push(`${ts()} [net] ${net.asked[p.requestId]} here`);
 	}
 });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; wait[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
@@ -85,6 +95,11 @@ const ev = async (expr) => (await send("Runtime.evaluate", { expression: expr, r
 for (const m of ["Runtime.enable", "Log.enable", "Page.enable", "Network.enable"]) await send(m);
 await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: opt.phone ? 2.625 : 1, mobile: !!opt.phone });
 if (opt.phone) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+if (opt.cpu) await send("Emulation.setCPUThrottlingRate", { rate: +opt.cpu });
+const [kbs, away] = String(opt.net || "0,0").split(",").map(Number);
+const wire = (offline) => send("Network.emulateNetworkConditions", { offline, latency: away || 0, downloadThroughput: kbs ? kbs * 1000 : -1, uploadThroughput: kbs ? kbs * 1000 : -1 });
+if (opt.net) await wire(false);
+if (opt.packs) { const [k, v] = opt.packs.split(":"); for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${port}/__packs?${k}=${v}`); break; } catch { await sleep(100); } } }
 if (opt.ios || opt.phone) await send("Emulation.setUserAgentOverride", { userAgent: opt.ios ? IOS_UA : ANDROID_UA, platform: opt.ios ? "iPhone" : "Linux armv8l" });
 if (opt["worklet-fails"]) await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
 	const add = AudioWorklet.prototype.addModule, seen = {};
@@ -123,7 +138,7 @@ async function act(line) {
 		await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc });
 	} else if (a[0] === "offline") {
 		const off = a[1] === "1";
-		await send("Network.emulateNetworkConditions", { offline: off, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+		await wire(off);
 	} else if (a[0] === "insets") {          // the notch's and the home bar's, in CSS px: top right bottom left
 		const [top, right, bottom, left] = a.slice(1).map(Number);
 		await send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right, bottom, left } });
@@ -144,7 +159,7 @@ const summary = { runs: [] };
 async function run(part) {
 	t0 = Date.now();
 	const from = log.length;
-	const url = `http://127.0.0.1:${port}/play/?smoke${part && part !== true ? "=" + part : ""}`;
+	const url = `http://127.0.0.1:${port}/play/?smoke${part && part !== true ? "=" + part : ""}${opt.ms ? "&ms=" + opt.ms : ""}`;
 	await send("Page.navigate", { url });
 	const limit = +(opt.timeout || 900);
 	let offline = false;
@@ -193,7 +208,7 @@ async function run(part) {
 	const r = { part: part || "all", marks, memoryMB: JSON.parse(mem || "{}"), fetched: Object.fromEntries(Object.keys(groups).map((g) => [g, { files: counts[g], MB: +(groups[g] / 1e6).toFixed(2) }])),
 		done: mine.some((l) => l.includes("[smoke] DONE")), fails: mine.filter((l) => l.includes("[smoke] FAIL")), frames: mine.filter((l) => l.includes("frame time")).map((l) => l.replace(/^.*\[smoke\] /, "")) };
 	summary.runs.push(r);
-	for (const l of mine) if (/\[smoke\]|sound worklet|EXCEPTION|\[error\]|\[log error\]|\[driver\]/.test(l)) console.log(l);
+	if (!opt.live) for (const l of mine) if (/\[smoke\]|sound worklet|EXCEPTION|\[error\]|\[log error\]|\[driver\]|\[net\]/.test(l)) console.log(l);
 	console.log(`web_smoke ${r.part}: engine started ${marks.engine ?? "?"} s, menu ${marks.menu ?? "?"} s; fetched ${JSON.stringify(r.fetched)}; memory ${mem}`);
 	if (opt["worklet-fails"]) {
 		const back = mine.filter((l) => /sound worklet: loaded at try/.test(l)).length;

@@ -2,7 +2,8 @@
 """Serves the browser build as the site does (.agent/WEB_READY's nginx block, as near as a test needs):
 the .br/.gz made ahead of time with Content-Encoding, wasm's MIME type, long caching for names with a
 hash in them and none for index.html, under a prefix (/play/). For tests: GET /__packs?fail=1 makes
-every pack answer 503 from then on (a lost connection), ?fail=0 puts them back; ?slow=MS delays each.
+every pack answer 503 from then on (a lost connection), ?fail=0 puts them back; ?slow=MS delays each;
+?cut=N breaks the next N off half way, ?hang=N sends half of the next N and then nothing more.
     tests/web_serve.py DIR PORT [PREFIX]"""
 import http.server, os, re, sys, time, urllib.parse
 
@@ -12,7 +13,7 @@ PREFIX = (sys.argv[3] if len(sys.argv) > 3 else "/play").rstrip("/")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm",
          ".pck": "application/octet-stream", ".png": "image/png", ".json": "application/json"}
 HASHED = re.compile(r"[.-][0-9a-f]{10}\.")
-state = {"fail": False, "slow": 0}
+state = {"fail": False, "slow": 0, "cut": 0, "hang": 0}
 COI = os.environ.get("COI") == "1"             # the threads build: cross-origin isolation
 
 
@@ -28,8 +29,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/__packs":
             if "fail" in q:
                 state["fail"] = q["fail"][0] == "1"
-            if "slow" in q:
-                state["slow"] = int(q["slow"][0])
+            for k in ("slow", "cut", "hang"):
+                if k in q:
+                    state[k] = int(q[k][0])
             return self.send(200, b"ok", "text/plain")
         if u.path == "/favicon.ico":                 # (the site's own, outside the game's folder)
             return self.send(204, b"", "image/x-icon")
@@ -62,6 +64,21 @@ class H(http.server.BaseHTTPRequestHandler):
                 break
         with open(path, "rb") as f:
             body = f.read()
+        for k in ("cut", "hang"):
+            if rel.startswith("packs/") and state[k]:
+                state[k] -= 1
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(body)))
+                if enc:
+                    self.send_header("Content-Encoding", enc)
+                self.end_headers()
+                self.wfile.write(body[:len(body) // 2])
+                self.wfile.flush()
+                if k == "hang":
+                    time.sleep(100000)
+                self.close_connection = True
+                return
         cache = "public, max-age=31536000, immutable" if HASHED.search(os.path.basename(rel)) else "no-cache"
         self.send(200, body, TYPES.get(ext, "application/octet-stream"), enc, cache)
 

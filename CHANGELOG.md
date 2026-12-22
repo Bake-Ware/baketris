@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.2
+
+- **In a browser, a theme could fail to come** when the line went silent while its sounds were being fetched: the corner said LOADING and the
+  themes stood still until the page was loaded again. After 15 seconds without a sign the game now goes on, and asks again later.
+- On a very slow machine (under ten frames a second) the next theme could miss its moment in the music again and again, and come much too
+  late. It can't any more.
+
 ## 2.0.1
 
 - **The game could freeze for good** on devices with few processor cores, when the theme changed quickly just after it had started. It can't any more.
