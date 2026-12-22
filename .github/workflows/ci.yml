@@ -46,7 +46,15 @@ jobs:
       - name: Build the browser version
         run: packaging/build_web.sh
       - name: Play it in Chromium
-        run: node tests/web_smoke.mjs dist/web --part=ci --then=cached --size=800x500 --timeout=1500 --json=web_smoke.json
+        # (a part a load: each then plays in the first theme. In one load the game went on in whatever theme the
+        # packs' part came to, and the dearest of them are too slow for the checks' limits without a GPU)
+        run: |
+          bad=0
+          node tests/web_smoke.mjs dist/web --part=packs --then=cached --size=800x500 --timeout=900 || bad=1
+          node tests/web_smoke.mjs dist/web --part=game --size=800x500 --timeout=900 --json=web_smoke.json || bad=1
+          node tests/web_smoke.mjs dist/web --part=table --then=songs --size=800x500 --timeout=900 || bad=1
+          node tests/web_smoke.mjs dist/web --part=input --size=800x500 --timeout=900 || bad=1
+          exit $bad
       - name: Play it again (saves kept, packs from the cache)
         run: node tests/web_smoke.mjs dist/web --part=saves1 --then=saves2 --size=640x400 --timeout=600
       - name: What it measured

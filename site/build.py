@@ -144,7 +144,7 @@ VERSION = re.search(r'^config/version="(.*)"', open(os.path.join(ROOT, "project.
 
 
 def sizes():
-    """The downloads' sizes in MB, from dist/<version>, and what the browser version loads to start (as brotli)."""
+    """The downloads' sizes in MB, from dist/<version>, and what the browser version loads to start (as gzip: the live server sends that)."""
     d = os.path.join(ROOT, "dist", VERSION)
     mb = {}
     for f in os.listdir(d):
@@ -152,7 +152,7 @@ def sizes():
         if m:
             mb[m.group(1)] = round(os.path.getsize(os.path.join(d, f)) / 1e6)
     web = os.path.join(ROOT, "dist", "web")
-    mb["play"] = round(sum(os.path.getsize(os.path.join(web, f)) for f in os.listdir(web) if f.endswith(".br")) / 1e6)
+    mb["play"] = round(sum(os.path.getsize(os.path.join(web, f)) for f in os.listdir(web) if f.endswith(".gz")) / 1e6)
     return mb
 
 

@@ -4,7 +4,7 @@
 RAW_DIR has raw.json and the files. Every piece goes through the game's own reader and arranger (build/player judge); what fails, is
 dull or is there twice is left out. Writes dist/midi/ (index.json and the pieces, each named by the beginning of its SHA-256: a name
 never changes what is in it), the list and the first shelf's pieces for the game itself (audio/library/), and dist/midi/SOURCES.txt."""
-import collections, hashlib, json, os, pathlib, re, shutil, subprocess, sys, unicodedata
+import collections, gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, unicodedata
 from datetime import date
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -126,6 +126,7 @@ def main():
     idx = dict(v=1, made=date.today().isoformat(), licences={c: [n, u] for c, n, u in LIC.values()}, shelves=shelves, songs=[{k: v for k, v in e.items() if k != "_" and v != ""} for e in out])
     s = json.dumps(idx, ensure_ascii=False, separators=(",", ":"))
     (OUT / "index.json").write_text(s)
+    (OUT / "index.json.gz").write_bytes(gzip.compress(s.encode(), 9, mtime=0))       # (what the server sends as it is)
     (GAME / "index.json").write_text(s)
     names = {c: n for c, n, u in LIC.values()}
     with open(OUT / "SOURCES.txt", "w") as f:
