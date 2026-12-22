@@ -244,13 +244,13 @@ Tests (headless, no display):
     godot --headless --fixed-fps 60 --path . -s tests/test_layout.gd -- --touch           # the phone's layouts
     godot --headless --fixed-fps 60 --path . -s tests/test_touch.gd -- --touch --phone   # touch, portrait, a phone's settings
 
-`tests/shots.gd`, `tests/perf.gd`, `tests/perf_mp.gd` (tables, all wells blasting at once), `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tests/art.gd` render pictures, frame times and the art; they need a
+`tests/shots.gd`, `tests/perf.gd`, `tests/perf_mp.gd` (tables, all wells blasting at once), `tests/perf_gpu.gd`, `tests/perf_switch.gd`, `tests/mem.gd` and `tools/art.gd` render pictures, frame times and the art; they need a
 display (a headless compositor will do: `tools/headless.sh`).
 `tools/work.sh` is the speed test with a limit: it counts the instructions the main thread executes a frame (one player at a
 tall stack, blasts, eight wells blasting) and fails if any is more than a tenth over the numbers in `tests/work.txt`. A count
 does not depend on what else the machine is doing, so it can be trusted where a time cannot.
 
-The box art: `tests/art.gd` renders its layers from the game's own blocks, `tools/compose_art.py` puts them together.
+The box art: `tools/art.gd` renders its layers from the game's own blocks, `tools/compose_art.py` puts them together.
 The download page is `site/` (`python3 site/build.py`), its clips recorded from real play by `tools/record.sh`.
 
 ## How it is put together

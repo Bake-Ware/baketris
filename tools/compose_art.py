@@ -1,4 +1,4 @@
-"""Puts the Steam library art together from the layers tests/art.gd renders.
+"""Puts the Steam library art together from the layers tools/art.gd renders.
 
     python3 tools/compose_art.py LAYERS_DIR OUT_DIR     # needs Pillow, numpy"""
 
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 L, O = Path(sys.argv[1]), Path(sys.argv[2])
 O.mkdir(parents=True, exist_ok=True)
@@ -101,21 +101,30 @@ grade(Image.open(L / "hero_bg.png").convert("RGB"), vig=0.6).save(O / "hero.png"
 lg = fit(line, w=1280)
 lg.save(O / "logo.png")
 
-im = grade(Image.open(L / "icon_bg.png").convert("RGB"), vig=0.5).convert("RGBA")
-lg = fit(b, h=1010)
-im.alpha_composite(lg, ((1024 - lg.width) // 2, (1024 - lg.height) // 2))
+# the icon: the B in the fire. The layer is half as wide again as the icon, for Android's launchers, which move and cut it
+big = grade(Image.open(L / "icon_bg.png").convert("RGB"), vig=0.3)
+im = grade(big.crop((256, 256, 1280, 1280)), vig=0.35).convert("RGBA")
+lb = fit(b, h=1190)
+over = Image.new("RGBA", im.size)
+over.paste(lb, ((1024 - lb.width) // 2, (1024 - lb.height) // 2 + 8))
+im = Image.alpha_composite(im, over)
 ios = O.parent / "ios"                                     # iOS: a full square, no alpha (the system rounds it)
 ios.mkdir(exist_ok=True)
 im.convert("RGB").save(ios / "icon_1024.png")
 r = 150                                                    # rounded corners
 m = Image.new("L", (1024, 1024), 0)
-m.paste(255, (r, 0, 1024 - r, 1024))
-m.paste(255, (0, r, 1024, 1024 - r))
-yy, xx = np.mgrid[0:1024, 0:1024]
-for cx, cy in ((r, r), (1024 - r, r), (r, 1024 - r), (1024 - r, 1024 - r)):
-    disc = Image.fromarray((np.clip(r - np.hypot(xx - cx, yy - cy) + 0.5, 0, 1) * 255).astype(np.uint8))
-    m = ImageChops.lighter(m, disc)
+ImageDraw.Draw(m).rounded_rectangle((0, 0, 1023, 1023), r, 255)
 im.putalpha(m)
 im.resize((512, 512), Image.LANCZOS).save(O / "icon.png")
+im.resize((256, 256), Image.LANCZOS).save(O.parent / "icon.png")       # the project's, the desktop's, the page's
+lg.save(O.parent / "logo.png")
+an = O.parent / "android"
+an.mkdir(exist_ok=True)
+im.resize((192, 192), Image.LANCZOS).save(an / "icon_192.png")
+big.resize((432, 432), Image.LANCZOS).save(an / "icon_bg_432.png")
+fg = Image.new("RGBA", (432, 432))                         # (what is sure to be seen is the round of 264 in the middle)
+s = fit(b, h=round(1190 * 432 / 1536 * 0.93))
+fg.alpha_composite(s, ((432 - s.width) // 2, (432 - s.height) // 2))
+fg.save(an / "icon_fg_432.png")
 for f in sorted(O.glob("*.png")):
     print(f.name, Image.open(f).size, Image.open(f).mode, f.stat().st_size)
