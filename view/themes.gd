@@ -649,7 +649,7 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 	var cat := _mesh(null, _quad(Vector2(3.0, 3.0)), cat_m, Vector3(4.72, 21.0 - 0.25, 1.0))
 	out.on_well = [cat]
 	# the lamp hangs on a real pendulum: a landing nudges it, a blast throws it, the bulb browns out
-	var st := {"t": 0.0, "a": 0.05, "v": 0.0, "boom": 99.0, "brown": 0.0, "duck": 0.0, "blink": 0.0, "look": Vector2.ZERO, "n": 0, "new": 1.0, "best": -1}
+	var st := {"t": 0.0, "a": 0.05, "v": 0.0, "boom": 99.0, "brown": 0.0, "duck": 0.0, "blink": 0.0, "look": Vector2.ZERO, "n": 0, "new": 1.0, "best": -1, "said": [], "red": 1.0}
 	out.tick.append(func(time: float, heat: float, beat: float) -> void:
 		var dt := clampf(time - st.t, 0.0, 0.05)
 		st.t = time
@@ -674,19 +674,25 @@ static func _garage(root: Node3D, env: Environment, out: Dictionary) -> void:
 		var turn := time * 3.2
 		var r: float = alarm * (0.35 + 0.65 * pow(maxf(0.0, cos(turn)), 2.0))
 		wall.set_shader_parameter("red_e", r)
-		(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + r * 7.0
-		(beam.material_override as ShaderMaterial).set_shader_parameter("power", r * 0.55)
+		if r > 0.001 or st.red > 0.001:
+			(beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + r * 7.0
+			(beam.material_override as ShaderMaterial).set_shader_parameter("power", r * 0.55)
+		st.red = r
 		if World.blasts != st.n:
 			st.n = World.blasts
 			st.new = 0.0
 		st.new = minf(1.0, st.new + dt * 2.2)
-		wall.set_shader_parameter("tally", float(st.n))
-		wall.set_shader_parameter("tally_new", st.new)
-		wall.set_shader_parameter("tally_at", Vector4(-5.2, 22.35, 0.85, 6.0) if World.tall else Vector4(-17.6, 11.5, 1.15, 3.0))
+		if st.said != [st.n, st.new, World.tall]:
+			st.said = [st.n, st.new, World.tall]
+			wall.set_shader_parameter("tally", float(st.n))
+			wall.set_shader_parameter("tally_new", st.new)
+			wall.set_shader_parameter("tally_at", Vector4(-5.2, 22.35, 0.85, 6.0) if World.tall else Vector4(-17.6, 11.5, 1.15, 3.0))
 		if World.best != st.best:
 			st.best = World.best
 			best.text = "BEST\n%s" % World.best_text if World.best > 0 else ""
-		best.modulate.a = 0.5 * clampf(e, 0.25, 1.0)
+		var ba := snappedf(0.5 * clampf(e, 0.25, 1.0), 0.05)          # (in steps: a label is put together anew each time)
+		if absf(best.modulate.a - ba) > 0.01:
+			best.modulate.a = ba
 		# the cat
 		var hide := World.boom_t < 1.5 or World.hush > 0.3 or World.smash_t < 1.5
 		st.duck = move_toward(st.duck, 1.0 if hide else 0.55 if World.boom_t < 2.6 else 0.0, dt * (9.0 if hide else 1.1))

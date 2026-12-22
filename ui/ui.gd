@@ -141,7 +141,30 @@ func tick(dt: float) -> void:
 	World.best = main.settings.bests[gm.mode] if gm.mode < main.settings.bests.size() else 0
 	World.best_text = ftime(World.best) if gm.mode == Rules.SPRINT else num(World.best)
 	main.view.best_shown = main.settings.bests[main.ses.game.mode] > 0 if main.ses.game.mode < main.settings.bests.size() else false
+	drawn_dt += dt
+	var at: Vector2 = main.view.on_screen(main.view.frame_c)
+	if _still() and drawn_dt < 0.025:
+		position = at - drawn_at                         # (what it is written on shakes: it goes along)
+		return
+	position = Vector2.ZERO
+	drawn_at = at
+	drawn_dt = 0.0
+	drawn_in = main.state
 	queue_redraw()
+
+
+var drawn_dt := 0.0
+var drawn_in := -1
+var drawn_at := Vector2.ZERO
+
+## In play, with nothing on it moving but the clock, or fading: thirty times a second is as good as sixty, and what is
+## written round the well costs the processor as much as everything in it.
+func _still() -> bool:
+	var v: BoardView = main.view
+	return main.state == drawn_in and (main.state == main.PLAY or main.state == main.MULTI and main.multi.playing()) \
+		and fade <= 0.0 and ban_t > 1.6 and air_t > 0.15 \
+		and (pops.is_empty() or pops[-1][1] > 0.12) and (cracks.is_empty() or cracks[-1][2] > 0.2) \
+		and v.menu_k == v.menu_to and not v.morphing() and not main.settings.touch_pad
 
 
 func col(k: String, a := 1.0) -> Color:
@@ -479,8 +502,7 @@ func _pops() -> void:
 		var i := 0
 		for l: Array in p[0]:
 			var sz: int = int((74 if p[3] and i == 0 else 50 if i == 0 else 38) * s * p[4])
-			while HEAVY.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 470 * s * p[4] and sz > 20:
-				sz -= 2
+			sz = maxi(20, mini(sz, int(470.0 * s * p[4] / maxf(wide(l[0]), 1.0))))
 			var c: Color = l[1]
 			c.a = a
 			_extrude(l[0], cx, y, sz, c, 5 if p[3] else 3)
@@ -488,13 +510,29 @@ func _pops() -> void:
 			i += 1
 
 
+var wides := {}
+
+## How wide a line of HEAVY is, a point high.
+func wide(s: String) -> float:
+	if not wides.has(s):
+		if wides.size() > 200:
+			wides.clear()
+		wides[s] = HEAVY.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 0.01
+	return wides[s]
+
+
 ## Text with depth: a stack of darker copies behind it.
 func _extrude(s: String, x: float, y: float, sz: int, c: Color, depth: int) -> void:
 	var d := c.darkened(0.65)
 	d.a = c.a
-	for k in range(depth, 0, -1):
-		txt(s, x + k, y + k, sz, d, 1, HEAVY, 10 if k == depth else 0, Color(0, 0, 0, 0.85))
-	txt(s, x, y, sz, c, 1, HEAVY)
+	txt(s, x + depth, y + depth, sz, d, 1, HEAVY, 10, Color(0, 0, 0, 0.85))
+	# (the rest as txt does it, measured once)
+	var f: Font = big() if sz > 40 else HEAVY
+	var q := sz if f == big_font else ladder(sz)
+	var p := Vector2(x - f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, q).x * 0.5, y)
+	for k in range(depth - 1, 0, -1):
+		draw_string(f, p + Vector2(k, k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, d)
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, c)
 
 
 func _banner() -> void:
@@ -1052,9 +1090,28 @@ func _story(y: float, k: float) -> void:
 
 
 ## What is written on a plate (Plates): dark under it, light over it, or a glow, as it was made.
+var chars := {}
+
 func plate_txt(s: String, x: float, y: float, sz: int, c: Color, align := 0, f: Font = SEMI) -> void:
 	var how: int = Plates.OF[main.theme_now]
 	var e := maxf(1.0, sz * 0.035)
+	if s.length() == 1 and align == 1 and f == SEMI and how != Plates.TUBES and how != Plates.GLASS:      # (one figure of a number: there are twenty of them, each drawn up to three times)
+		if not chars.has(s):
+			chars[s] = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 0.005
+		var q := ladder(sz)
+		if q == sz:
+			var p := Vector2(x - float(chars[s]) * sz, y)
+			match how:
+				Plates.STAMPED:
+					draw_string(f, p + Vector2(e, e * 1.4), s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, Color(0, 0, 0, 0.75 * c.a))
+					draw_string(f, p - Vector2(e * 0.5, e * 0.7), s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, Color(1, 1, 1, 0.22 * c.a))
+				Plates.STONE:
+					draw_string(f, p + Vector2(e * 0.8, e * 1.2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, Color(1, 1, 1, 0.42 * c.a))
+				Plates.SOFT, Plates.BULBS, Plates.FLIP:
+					if not inked():
+						draw_string(f, p + Vector2(0, e * 1.8), s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, Color(0, 0, 0, 0.45 * c.a))
+			draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, q, c)
+			return
 	match how:
 		Plates.STAMPED:
 			txt(s, x + e, y + e * 1.4, sz, Color(0, 0, 0, 0.75 * c.a), align, f)
@@ -1086,6 +1143,16 @@ func glow_txt(s: String, x: float, y: float, sz: int, c: Color, align: int, f: F
 		draw_set_transform_matrix(xf)
 
 
+## SEMI with every figure as wide as the next: a number that changes keeps its places.
+var figures_: FontVariation
+func figures() -> Font:
+	if figures_ == null:
+		figures_ = FontVariation.new()
+		figures_.base_font = SEMI
+		figures_.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+	return figures_
+
+
 ## A number on a plate, its digits each in a place of their own, changing as the plate's would: stamped
 ## in, flickering on, rolled up, turned over, chalked... key: which number (what it was is kept).
 func count(key: String, s: String, x: float, y: float, sz: int, c: Color, align := 0, still := false) -> void:
@@ -1115,16 +1182,25 @@ func count(key: String, s: String, x: float, y: float, sz: int, c: Color, align 
 				old += st[1][st[1].length() - 1 - j] if j < st[1].length() else a
 		st[0] = s
 		st[1] = old
-	var f := SEMI
-	var dw := f.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, ladder(sz)).x * float(sz) / ladder(sz)
+	var f := figures()
+	var ink := c
+	var rolls := false
+	if not still:
+		for j in n:
+			rolls = rolls or t - when[j] < 0.24
+	if not rolls and how != Plates.FLIP:                  # at rest: one string
+		plate_txt(s, x, y, sz, ink, align, f)
+		return
+	var lk := float(sz) / ladder(sz)
+	var dw := f.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, ladder(sz)).x * lk
+	var pw := f.get_string_size(".", HORIZONTAL_ALIGNMENT_LEFT, -1, ladder(sz)).x * lk
 	var ws := PackedFloat32Array()
 	var tw := 0.0
 	for i in n:
-		var w := dw if s[i] >= "0" and s[i] <= "9" else dw * 0.46
+		var w := dw if s[i] >= "0" and s[i] <= "9" else pw if s[i] != "/" else dw
 		ws.append(w)
 		tw += w
 	var px := x - (tw * 0.5 if align == 1 else tw if align == 2 else 0.0)
-	var ink := c
 	for i in n:
 		var j := n - 1 - i
 		var ch := s[i]
@@ -1179,9 +1255,17 @@ func plate_col(k: String, a := 1.0) -> Color:
 	return c
 
 
+var fits := {}
+
 ## The largest size s fits w at, up to most.
 func fit(s: String, w: float, most: int, f: Font = SEMI) -> int:
-	return mini(most, int(w / maxf(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 1.0) * 100.0))
+	if f != SEMI:
+		return mini(most, int(w / maxf(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 1.0) * 100.0))
+	if not fits.has(s):
+		if fits.size() > 200:
+			fits.clear()
+		fits[s] = maxf(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x, 1.0)
+	return mini(most, int(w / fits[s] * 100.0))
 
 
 ## How the game stands: [name, value], the main ones first.

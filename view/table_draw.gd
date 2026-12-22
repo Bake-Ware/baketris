@@ -20,7 +20,6 @@ var streaks: Array = []            # [node, t, dur]
 var mp_shake := 0.45
 var fields: Array[WellField] = []  # each stack, as the wall behind it sees it
 var joins: Array[Joins] = []       # each stack's pieces
-var drew_air := false
 static var NO_FALL := PackedFloat32Array()
 
 
@@ -92,7 +91,7 @@ func _init(view: BoardView, t: Table) -> void:
 	v.scene_k = d / BoardView.CAM_D
 	for k in [v.stack_mm, v.piece_mm, v.mini_mm, v.ghost_mm]:
 		var m: MultiMeshInstance3D = k
-		var want: int = {v.stack_mm: 2400, v.piece_mm: 64, v.mini_mm: 32 * (NEXT + 1) * 4, v.ghost_mm: 64}[m]
+		var want: int = {v.stack_mm: 3600, v.piece_mm: 64, v.mini_mm: 32 * (NEXT + 1) * 4, v.ghost_mm: 64}[m]
 		_buf(m).size(want)
 		m.custom_aabb = AABB(Vector3(-200, -200, -50), Vector3(400, 400, 100))
 		if v.twins.has(m.multimesh):
@@ -199,7 +198,11 @@ var parts: Array[BlockBuf] = []       # each well's stack, worked out only when 
 var lasts: Array = []                 # ... from what: [grid, out, thrown about]
 var thrown := PackedByteArray()       # wells a blast is in: what lands there is single blocks
 var throw_t := 99.0
-var n_still := 0
+var air := PackedFloat32Array()        # what flies, as it is handed over: what each is, but not where
+var aired := PackedByteArray()         # which of them were drawn
+var air_t := 0.0
+var air_hot := false
+var air_odd := 0
 var last_theme := -1
 
 
@@ -240,34 +243,39 @@ func _draw(dt: float) -> void:
 		var g := s.game.grid
 		var was: Array = lasts[i]
 		j.ember = v.tdata.get("ember", 0.0)
-		var moves := j.step(dt)
+		var moves := j.step(dt, v.way) and not thrown[i]
+		if moves and not (all or g != was[0] or s.out != was[1] or thrown[i] != was[2]) and parts[i].again(j):
+			same = false
+			continue
 		if not (all or moves or g != was[0] or s.out != was[1] or thrown[i] != was[2]):
 			continue
 		same = false
 		var way := v.way
 		if thrown[i]:                                      # (whose piece each was does not matter now: no need to work it out till it is over)
 			way = Joins.FUSE if way == Joins.FUSE else Joins.CELLS
+			j.fuse_t = 9.0                                 # (and nothing melts together meanwhile)
 		else:
 			j.sync(g, [], [], was[2] == 1)
 		parts[i].n = 0
 		parts[i].grid(g, origins[i], 0.35 if s.out else 1.0, NO_FALL, {}, fields[i], j, way)
 		lasts[i] = [g.duplicate(), s.out, thrown[i]]
-	if same:
-		bb.n = n_still
-	else:
-		bb.put(parts)
-	n_still = bb.n
+	var bl := table.blast
+	var n_air := bl.used if not bl.done else 0
+	var hot := 0.9 * exp(-bl.t * 8.5)
+	if n_air * BlockBuf.S != air.size() or (n_air > 0 and (bl.t < air_t or (air_hot and hot < 0.01))):
+		_air_ready(bl, n_air, hot if hot >= 0.01 else 0.0)
+		same = false
+	air_t = bl.t
+	if not same or all:
+		bb.put(air, parts)
+		bb.flush(v.morph_from >= 0)
+	if n_air > 0:
+		_air(bb, bl, not same or all, hot)
 	for s in table.seats:
 		var w := _well_of(s.index)
 		var meter: MeshInstance3D = w.get_meta("meter") if w else null
 		if meter:
 			(meter.material_override as ShaderMaterial).set_shader_parameter("fill", s.energy.e if s.settings.energy else 0.0)
-	var bl := table.blast
-	if bl.used > 0:
-		_air(bb, bl)
-	if not same or bl.used > 0 or drew_air:
-		bb.flush(v.morph_from >= 0)
-	drew_air = bl.used > 0
 	_pieces(dt)
 	for st: Array in streaks:
 		if st[1] < st[2]:
@@ -277,46 +285,48 @@ func _draw(dt: float) -> void:
 			(st[0].material_override as ShaderMaterial).set_shader_parameter("power", 2.2 * pow(1.0 - f, 1.6))
 
 
-## What is in the air, straight into the array: over a thousand of them, eight wells at once.
-func _air(bb: BlockBuf, bl: TableBlast) -> void:
-	var hot := 0.0 if bl.done else 0.9 * exp(-bl.t * 8.5)
-	var buf := bb.buf
-	bb.buf = PackedFloat32Array()                          # (one owner, or the first number written copies it all)
-	var n := bb.n
-	var o := n * BlockBuf.S
+## The blocks of a throw come first in the array, each in its place till the throw is over: what they are is
+## written once, and then only where they are, which is a call a block, a frame (there are over a thousand of
+## them, eight wells at once). One that has landed is no size at all: its well draws it now.
+func _air_ready(bl: TableBlast, n: int, hot: float) -> void:
+	air = PackedFloat32Array()
+	air.resize(n * BlockBuf.S)
+	aired.resize(n)
+	aired.fill(0)
+	air_hot = hot > 0.0
+	for k in n:
+		var o := k * BlockBuf.S + 12
+		air[o] = bl.colors[k] * 4.0 - 3.0             # (its kind * 4 + 1)
+		air[o + 2] = hot
+		air[o + 3] = fmod(k * 0.377, 1.0) * 0.98
+
+
+const NOWHERE := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+
+## fresh: the array has just been handed over whole.
+func _air(bb: BlockBuf, bl: TableBlast, fresh: bool, hot: float) -> void:
 	var ps := PhysicsServer3D
-	for k in bl.used:
-		if bl.state[k] != TableBlast.FLY:
-			continue
-		if n >= bb.cap:
-			break
-		var x: Transform3D = ps.body_get_state(bl.pool[k], PhysicsServer3D.BODY_STATE_TRANSFORM)
-		var b := x.basis
-		var at := x.origin
-		var row := roundi(at.z / TableBlast.ROW_Z)     # the physics world: rows of wells far apart in z
-		var c := b.x
-		buf[o] = c.x
-		buf[o + 4] = c.y
-		buf[o + 8] = c.z
-		c = b.y
-		buf[o + 1] = c.x
-		buf[o + 5] = c.y
-		buf[o + 9] = c.z
-		c = b.z
-		buf[o + 2] = c.x
-		buf[o + 6] = c.y
-		buf[o + 10] = c.z
-		buf[o + 3] = at.x
-		buf[o + 7] = at.y - row * ROW_H
-		buf[o + 11] = at.z - row * TableBlast.ROW_Z
-		buf[o + 12] = bl.colors[k] * 4.0 - 3.0             # (its kind * 4 + 1)
-		buf[o + 13] = 0.0
-		buf[o + 14] = hot
-		buf[o + 15] = fmod(k * 0.377, 1.0) * 0.98
-		o += BlockBuf.S
-		n += 1
-	bb.n = n
-	bb.buf = buf
+	var rs := RenderingServer
+	var ms: Array[RID] = [bb.mm.get_rid()]
+	if bb.twin and v.morph_from >= 0:
+		ms.append(bb.twin.get_rid())
+	air_odd = 1 - air_odd
+	for m in ms:
+		for k in air.size() / BlockBuf.S:
+			if bl.state[k] == TableBlast.FLY:
+				var x: Transform3D = ps.body_get_state(bl.pool[k], PhysicsServer3D.BODY_STATE_TRANSFORM)
+				var row := roundi(x.origin.z / TableBlast.ROW_Z)     # the physics world: rows of wells far apart in z
+				if row:
+					x.origin -= Vector3(0, row * ROW_H, row * TableBlast.ROW_Z)
+				rs.multimesh_instance_set_transform(m, k, x)
+				if air_hot and (fresh or k & 1 == air_odd):          # (they cool, half of them a frame)
+					rs.multimesh_instance_set_custom_data(m, k, Color(bl.colors[k] * 4.0 - 3.0, 0.0, hot, fmod(k * 0.377, 1.0) * 0.98))
+				aired[k] = 1
+			elif aired[k]:
+				if not fresh:
+					rs.multimesh_instance_set_transform(m, k, NOWHERE)
+				if m == ms[-1]:
+					aired[k] = 0
 
 
 func _well_of(i: int) -> Node3D:

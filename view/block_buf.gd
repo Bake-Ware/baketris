@@ -11,6 +11,9 @@ var twin: MultiMesh               # draws the same as the old theme's blocks whi
 var buf := PackedFloat32Array()
 var n := 0
 var cap := 0
+var falls_at := PackedInt32Array()  # ... and of a stack that comes down after a clear, which row each block is in
+var falls_y := 0.0
+var live := PackedInt32Array()     # of the last grid, what still moves: block, cell, how (1 melts, 2 cools, 3 glows), depth
 
 
 ## Without a multimesh: a part, put into another (put).
@@ -29,6 +32,7 @@ func size(c: int) -> void:
 		if m:
 			m.visible_instance_count = 0
 			m.instance_count = c
+			m.custom_aabb = AABB(Vector3(-300, -300, -60), Vector3(600, 600, 120))      # (or the engine works it out every time)
 
 
 ## A block anywhere, any way round. nb: its neighbours + 16 * those it is welded to; deep 0..7 + hot 0..0.99.
@@ -93,6 +97,8 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 	var cool := 0.0
 	if cuts:
 		cool = 0.9 * exp(-j.cut_t * 4.0) if way == Joins.PIECE and j.cut_t < Joins.COOL_T else 0.0
+	live.clear()
+	falls_at.clear()
 	for i in last:
 		var v := g[i]
 		if v == 0:
@@ -152,18 +158,22 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 			deep = mini(deep, 2)                          # it has the open air over it
 		var z := float(deep)
 		if melt and j.met[i]:
-			z += j.met[i] * 8 + melt_k
+			z += j.met[i] * 8
+			live.append_array([n, i, 1, int(z)])
+			z += melt_k
 		elif cuts and j.cut[i]:
 			if way == Joins.PIECE:
 				var q := j.cut[i] & 3
 				nb += q * 256
-				if q:
+				if q and cool > 0.0:
+					live.append_array([n, i, 2, deep])
 					z += cool
 			elif torn > 0.0:                               # it is being pulled apart: a neck, till it lets go
 				nb += (j.cut[i] >> 2) * 256
 				z += clampf(torn * 0.7, 0.0, 0.98) if torn < 1.0 else 0.98 * clampf(torn, 0.0, 1.0)
 		elif ember > 0.0 and j.now - j.born[i] < ember:
 			var e := 1.0 - (j.now - j.born[i]) / ember
+			live.append_array([n, i, 3, deep])
 			z += 0.95 * e * e
 		buf[o] = 1.0
 		buf[o + 1] = 0.0
@@ -181,16 +191,54 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 		buf[o + 13] = nb
 		buf[o + 14] = z
 		buf[o + 15] = cn + fmod(i * 0.377, 1.0) * 0.98
+		if falls:
+			falls_at.append(r)
 		o += S
 		n += 1
+	falls_y = ay
 	if field:
 		field.fill(g)
 
 
-## All of what these hold, one after the other.
-func put(parts: Array[BlockBuf]) -> void:
-	var b := PackedFloat32Array()
-	n = 0
+## The rows above a clear on their way down: only how far each has still to come has changed. (Not for blocks
+## that melt together: they are pulled apart as they fall.)
+func fall(f: PackedFloat32Array) -> bool:
+	if falls_at.is_empty() or falls_at.size() != n:
+		return false
+	var o := 7
+	for r in falls_at:
+		buf[o] = falls_y + r + f[r]
+		o += S
+	return true
+
+
+## The stack is as it was, but something in it still melts, cools or glows: only that. False when it has come
+## to its end and the stack is to be written anew.
+func again(j: Joins) -> bool:
+	var melt_k := clampf(j.fuse_t / Joins.FUSE_T, 0.0, 0.985)
+	var cool := 0.9 * exp(-j.cut_t * 4.0)
+	for k in range(0, live.size(), 4):
+		var z := float(live[k + 3])
+		match live[k + 2]:
+			1:
+				if j.fuse_t >= Joins.FUSE_T:
+					return false
+				z += melt_k
+			2:
+				if j.cut_t >= Joins.COOL_T:
+					return false
+				z += cool
+			3:
+				var e := maxf(0.0, 1.0 - (j.now - j.born[live[k + 1]]) / j.ember) if j.ember > 0.0 else 0.0
+				z += 0.95 * e * e
+		buf[live[k] * S + 14] = z
+	return true
+
+
+## first (whole blocks' numbers), then all of what these hold, one after the other.
+func put(first: PackedFloat32Array, parts: Array[BlockBuf]) -> void:
+	var b := first.duplicate()
+	n = first.size() / S
 	for p in parts:
 		if p.n > 0:
 			b.append_array(p.buf.slice(0, p.n * S))

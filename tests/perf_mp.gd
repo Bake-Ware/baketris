@@ -13,6 +13,16 @@ func stat(a: Array) -> String:
 		s += v
 	return "med %.2f avg %.2f p99 %.2f max %.2f" % [a[a.size() / 2], s / a.size(), a[int(a.size() * 0.99)], a[-1]]
 
+## What the main thread has spent running and waiting for a core, ms (Linux): on a busy machine the
+## frames' times are mostly the others'; less the waiting they can still be compared.
+func sched() -> Vector2:
+	var f := FileAccess.open("/proc/self/schedstat", FileAccess.READ)
+	if f == null:
+		return Vector2.ZERO
+	var w := f.get_line().split(" ")
+	return Vector2(int(w[0]) / 1000000.0, int(w[1]) / 1000000.0)
+
+
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -20,6 +30,7 @@ func _initialize() -> void:
 		await process_frame
 	main.settings.path = "user://perf.json"
 	main.settings.song = Settings.MUSIC_OFF
+	main.settings.theme_cycle = ThemeCycle.OFF             # (the same theme all through)
 	for k in 30:
 		await process_frame
 	var vp := root.get_viewport_rid()
@@ -51,6 +62,8 @@ func _initialize() -> void:
 				var proc := []
 				var phys := []
 				var delta := []
+				var ran := []
+				var alone := []
 				var bodies := 0
 				var d0 := TableDraw.us
 				var b0 := TableBlast.us
@@ -75,12 +88,19 @@ func _initialize() -> void:
 						s.hold_piece()
 						m.table.blast_from(s, Blast.BAKETRIS, Vector2(0, 1.5), PackedInt32Array(), 1, range(40).map(func(i: int) -> int: return 1 + i % 7))
 					var t0 := Time.get_ticks_msec()
-					while Time.get_ticks_msec() - t0 < 2600:
+					var fixed := OS.get_cmdline_args().has("--fixed-fps")          # (then two versions do the same work)
+					var fr := 0
+					while fr < 156 if fixed else Time.get_ticks_msec() - t0 < 2600:
+						fr += 1
 						var b := Time.get_ticks_usec()
+						var c0 := sched()
 						await process_frame
 						bodies = maxi(bodies, m.table.blast.flying)
 						frames += 1
 						delta.append((Time.get_ticks_usec() - b) / 1000.0)
+						var c1 := sched()
+						ran.append(c1.x - c0.x)
+						alone.append(maxf(delta[-1] - (c1.y - c0.y), 0.0))
 						worst.append([delta[-1], Time.get_ticks_msec() - t0, lap, m.table.blast.flying])
 						gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp) + RenderingServer.viewport_get_measured_render_time_gpu(v3))
 						cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.viewport_get_measured_render_time_cpu(v3))
@@ -93,6 +113,8 @@ func _initialize() -> void:
 					print("   process ms ", stat(proc))
 					print("   physics ms ", stat(phys))
 					print("   frame ms ", stat(delta))
+					print("   main thread ran ms ", stat(ran))
+					print("   frame less waiting for a core ms ", stat(alone))
 					worst.sort()
 					worst.reverse()
 					print("   worst [ms, ms into the throw, lap, in the air]: ", worst.slice(0, 6))

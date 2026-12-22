@@ -389,7 +389,12 @@ const SHADERS_KEPT := 40            # read shaders kept, used or not
 const ADD_A_FRAME := 6              # nodes into the tree a frame
 const FREE_A_FRAME := 5             # and out of memory
 const ASK_MAX := 25.0               # s a shader may wait for a good moment
-const QUIET := 10                   # frames without a new pipeline: they are compiled
+const QUIET := 10                   # frames without a new pipeline: they are all asked for
+## They are only asked for, though: the engine compiles them beside the game and does not say when it is done,
+## and a picture with one that is not ready waits for it, up to two seconds in the middle of a game. Once the
+## driver has kept them that takes no time; the first time a theme is ever drawn it is given this long.
+const COLD_WAIT := 3000             # ms
+var cold: Array = []                # themes never drawn on this install (from main.cold)
 ## A browser (one thread): a theme's shaders are read one a frame before it is put together (read
 ## all at once they hold a frame up for a quarter of a second), and its nodes go in one a frame.
 static var paced := OS.has_feature("web") and not OS.has_feature("threads")
@@ -643,21 +648,26 @@ func _pump(dt: float) -> void:
 					_add_some(b, 1 if paced else ADD_A_FRAME)
 					b.quiet = 0
 					continue
-				var c := _pipelines()
-				b.quiet = b.quiet + 1 if c == b.count else 0
-				b.count = c
-				b.frames += 1
-				if b.quiet >= QUIET:
-					b.state = WARMING
-					b.frames = 0
-					_warm_up(b)
-				break                            # one at a time
+				if not b.has("cold_till"):
+					var c := _pipelines()
+					b.quiet = b.quiet + 1 if c == b.count else 0
+					b.count = c
+					b.frames += 1
+					if b.quiet < QUIET:
+						break                        # one at a time
+					b.cold_till = Time.get_ticks_msec() + (COLD_WAIT if cold.has(t) else 0)
+				if Time.get_ticks_msec() < b.cold_till:
+					continue
+				b.state = WARMING
+				b.frames = 0
+				_warm_up(b)
+				break
 			WARMING:
 				b.frames += 1
 				if gl_vp and _gl_more(b):
 					b.frames = 0
 				if b.frames >= 4:
-					_admitted(b)
+					_admitted(t, b)
 				break
 	for k in FREE_A_FRAME:
 		if trash.is_empty():
@@ -681,6 +691,7 @@ func _pump(dt: float) -> void:
 func _warm_up(b: Dictionary) -> void:
 	if warm_vp == null:
 		return
+	warm_vp.msaa_3d = vp.msaa_3d                 # (its pipelines are made for these)
 	warm_we.environment = b.data.env
 	warm_pass.material = b.data.pass if b.data.get("pass") else b.plain
 	warm_pass.visible = true
@@ -756,7 +767,7 @@ func _gl_more(b: Dictionary) -> bool:
 	return true
 
 
-func _admitted(b: Dictionary) -> void:
+func _admitted(t: int, b: Dictionary) -> void:
 	if gl_vp:
 		_gl_warm(b, false)
 	if warm_we:
@@ -773,6 +784,7 @@ func _admitted(b: Dictionary) -> void:
 			if l.has_meta("on"):
 				l.visible = true
 	b.state = READY
+	cold.erase(t)
 
 
 func _discard(b: Dictionary) -> void:
@@ -813,7 +825,7 @@ func prepare(t: int) -> void:
 	var b: Dictionary = built[t]
 	if b.state != READY:
 		_add_some(b, 1 << 20)
-		_admitted(b)
+		_admitted(t, b)
 
 
 ## A theme on, at once.
@@ -1102,6 +1114,9 @@ func _build_well(theme: int, built_: Dictionary) -> void:
 
 
 # -- the frame ------------------------------------------------------------------------------
+var fill_was := -1.0
+var fill_mat: ShaderMaterial
+
 func update(dt: float, playing: bool) -> void:
 	time += dt
 	_pump(dt)
@@ -1120,8 +1135,11 @@ func update(dt: float, playing: bool) -> void:
 	RenderingServer.global_shader_parameter_set("armed", armed_s)
 	for f: Callable in tdata.tick:
 		f.call(clock, heat_s, beat)
-	if table_draw == null:
-		meter_mat.set_shader_parameter("fill", ses.energy.e if ses.settings.energy else 0.0)
+	var fill := ses.energy.e if ses.settings.energy else 0.0
+	if table_draw == null and (fill != fill_was or meter_mat != fill_mat):
+		fill_was = fill
+		fill_mat = meter_mat
+		meter_mat.set_shader_parameter("fill", fill)
 	for k in panels.size():                 # (on its side what is left of the well is under the menus; the score's is a person's game's)
 		panels[k].visible = table_draw == null and not panels[k].get_meta("no", false) and (k == 1 or (menu_k < 0.5 if not portrait or k > 1 else true)) and (k != 4 or best_shown)
 	if tdata.get("hist", 0.0) > 0.0:
@@ -1145,6 +1163,8 @@ func update(dt: float, playing: bool) -> void:
 	_camera(dt)
 
 
+var seen: ShaderMaterial
+
 ## The full-screen pass is told where the wells and the panels are.
 func _wells_to(m: ShaderMaterial) -> void:
 	if m == null:
@@ -1155,19 +1175,34 @@ func _wells_to(m: ShaderMaterial) -> void:
 			m.set_shader_parameter(k, Vector4.ZERO)
 		m.set_shader_parameter("nwells", table_draw.call("count"))
 		return
+	# the camera only breathes, most of the time: then every other frame is enough
+	if m == seen and trauma < 0.01 and kick.length_squared() < 0.0001 and menu_k == menu_to and Engine.get_process_frames() % 2:
+		return
+	seen = m
 	if m.get_shader_parameter("nwells"):
 		m.set_shader_parameter("nwells", 0)
-	var vs := get_viewport().get_visible_rect().size
-	var p0 := on_screen(Vector3(-5.05, 20.6, 0.5)) / vs
-	var p1 := on_screen(Vector3(5.05, 0.0, 0.5)) / vs
+	if cam.is_position_behind(Vector3(0, 10, 0)):      # (the first frame, before the camera has its place)
+		return
+	var u := Vector2.ONE / Vector2(vp.size)
+	var p0 := cam.unproject_position(Vector3(-5.05, 20.6, 0.5)) * u
+	var p1 := cam.unproject_position(Vector3(5.05, 0.0, 0.5)) * u
 	m.set_shader_parameter("well", Vector4(p0.x, p0.y, p1.x, p1.y))
-	var m0 := on_screen(Vector3(-5.85, 1.0, 0.2)) / vs
-	var m1 := on_screen(Vector3(-5.85, 19.0, 0.2)) / vs
+	var m0 := cam.unproject_position(Vector3(-5.85, 1.0, 0.2)) * u
+	var m1 := cam.unproject_position(Vector3(-5.85, 19.0, 0.2)) * u
 	m.set_shader_parameter("meter", Vector4(m0.x, m0.y, m1.x, m1.y))
-	m.set_shader_parameter("meter_w", absf(on_screen(Vector3(-5.70, 1.0, 0.2)).x / vs.x - m0.x))
+	m.set_shader_parameter("meter_w", absf(cam.unproject_position(Vector3(-5.70, 1.0, 0.2)).x * u.x - m0.x))
 	for k in 5:
-		var pr := panel_rect(k) if panels[k].visible else Rect2()
-		m.set_shader_parameter(["hold_r", "next_r", "score_r", "stand_r", "best_r"][k], Vector4(pr.position.x / vs.x, pr.position.y / vs.y, pr.end.x / vs.x, pr.end.y / vs.y) if pr.size.x > 0 else Vector4.ZERO)
+		var pn := panels[k]
+		if not pn.visible or pn.get_meta("no", false):
+			m.set_shader_parameter(RECTS[k], Vector4.ZERO)
+			continue
+		var h: Vector2 = pn.get_meta("half")
+		var a := cam.unproject_position(pn.position + Vector3(-h.x, h.y, 0)) * u
+		var b := cam.unproject_position(pn.position + Vector3(h.x, -h.y, 0)) * u
+		m.set_shader_parameter(RECTS[k], Vector4(a.x, a.y, b.x, b.y) if b.x > a.x else Vector4.ZERO)
+
+
+const RECTS: Array[StringName] = [&"hold_r", &"next_r", &"score_r", &"stand_r", &"best_r"]
 
 
 func _effects(dt: float) -> void:
@@ -1215,16 +1250,24 @@ func _stack(dt: float) -> void:
 		row_t = maxf(0.0, row_t - dt)
 		dirty = true
 	joins.ember = tdata.get("ember", 0.0)
-	var moving := joins.step(dt)
+	var moving := joins.step(dt, way)
 	var crack: bool = not flying and not ses.pending.is_empty() and ses.pending.kind != Blast.SOFT      # in the breath before a blast all there is cracks into its single blocks
 	if crack != cracked:
 		cracked = crack
 		dirty = true
+	if flying != flew:
+		flew = flying
+		dirty = true
+	if moving and not (dirty or flying or not dive.is_empty() or morph_from >= 0) and g == last_grid and stack_b.again(joins):
+		stack_b.flush()
+		return
 	var changed := dirty or moving or g != last_grid
 	if not (changed or flying or not dive.is_empty() or morph_from >= 0):
 		return
-	dirty = flying or row_t > 0 or not dive.is_empty()
+	var first := dirty
+	dirty = row_t > 0 or not dive.is_empty()
 	var bb := stack_b
+	var was_n := bb.n
 	bb.n = 0
 	var hide := {}
 	if not dive.is_empty():
@@ -1237,24 +1280,8 @@ func _stack(dt: float) -> void:
 		if g != last_grid:
 			field.fill(g)
 			last_grid = g.duplicate()
-		var soft := bl.kind == Blast.SOFT
-		var sc := sqrt(clampf(1.0 - bl.t / bl.t_max, 0.0, 1.0)) if soft else 1.0
-		if vis.size() < bl.used:
-			vis.resize(bl.used)
-		var ease_ := 1.0 - exp(-dt * 24.0)
-		var cool := 0.0 if soft else exp(-bl.t * 8.5)          # white hot, and soon their own colours again
-		for b in bl.used:
-			if bl.state[b] == Blast.GONE:
-				continue
-			var x := bl.xf(b)
-			if soft:
-				x.basis = x.basis.scaled(Vector3.ONE * maxf(sc, 0.01))
-			elif bl.state[b] == Blast.LANDED and vis[b] is Transform3D:
-				# from where it touched down into its cell; and down as rows under it go
-				var was: Transform3D = vis[b]
-				x = Transform3D(Basis(was.basis.orthonormalized().get_rotation_quaternion().slerp(_square(was.basis), ease_)), was.origin.lerp(x.origin, ease_))
-			vis[b] = x
-			bb.add(x, bl.colors[b] - 1, 1.0, fmod(b * 0.377, 1.0), 0, minf(0.985, cool * lerpf(0.4, 1.0, flash_m) * (heats[b] if b < heats.size() else 0.0)))
+		_flying(bb, bl, dt, first)
+		return
 	else:
 		# rows above a clear hang for a moment, then fall
 		var fall := PackedFloat32Array()
@@ -1263,6 +1290,15 @@ func _stack(dt: float) -> void:
 			fall = row_off.duplicate()
 			for r in fall.size():
 				fall[r] *= f
+		if row_t > 0 and way != Joins.FUSE and fell and g == last_grid and dive.is_empty() and morph_from < 0 and was_n > 0:
+			bb.n = was_n
+			if bb.fall(fall):
+				if moving:
+					bb.again(joins)
+				bb.flush()
+				return
+			bb.n = 0
+		fell = row_t > 0 and dive.is_empty()
 		joins.sync(g)
 		bb.grid(g, Vector3.ZERO, 1.0, fall, hide, field, joins, Joins.CELLS if cracked else way)
 		if changed:
@@ -1270,6 +1306,58 @@ func _stack(dt: float) -> void:
 			_heights(g)
 	bb.flush(morph_from >= 0)
 
+
+const NOWHERE := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+var fell := false                   # ... had rows coming down
+var flew := false                   # the last frame's stack was a blast's
+var air_n := -1                     # blocks of the throw that have their place in the array
+
+## A blast's blocks, each in its own place in the array till it is over: what they are is written once (and
+## while they are hot), where they are every frame, a call a block.
+func _flying(bb: BlockBuf, bl: Blast, dt: float, first: bool) -> void:
+	var soft := bl.kind == Blast.SOFT
+	var sc := sqrt(clampf(1.0 - bl.t / bl.t_max, 0.0, 1.0)) if soft else 1.0
+	if vis.size() < bl.used:
+		vis.resize(bl.used)
+	var ease_ := 1.0 - exp(-dt * 24.0)
+	var cool := 0.0 if soft else exp(-bl.t * 8.5) * lerpf(0.4, 1.0, flash_m)          # white hot, and soon their own colours again
+	var from := bb.n                                       # (those a smash is on its way to come first)
+	var both := morph_from >= 0
+	first = first or both or from > 0 or air_n != bl.used
+	if first:
+		for b in bl.used:
+			bb.add(NOWHERE, bl.colors[b] - 1, 1.0, fmod(b * 0.377, 1.0))
+		air_n = bl.used if from == 0 and not both else -1
+		bb.flush(both)
+	var hot := cool > 0.004 or first or air_hot
+	air_hot = cool > 0.004
+	var rs := RenderingServer
+	var m := bb.mm.get_rid()
+	var tw := bb.twin.get_rid() if both else RID()
+	for b in bl.used:
+		if from + b >= bb.cap:
+			break
+		var x := NOWHERE
+		if bl.state[b] != Blast.GONE:
+			x = bl.xf(b)
+			if soft:
+				x.basis = x.basis.scaled(Vector3.ONE * maxf(sc, 0.01))
+			elif bl.state[b] == Blast.LANDED and vis[b] is Transform3D:
+				# from where it touched down into its cell; and down as rows under it go
+				var was: Transform3D = vis[b]
+				x = Transform3D(Basis(was.basis.orthonormalized().get_rotation_quaternion().slerp(_square(was.basis), ease_)), was.origin.lerp(x.origin, ease_))
+			vis[b] = x
+		rs.multimesh_instance_set_transform(m, from + b, x)
+		if both:
+			rs.multimesh_instance_set_transform(tw, from + b, x)
+		if hot:
+			var c := Color((bl.colors[b] - 1) * 4.0 + 1.0, 0.0, minf(0.985, cool * (heats[b] if b < heats.size() else 0.0)), fmod(b * 0.377, 1.0) * 0.98)
+			rs.multimesh_instance_set_custom_data(m, from + b, c)
+			if both:
+				rs.multimesh_instance_set_custom_data(tw, from + b, c)
+
+
+var air_hot := false
 
 static func _square(b: Basis) -> Quaternion:
 	# the nearest orientation square to the axes (a cube looks the same in all of them)
@@ -1369,6 +1457,10 @@ func _charge_end(dt: float) -> void:
 	charge_on = charge_on + dt if charge_n > 0 else 0.0
 
 
+var minis_were := []
+var guide_was := Vector4.ZERO
+var guide_theme := -1
+
 func _piece(dt: float, playing: bool) -> void:
 	var g := ses.game
 	piece_b.n = 0
@@ -1430,13 +1522,20 @@ func _piece(dt: float, playing: bool) -> void:
 				_cells(ghost_b, g.cur, g.rot, Vector3(g.px + 0.5 - 5.0, fy + 0.5, 0), 1.0)
 			if grab_k > 0.05:
 				halo(ghost_b, g.cur, g.rot, Vector3(pvis.x + 0.5 - 5.0, pvis.y + 0.5, 0.05), grab_k)
-	if back_mat:
+	if back_mat and (guide != guide_was or theme != guide_theme):
+		guide_was = guide
+		guide_theme = theme
 		back_mat.set_shader_parameter("guide", guide)
 	if not dive.is_empty():
 		_cells(piece_b, dive.type, dive.rot, Vector3(dive.x + 0.5 - 5.0, dive.y + 0.5, 0), 1.0)
 	piece_b.flush(morph_from >= 0)
 	ghost_b.flush()
 	var bb := mini_b
+	# they only sway a little: every other frame will do, but when they change
+	var minis := [g.hold, g.hold_used, ses.bank, g.pieces, g.cur, portrait, menu_k, theme, morph_from]
+	if minis == minis_were and not ses.bank and Engine.get_process_frames() % 2 and bb.n > 0:
+		return
+	minis_were = minis
 	bb.n = 0
 	if portrait:
 		var hp: Vector3 = Plates.TALL[0][0]
@@ -1956,6 +2055,7 @@ func _on_blast(kind: int, chain: int, centre: Vector2) -> void:
 	if table_draw == null:
 		joins.scatter()
 	vis = []
+	air_n = -1
 	heats = PackedFloat32Array()                      # the nearer the blast, the hotter it starts
 	if table_draw == null:
 		for b in ses.blast.used:
@@ -2051,6 +2151,7 @@ func _on_end(win: bool) -> void:
 func reset_fx() -> void:
 	dive = {}
 	vis = []
+	air_n = -1
 	gone = []
 	sway_a = Vector3.ZERO
 	sway_v = Vector3.ZERO
@@ -2161,23 +2262,37 @@ func _gone_draw(dt: float) -> void:
 			gone_b.flush()
 		return
 	var T: float = (tdata.get("die_t", Clears.of(theme).b.z))
-	gone_b.n = 0
 	var left := 0
 	for q: Array in gone:
+		if gone_now - q[3] < T:
+			gone[left] = q
+			left += 1
+	var same: bool = left == gone.size() and left > 0 and gone_b.n == left and is_same(gone_kept, gone[0])
+	gone.resize(left)
+	if left == 0:
+		gone_now = 0.0
+		gone_b.n = 0
+		gone_b.flush()
+		return
+	gone_kept = gone[0]
+	if not same:
+		gone_b.n = 0
+		for q: Array in gone:
+			gone_b.add(Transform3D(Basis(), q[0]), q[1], 1.0, q[2])
+	var o := 14
+	for q: Array in gone:                      # (while they are the same ones only how far each has come is written)
+		if o >= gone_b.cap * BlockBuf.S:
+			break
 		var k: float = (gone_now - q[3]) / T
-		if k >= 1.0:
-			continue
-		gone[left] = q
-		left += 1
 		var h := 0
 		if q[4] > 0:
 			h = int(q[4] * (clampf((gone_now - q[5]) / maxf(q[3] - q[5], 0.01), 0.0, 1.0) if k <= 0.0 else exp(-k * 3.0)) + 0.5)
-		gone_b.add(Transform3D(Basis(), q[0]), q[1], 1.0, q[2], 0, h + clampf(k, 0.0, 0.985))
-	gone.resize(left)
-	if gone.is_empty():
-		gone_now = 0.0
+		gone_b.buf[o] = h + clampf(k, 0.0, 0.985)
+		o += BlockBuf.S
 	gone_b.flush()
 
+
+var gone_kept: Variant = null
 
 ## The pass over everything (the shock wave, the flash, the split colours): only while there is one of them.
 func _post_step() -> void:
@@ -2218,6 +2333,16 @@ func _boom(at: Vector3, k: float, c: Color, room := true) -> void:
 		boom_r = 0.0
 
 
+var globals := {}
+var burnt := []
+
+## A number for every shader, handed over when it is another one.
+func _global(n: StringName, v: Vector4) -> void:
+	if globals.get(n) != v:
+		globals[n] = v
+		RenderingServer.global_shader_parameter_set(n, v)
+
+
 func _lights(dt: float) -> void:
 	boom_e *= exp(-dt * 3.4)
 	boom_room *= exp(-dt * 2.7)
@@ -2232,26 +2357,33 @@ func _lights(dt: float) -> void:
 		gust = gust * exp(-dt * 3.4) if gust > 0.01 else 0.0
 		RenderingServer.global_shader_parameter_set("gust", Vector4(gust, gust_at.x, gust_at.y, 0.0))
 	World.hush = move_toward(World.hush, 1.0 if boom_in > 0.0 else 0.0, dt * (22.0 if boom_in > 0.0 else 9.0))
-	var rs := RenderingServer
 	var e := boom_e if boom_e > 0.004 else 0.0
-	rs.global_shader_parameter_set("boom_at", Vector4(boom_w.x, boom_w.y, boom_w.z + 4.5, e))
+	_global("boom_at", Vector4(boom_w.x, boom_w.y, boom_w.z + 4.5, e))
 	# its first light is the fire's colour; then it is only light, so that what it falls on has its own colours
 	var bw := boom_c4.get_luminance() * 1.15 + 0.10
 	var bc := boom_c4.lerp(Color(bw * 1.04, bw, bw * 0.94), smoothstep(0.04, 0.26, World.boom_t))
-	rs.global_shader_parameter_set("boom_col", Vector4(bc.r, bc.g, bc.b, 1.0))
-	var s := _screen(boom_w)
-	rs.global_shader_parameter_set("boom_uv", Vector4(s.x, s.y, boom_r, (boom_room if boom_room > 0.004 else 0.0) * lerpf(0.35, 1.0, flash_m)))
+	_global("boom_col", Vector4(bc.r, bc.g, bc.b, 1.0))
+	var s := _screen(boom_w) if boom_room > 0.004 else Vector2.ZERO
+	_global("boom_uv", Vector4.ZERO if boom_room <= 0.004 else Vector4(s.x, s.y, boom_r, (boom_room if boom_room > 0.004 else 0.0) * lerpf(0.35, 1.0, flash_m)))
 	var c := pal[clampi(ses.game.cur, 0, 6)] if ses.game.cur >= 0 else Color.BLACK
 	var glow := piece_glow if table_draw == null else 0.0
 	glow *= 1.0 + 0.8 * squash
-	rs.global_shader_parameter_set("piece_at", Vector4(World.piece_x, World.piece_y - 0.2, glow * tdata.get("piece_light", 0.55), World.piece_y - 0.5))
-	rs.global_shader_parameter_set("piece_col", Vector4(c.r, c.g, c.b, 1.0))
+	_global("piece_at", Vector4(World.piece_x, World.piece_y - 0.2, glow * tdata.get("piece_light", 0.55), World.piece_y - 0.5))
+	_global("piece_col", Vector4(c.r, c.g, c.b, 1.0))
 	World.piece_col = c
-	rs.global_shader_parameter_set("mood", Vector4(World.danger, World.level, World.hush, World.clear))
+	_global("mood", Vector4(World.danger, World.level, World.hush, World.clear))
 	# the burn on the wall goes as the pieces come
 	scorch_k = lerpf(scorch_k, scorch_to, 1.0 - exp(-dt * 2.0))
 	scorch_hot *= exp(-dt * 1.3)
 	if back_mat and table_draw == null:
+		var burn := [back_mat, scorch_c, scorch_k, scorch_kind, scorch_hot]
+		if scorch_k < 0.002 and scorch_to == 0.0:
+			burn[1] = Vector3.ZERO
+			burn[2] = 0.0
+			burn[4] = 0.0
+		if burn == burnt:
+			return
+		burnt = burn
 		back_mat.set_shader_parameter("scorch", Vector4(scorch_c.x + 5.0, scorch_c.y, scorch_c.z, scorch_k if scorch_kind == 0 else 0.0))
 		back_mat.set_shader_parameter("scorch2", Vector4(scorch_c.x + 5.0, scorch_c.y + 5.0, 0.0, scorch_k if scorch_kind == 1 else 0.0))
 		back_mat.set_shader_parameter("glow_hot", scorch_hot)

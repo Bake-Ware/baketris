@@ -219,10 +219,11 @@ func put(g: PackedByteArray, ids_: PackedInt32Array) -> void:
 		serial = maxi(serial, i)
 
 
-## Time goes by. True while something still moves.
-func step(dt: float) -> bool:
-	var was := fuse_t < FUSE_T or cut_t < COOL_T
+## Time goes by. True while something still moves in a stack joined that way: then only how far it has come is
+## to be written again (BlockBuf.again).
+func step(dt: float, way: int) -> bool:
+	var was := (way == FUSE and fuse_t < FUSE_T) or (way == PIECE and cut_t < COOL_T)
 	now += dt
 	fuse_t += dt
 	cut_t += dt
-	return was or (ember > 0.0 and fresh_at + ember > now)
+	return was or (way == FUSE and ember > 0.0 and fresh_at + ember > now)

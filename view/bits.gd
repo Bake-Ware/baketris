@@ -21,6 +21,7 @@ func _init(amount_: int) -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	custom_aabb = AABB(Vector3(-300, -300, -60), Vector3(600, 600, 120))
+	multimesh.custom_aabb = custom_aabb              # (or the engine goes through them all, each time one is thrown)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_amount(amount_)
 
@@ -70,7 +71,7 @@ func clear() -> void:
 
 func tick(dt: float) -> void:
 	now += dt
-	if material_override:
+	if material_override and (fresh or top > 0):
 		(material_override as ShaderMaterial).set_shader_parameter("now", now)
 	if fresh:
 		fresh = false

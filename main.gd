@@ -104,6 +104,7 @@ func _ready() -> void:
 	add_child(ses)
 	view = BoardView.new()
 	add_child(view)
+	view.cold = cold.duplicate()
 	multi = Multi.new()
 	multi.main = self
 	add_child(multi)
@@ -1042,12 +1043,19 @@ func measures() -> bool:
 
 
 ## RENDER SCALE AUTO (AutoScale). A desktop has it too, from the full size down, for a GPU that cannot.
+var hz_t := 0.0
+var screen_hz := 60.0
+
 func _auto_scale(dt: float) -> void:
 	if not measures() or not scale_auto():
 		return
 	if state != PLAY and not (state == MULTI and multi.state == Multi.PLAY):
 		return
-	var hz := float(Engine.max_fps) if Engine.max_fps > 0 else maxf(DisplayServer.screen_get_refresh_rate(), 60.0)
+	hz_t -= dt
+	if hz_t <= 0.0:                                      # (asking the screen is dear: a third of a millisecond on X11)
+		hz_t = 3.0
+		screen_hz = maxf(DisplayServer.screen_get_refresh_rate(), 60.0)
+	var hz := float(Engine.max_fps) if Engine.max_fps > 0 else screen_hz
 	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(view.vp.get_viewport_rid())
 	if auto.frame(dt, g, 1000.0 / clampf(hz, 30.0, 90.0 if not phone() else 240.0)):
 		if phone():
