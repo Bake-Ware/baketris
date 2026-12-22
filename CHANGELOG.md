@@ -23,6 +23,9 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
 - By touch, the settings have their own BACK and MORE SETTINGS buttons, the first start's SKIP is out of the menu's way, and
   the start picture fills an upright screen.
 - The camera leans with the piece, the stack and (on a phone) the hand: CAMERA TILT turns the phone's part off.
+- **ZEN keeps its best score.** ZEN never ends, so its best was never written down. It is now taken while you play and
+  whenever you leave. BAKETRIS and MARATHON keep a best you reached in a game you leave half way, too.
+- New icon and box art, with the new blocks.
 - New settings: REDUCE FLASHES, and BENCHMARK, a run of about a minute through several themes whose result stays on the
   screen (and in `benchmark.txt` in the game's user folder). RENDER SCALE's AUTO works in finer steps.
 - The game could stand still for good when two themes were being made ready at once; fixed.

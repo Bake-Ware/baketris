@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await cycling()
 	await morphs()
 	await soak()
+	await kept()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.settings.path))
 	quit(TestLib.done("game"))
 
@@ -862,3 +863,90 @@ func soak() -> void:
 		else:
 			main.go_menu()
 		await frames(3)
+
+
+func on_disk() -> Array:
+	var f := Settings.new()
+	f.path = main.settings.path
+	f.load_file()
+	return f.bests
+
+## Scores are kept as they are reached: ZEN never ends, and an app is killed without a goodbye. The
+## menus' demo (ZEN as well), the lobby and the benchmark never count.
+func kept() -> void:
+	const Z := Rules.ZEN
+	var s: Settings = main.settings
+	s.bests = [0, 0, 0, 0, 0]
+	s.save()
+	# the demo: a minute of it, a score, and every way out of it
+	main.go_menu()
+	main.ses.game.score = 99999
+	await frames(60 * 25)
+	TestLib.ok(not main.own_game and main.ses.game.mode == Z and main.ses.game.score >= 99999, "the demo is a ZEN game with a score")
+	main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.open_settings(main.MENU)
+	main.back()
+	await play(Z)
+	TestLib.eq([s.bests, on_disk()], [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], "the demo's score is nobody's best")
+	# while it is played: within KEEP_EVERY, and no write without a new best
+	main.ses.game.score = 5000
+	await frames(int(60 * main.KEEP_EVERY) + 30)
+	TestLib.ok(on_disk()[Z] >= 5000, "ZEN: kept while it is played (%d)" % on_disk()[Z])
+	TestLib.eq(main.best_of(Z), 0, "the best to beat stays the one it began with")
+	main.ses.game.score = 0
+	s.bests[Z] = 900000
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(s.path))
+	await frames(int(60 * main.KEEP_EVERY) + 30)
+	TestLib.ok(not FileAccess.file_exists(s.path), "no write without a new best")
+	s.bests[Z] = 0
+	# every way out
+	for how: String in ["pause", "focus", "app", "restart", "menu", "table", "quit"]:
+		s.bests[Z] = 0
+		s.save()
+		await play(Z)
+		main.ses.game.score = 7000
+		match how:
+			"pause": main.pause_game()
+			"focus": main.pause_game() if OS.get_cmdline_user_args().has("--nofocus") else main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			"app": main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			"restart": main.start_game(Z)
+			"menu": main.go_menu()
+			"table": main.start_multi(Multi.M_VERSUS)
+			"quit": main.leave_game()                       # (what quit_game does first)
+		TestLib.eq(on_disk()[Z], 7000, "ZEN's best is on the disk after: " + how)
+		await frames(3)
+		main._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		main.go_menu()
+		await frames(2)
+	TestLib.eq(s.bests[Z], 7000, "and shown on the menu, as the others' are")
+	# the others, left half way: a score counts, a time does not
+	for m: int in [Rules.BAKETRIS, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA]:
+		s.bests[m] = 0
+		await play(m)
+		main.ses.game.score = 3000
+		main.go_menu()
+		TestLib.eq(on_disk()[m], 3000 if m in [Rules.BAKETRIS, Rules.MARATHON] else 0, "%s left half way" % Rules.MODE_NAMES[m])
+	# a new best that was kept on the way is still one at the end
+	await play(Rules.BAKETRIS)
+	main.ses.game.score = 4000
+	main.pause_game()
+	main.resume_game()
+	await frames(40)
+	main._on_end(false)
+	TestLib.ok(main.new_best and on_disk()[Rules.BAKETRIS] >= 4000, "GAME OVER says NEW BEST")
+	main.go_menu()
+	await play(Rules.BAKETRIS)
+	main.ses.game.score = 100
+	main._on_end(false)
+	TestLib.ok(not main.new_best and s.bests[Rules.BAKETRIS] >= 4000, "and not for less")
+	main.go_menu()
+	# what the write takes
+	var worst := 0
+	var all := 0
+	for k in 50:
+		var t0 := Time.get_ticks_usec()
+		s.save()
+		var us := Time.get_ticks_usec() - t0
+		worst = maxi(worst, us)
+		all += us
+	print("a write of the settings: %.2f ms on average, %.2f at worst" % [all / 50000.0, worst / 1000.0])

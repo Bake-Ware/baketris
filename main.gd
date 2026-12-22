@@ -63,6 +63,9 @@ var over_t := 0.0
 var story := PackedByteArray()      # the game that is played: how high the stack was after each piece
 var story_at := {}                 # ... and which of them did something: 1 four rows, 2 a blast, 3 a smash
 var new_best := false
+var own_game := false              # the game in the well is the player's: not the menus' demo (ZEN too), a table's, the benchmark's
+var best_was := 0                  # the best when it began: the one to beat, on the screen till it ends
+var keep_t := 0.0
 var test_call := -1
 var joy_x := 0
 var joy_y := 0
@@ -333,6 +336,7 @@ func _on_time() -> bool:
 
 # -- states ----------------------------------------------------------------------------------
 func go_menu() -> void:
+	leave_game()
 	if multi.table:
 		multi.leave()
 	state = MENU
@@ -512,6 +516,7 @@ func start_game(m: int) -> void:
 	if multi_mode(m):
 		start_multi(m)
 		return
+	leave_game()
 	mode = m
 	demo = false
 	next_theme = -1
@@ -548,14 +553,38 @@ func start_game(m: int) -> void:
 	audio.said_at.clear()
 	ui.fade = maxf(ui.fade, 0.45)                        # from the demo to a fresh board: a quick dip
 	ses.start(m, int(Time.get_unix_time_from_system() * 1000000.0))
+	own_game = true
+	best_was = settings.bests[m]
+	keep_t = 0.0
 	view.reset_fx()
 	ui.clear()
 	_start_music()
 	audio.play("tick", 0.6)
 
 
+## A score is kept when it is reached, not only when the game ends: ZEN never does, and a killed app or a flat
+## battery says no goodbye. In play every KEEP_EVERY seconds (_process), and at every pause and leaving. A SPRINT's
+## and an ULTRA's count only finished.
+const KEEP_EVERY := 20.0
+
+func keep_score() -> bool:
+	keep_t = 0.0
+	return own_game and ses.game.mode in [Rules.ZEN, Rules.BAKETRIS, Rules.MARATHON] and settings.take(ses.game.mode, ses.game.score, ses.game.time_ms, false)
+
+
+func leave_game() -> void:
+	keep_score()
+	own_game = false
+
+
+## The best a game of that mode is played against (the one it began with: what it has kept itself since is its own).
+func best_of(m: int) -> int:
+	return best_was if own_game and m == ses.game.mode else settings.bests[m] if m < settings.bests.size() else 0
+
+
 ## A table: the players from the join screen (the first player and a CPU if it was skipped).
 func start_multi(m: int) -> void:
+	leave_game()
 	mode = m
 	demo = false
 	next_theme = -1
@@ -600,6 +629,7 @@ func pause_game() -> void:
 	state = PAUSE
 	sel = 0
 	ses.running = false
+	keep_score()
 	touch.clear()
 	ses.clear_inputs()
 	_clear_axes()
@@ -650,6 +680,7 @@ func quit_game() -> void:
 	if quitting:
 		return
 	quitting = true
+	leave_game()
 	settings.save()
 	audio.stop_all()
 	for k in 4:
@@ -682,6 +713,9 @@ func _process(delta: float) -> void:
 			ses.tick(ms)
 			audio.want_layers = ses.heat
 			_watch(dt)
+			keep_t += dt
+			if keep_t >= KEEP_EVERY:
+				keep_score()
 		OVER:
 			over_t += dt
 		MULTI:
@@ -956,7 +990,8 @@ func _on_end(win: bool) -> void:
 	_clear_axes()
 	audio.stop_music()
 	settings.save()
-	new_best = settings.take(mode, ses.game.score, ses.game.time_ms, win)
+	new_best = settings.take(mode, ses.game.score, ses.game.time_ms, win) or (mode != Rules.SPRINT and ses.game.score > best_was)
+	own_game = false
 	audio.play("win" if win else "over", 1.0)
 	audio.say("newbest" if new_best else "finished" if win else "over")
 	buzz(2 if win else 4)

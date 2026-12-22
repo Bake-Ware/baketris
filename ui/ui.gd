@@ -138,9 +138,9 @@ func tick(dt: float) -> void:
 		_wall_move(dt)
 	score_v = lerpf(score_v, main.ses.game.score, 1.0 - exp(-dt * 14.0))
 	var gm: Rules = main.ses.game
-	World.best = main.settings.bests[gm.mode] if gm.mode < main.settings.bests.size() else 0
+	World.best = main.best_of(gm.mode)
 	World.best_text = ftime(World.best) if gm.mode == Rules.SPRINT else num(World.best)
-	main.view.best_shown = main.settings.bests[main.ses.game.mode] > 0 if main.ses.game.mode < main.settings.bests.size() else false
+	main.view.best_shown = World.best > 0
 	drawn_dt += dt
 	var at: Vector2 = main.view.on_screen(main.view.frame_c)
 	if _still() and drawn_dt < 0.025:
@@ -433,7 +433,7 @@ func _hud() -> void:
 			txt(name_, st.get_center().x, ey, int((26 + 4 * h) * pulse), BoardView.HEAT_COL[h], 1, HEAVY, 8)
 		if main.ses.armed():
 			_armed(st.get_center().x, ey - 8.0, 208.0)
-	var b: int = s.bests[g.mode]
+	var b: int = main.best_of(g.mode)
 	if b and br.size.x > 0:
 		_label("BEST", br.get_center().x, br.position.y + br.size.y * 0.36, 17, 1)
 		var bs := ftime(b) if g.mode == Rules.SPRINT else num(b)
