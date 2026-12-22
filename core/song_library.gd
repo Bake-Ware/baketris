@@ -16,13 +16,30 @@ static var songs: Array = []             # {t title, c composer, y year, i instr
 static var shelves: Array = []           # [name, [song numbers]]
 static var licences := {}                # code -> [name, link]
 static var words: PackedStringArray = []         # what each is found by
+static var names: PackedStringArray = []         # their titles, plain
 static var made := ""
 static var ready := false
+static var task := -1
+const TEXTS := ["t", "c", "y", "i", "s", "l", "u", "a", "f"]
+const NONE := {"t": "", "c": "", "y": "", "i": "", "s": "", "l": "", "u": "", "a": "", "f": "", "n": 0, "b": 0}
+static var apart: RegEx
+
+
+## Beside the game, as it starts: a tenth of a second here, half of one on a phone. (A browser has no threads: there it is read as it is opened.)
+static func begin() -> void:
+	if not ready and task < 0 and not OS.has_feature("web"):
+		task = WorkerThreadPool.add_task(_load)
 
 
 static func load_all() -> void:
-	if ready:
-		return
+	if task >= 0:
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+	if not ready:
+		_load()
+
+
+static func _load() -> void:
 	ready = true
 	if OS.has_feature("web"):
 		var o := str(JavaScriptBridge.eval("location.origin", true))
@@ -46,16 +63,23 @@ static func parse(s: String) -> Variant:
 		if d.licences[k] is Array and d.licences[k].size() >= 2:
 			o.licences[k] = [str(d.licences[k][0]).left(60), str(d.licences[k][1]).left(200)]
 	for e: Variant in d.songs:
-		var c := {"t": "?", "c": "", "y": "", "i": "", "s": "", "l": "", "u": "", "a": "", "f": "", "n": 0, "b": 0}
-		if e is Dictionary:
-			for k: String in c:
-				if c[k] is String:
-					c[k] = str(e.get(k, c[k])).left(200)
-				elif e.get(k) is float or e.get(k) is int:
-					c[k] = clampi(int(e[k]), 0, 1 << 24)
-			if not is_file(c.f) or not o.licences.has(c.l):
-				c.f = ""
-		o.songs.append(c)                             # (one that is not good keeps its number, and is not shown)
+		if not e is Dictionary:
+			o.songs.append(NONE)                      # (one that is not good keeps its number, and is not shown)
+			continue
+		var c: Dictionary = e
+		for k: String in TEXTS:
+			var v: Variant = c.get(k)
+			if v is String:
+				if v.length() > 200:
+					c[k] = v.left(200)
+			else:
+				c[k] = ""
+		for k: String in ["n", "b"]:
+			var v: Variant = c.get(k)
+			c[k] = clampi(int(v), 0, 1 << 24) if v is float or v is int else 0
+		if not is_file(c.f) or not o.licences.has(c.l):
+			c.f = ""
+		o.songs.append(c)
 	for h: Variant in d.shelves:
 		if h is Array and h.size() == 2 and h[1] is Array:
 			o.shelves.append([str(h[0]).left(24).to_upper(), (h[1] as Array).filter(func(v: Variant) -> bool: return (v is float or v is int) and int(v) >= 0 and int(v) < o.songs.size() and o.songs[int(v)].f != "").map(func(v: Variant) -> int: return int(v))])
@@ -71,13 +95,21 @@ static func use(d: Dictionary) -> void:
 	shelves = d.shelves
 	licences = d.licences
 	made = d.made
-	words = PackedStringArray()
+	var w := PackedStringArray()
+	var t := PackedStringArray()
 	for e: Dictionary in songs:
-		var w := plain("%s %s %s %s" % [e.t, e.c, e.s, e.i])
-		for x in w.split(" "):                        # (a menuet is a minuet too)
-			if ALSO.has(x):
-				w += " " + ALSO[x]
-		words.append(" " + w)
+		t.append(e.t)
+		w.append("%s %s %s %s" % [e.t, e.c, e.s, e.i])
+	names = _plain_all(t)
+	var all := "\n".join(_plain_all(w))
+	for x: String in ALSO:                               # (a menuet is a minuet too)
+		all = all.replace(" %s " % x, " %s %s " % [x, ALSO[x]])
+	words = all.split("\n")
+
+
+## Many at once, each as " its words ": in one piece, as the letters one by one are slow on a phone.
+static func _plain_all(a: PackedStringArray) -> PackedStringArray:
+	return (" " + _plain("\n".join(a)).replace("\n", " \n ") + " ").split("\n")
 
 
 ## A newer list has come: kept if it is one.
@@ -107,19 +139,16 @@ const ALSO := {"menuet": "minuet", "menuett": "minuet", "minuetto": "minuet", "m
 	"inverno": "winter", "estate": "summer", "autunno": "autumn", "praeludium": "prelude", "fuga": "fugue", "sonate": "sonata", "etude": "study", "polonaise": "polonez", "noel": "christmas", "weihnacht": "christmas", "freude": "joy", "tanz": "dance", "danse": "dance", "turca": "turkish"}
 ## Letters and figures only, small, without accents; words apart by one space.
 static func plain(s: String) -> String:
-	var o := ""
-	var gap := false
-	for c in s.to_lower():
-		c = FOLD.get(c, c)
-		var u := c.unicode_at(0)
-		if (u >= 97 and u <= 122) or (u >= 48 and u <= 57) or u > 191:
-			if gap and o != "":
-				o += " "
-			gap = false
-			o += c
-		elif u != 39 and u != 0x2019:              # (don't is one word)
-			gap = true
-	return o
+	return _plain(s.replace("\n", " ")).strip_edges()
+
+
+static func _plain(s: String) -> String:
+	var o := s.to_lower().replace("'", "").replace("\u2019", "")       # (don't is one word)
+	for c: String in FOLD:
+		o = o.replace(c, FOLD[c])
+	if apart == null:
+		apart = RegEx.create_from_string("[^a-z0-9\\x{00c0}-\\x{1fff}\\x{2c00}-\\x{10ffff}\n]+")
+	return apart.sub(o, " ", true)
 
 
 ## The pieces with every word of `q` in them (a word may be its beginning only), the best first. No q: a shelf's.
@@ -129,21 +158,28 @@ static func find(q: String, shelf := 0) -> Array:
 	if p == "":
 		return shelves[shelf][1] if shelf >= 0 and shelf < shelves.size() else []
 	var parts := p.split(" ")
-	var got := []
+	var famous := {}
+	for i: int in shelves[0][1] if shelves else []:
+		famous[i] = true
+	var got := [[], [], [], [], [], [], [], []]           # its title begins so, has it, has the first word, the rest; the first shelf's before the others
+	var first := " " + parts[0]
+	var whole := " " + p
 	for i in songs.size():
-		if songs[i].f == "":
-			continue
 		var w := words[i]
+		if not w.contains(first) or songs[i].f == "":
+			continue
 		var all := true
-		for x in parts:
-			if not w.contains(" " + x):
+		for k in range(1, parts.size()):
+			if not w.contains(" " + parts[k]):
 				all = false
 				break
 		if all:
-			var t := " " + plain(songs[i].t)
-			got.append([0 if t.begins_with(" " + p) else 1 if t.contains(" " + p) else 2 if t.contains(" " + parts[0]) else 3, 0 if not shelves.is_empty() and shelves[0][1].has(i) else 1, i])
-	got.sort()
-	return got.map(func(a: Array) -> int: return a[2])
+			var t := names[i]
+			got[(0 if t.begins_with(whole) else 2 if t.contains(whole) else 4 if t.contains(first) else 6) + (0 if famous.has(i) else 1)].append(i)
+	var o := []
+	for g: Array in got:
+		o += g
+	return o
 
 
 ## A piece that came with the game (else nothing: it is to be fetched).

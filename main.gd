@@ -220,6 +220,7 @@ func _boot() -> void:
 		if audio.music.why:                              # (no player here: the game goes on without music, and says so once)
 			ui.tip(audio.music.why)
 		shelf.from_outside(OS.get_cmdline_args())
+		SongLibrary.begin()
 
 
 ## Puts a theme on now: at once, or the picture turning into it (quickly, under the wizard's
