@@ -1,0 +1,14 @@
+# millions of instructions a frame on the main thread, on average (tools/work.sh --store)
+GARAGE_full_play 4.02
+GARAGE_full_blast 7.12
+GARAGE_light_play 3.89
+GARAGE_light_blast 7.32
+OILS_full_play 3.74
+OILS_full_blast 6.55
+OILS_light_play 3.67
+OILS_light_blast 6.87
+DESERT_full_play 5.70
+DESERT_full_blast 8.80
+DESERT_light_play 5.44
+DESERT_light_blast 8.55
+GARAGE_8_wells_blast 24.35

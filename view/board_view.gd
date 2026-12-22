@@ -62,7 +62,7 @@ var warm_we: WorldEnvironment
 var warm_pass: TextureRect
 const WARM_LAYER := 1 << 19             # (Compatibility) what only gl_vp's camera sees
 const PARK_LAYER := 1 << 18             # and what nobody sees: waiting its turn to be drawn there
-const GL_A_FRAME := 2                   # drawn there a frame (each new program compiles as it is drawn)
+const GL_A_FRAME := 1                   # drawn there a frame (each new program compiles as it is drawn)
 var gl_vp: SubViewport                  # Compatibility: a theme drawn once for real while it warms, small and unseen,
 var gl_cam: Camera3D                    # so its programs are compiled then and not as it first shows
 var time := 0.0
@@ -664,6 +664,9 @@ func _pump(dt: float) -> void:
 				break
 			WARMING:
 				b.frames += 1
+				if not warm_pass.visible:                  # (a browser: the sky in one frame, its pass in the next, then thing by thing)
+					warm_pass.visible = true
+					break
 				if gl_vp and _gl_more(b):
 					b.frames = 0
 				if b.frames >= 4:
@@ -694,7 +697,7 @@ func _warm_up(b: Dictionary) -> void:
 	warm_vp.msaa_3d = vp.msaa_3d                 # (its pipelines are made for these)
 	warm_we.environment = b.data.env
 	warm_pass.material = b.data.pass if b.data.get("pass") else b.plain
-	warm_pass.visible = true
+	warm_pass.visible = not paced
 	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		_gl_warm(b, true)
@@ -748,7 +751,6 @@ func _gl_warm(b: Dictionary, on: bool) -> void:
 		gl_cam.near = cam.near
 		gl_cam.far = cam.far
 		gl_cam.environment = b.data.env              # its own fog and sky: the programs it will use
-		_gl_more(b)
 	elif gl_cam:
 		gl_cam.environment = null
 

@@ -1236,7 +1236,7 @@ func count(key: String, s: String, x: float, y: float, sz: int, c: Color, align 
 					draw_string(f, Vector2(-dw * 0.5, sz * 0.35), o if k < 0.5 else ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
 					draw_set_transform_matrix(xf)
 				Plates.STONE:
-					txt(ch, mid, y, sz, Color(ink.lerp(Color.WHITE, 0.6 * (1.0 - k)), k), 1)
+					txt(ch, mid, y, sz, Color(ink.lerp(Color.WHITE, 0.25 * (1.0 - k)), 0.5 + 0.5 * k), 1)
 				Plates.SOFT:
 					var b := 1.0 + 0.38 * exp(-k * 4.0) * cos(k * 11.0)
 					draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(2.0 - b, b), 0.0, Vector2(mid, y)))
@@ -1244,7 +1244,7 @@ func count(key: String, s: String, x: float, y: float, sz: int, c: Color, align 
 					draw_set_transform_matrix(xf)
 				Plates.CHALK:
 					txt(o, mid + sz * 0.1 * k, y, sz, Color(ink, 0.35 * (1.0 - k)), 1)
-					txt(ch, mid, y, sz, Color(ink, k), 1)
+					txt(ch, mid, y, sz, Color(ink, 0.35 + 0.65 * k), 1)
 				_:
 					plate_txt(ch, mid, y, int(sz * (1.0 + 0.30 * (1.0 - e))), col("accent").lerp(ink, k), 1)
 

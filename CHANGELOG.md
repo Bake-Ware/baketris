@@ -26,7 +26,9 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
 - The game could stand still for good when two themes were being made ready at once; fixed.
 - **In a browser** the colours are now those of the downloads: they were darker and redder than meant, and VOXEL TUBE's
   blocks could not be seen at all.
-- Lighter to draw, in most themes by a good deal.
+- Lighter to draw, in most themes by a good deal, and no more work for the processor than before.
+- The first time a theme is ever shown on a machine it could stand still for up to two seconds while the graphics driver
+  got its shaders ready: the theme now comes a moment later, and the game does not stop.
 
 ## 1.8.1
 
