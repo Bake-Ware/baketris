@@ -299,19 +299,19 @@ func _themes_tick(dt: float) -> void:
 			set_theme_now(t, GENTLY)
 
 
-## A browser: a theme's own sounds and its style of the song that plays have been fetched (or
-## could not be: it goes on without them). Elsewhere always.
+## A browser: a theme's own sounds have been fetched (or could not be: it goes on without
+## them). Elsewhere always.
 func packs_in(t: int) -> bool:
-	return (Packs.here(Packs.theme_pack(t)) and (audio.song < 0 or Packs.here(Packs.music_pack(audio.song, t)))) or packs_failed(t)
+	return Packs.here(Packs.theme_pack(t)) or packs_failed(t)
 
 
 func packs_failed(t: int) -> bool:
-	return Packs.failed(Packs.theme_pack(t)) or (audio.song >= 0 and Packs.failed(Packs.music_pack(audio.song, t)))
+	return Packs.failed(Packs.theme_pack(t))
 
 
 ## Offline, the cycle goes on to one that is here instead.
 func _fetched_instead(t: int) -> int:
-	var all := cycle.themes().filter(func(k: int) -> bool: return k != theme_now and Packs.here(Packs.theme_pack(k)) and (audio.song < 0 or Packs.here(Packs.music_pack(audio.song, k))))
+	var all := cycle.themes().filter(func(k: int) -> bool: return k != theme_now and Packs.here(Packs.theme_pack(k)))
 	return t if all.is_empty() else all[randi() % all.size()]
 
 
@@ -467,11 +467,11 @@ func take_choice() -> void:
 func _preview_song() -> void:
 	if settings.song == Settings.MUSIC_OFF:
 		audio.stop_music()
-	elif settings.song < Songs.count():
+	elif Songs.has(settings.song):
 		if audio.song != settings.song or not audio.playing():
 			audio.start_song(settings.song)
 	elif not audio.playing():
-		audio.start_song(randi() % Songs.count())
+		audio.start_song(Songs.all().pick_random())
 
 
 func step_on() -> void:
@@ -617,7 +617,7 @@ func _start_music() -> void:
 	if settings.song == Settings.MUSIC_OFF:
 		audio.stop_music()
 		return
-	var i := randi() % Songs.count() if settings.song >= Settings.SHUFFLE else settings.song
+	var i: int = settings.song if Songs.has(settings.song) else Songs.all().pick_random()
 	audio.start_song(i)
 	audio.pause_music(true)
 	ui.toast("♪ " + Songs.title(i))
@@ -1841,7 +1841,7 @@ func adjust(d: int) -> void:
 				_preview_song()
 			else:
 				_start_music()
-				if s.song < Songs.count():
+				if Songs.has(s.song):
 					audio.pause_music(false)
 			return
 		"THEME CYCLE": _adjust_cycle("CHANGE", d)

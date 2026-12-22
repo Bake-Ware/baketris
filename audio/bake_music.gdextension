@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "bake_music_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://audio/lib/libbake_music.linux.x86_64.so"
+windows.x86_64 = "res://audio/lib/bake_music.windows.x86_64.dll"
+macos = "res://audio/lib/libbake_music.macos.dylib"
+android.arm64 = "res://audio/lib/libbake_music.android.arm64.so"
+android.x86_64 = "res://audio/lib/libbake_music.android.x86_64.so"
+ios = "res://audio/lib/libbake_music.ios.xcframework"

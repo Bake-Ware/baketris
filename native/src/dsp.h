@@ -60,6 +60,7 @@ typedef struct { float b0, b1, b2, a1, a2; } Biq;
 typedef struct { double z1, z2; } BiqS;
 int butter_design(Biq *q, float hz, int order, int high);       // answers how many sections (order 1..4)
 void biq_run(const Biq *q, BiqS *s, float *x, int n);
+void biq_run2(const Biq *q, BiqS *a, BiqS *b, float *restrict x, float *restrict y, int n);
 void shelf_design(Biq *q, float hz, float db);                  // a low shelf
 
 // -- drive: tanh with a bias, four times oversampled ---------------------------------------------------------

@@ -1,11 +1,11 @@
 class_name Packs
 extends Node
 ## The browser build's packs. Its first download (the core) has the code, the pictures, the common
-## sounds, the announcer and one song in one style; each theme's own sounds and each song in each
-## style are packs of their own (tools/make_packs.gd), fetched when the game first wants them and
-## kept in the browser's cache (web/shell.html: bkPacks). Elsewhere, and in a web export made without
-## them, everything is in the one pck and every pack is "here".
-##   theme_pack(t), music_pack(song, style): a pack's name
+## sounds, the announcer and the music (which is notes, and small); each theme's own sounds are a pack
+## of their own (tools/make_packs.gd), fetched when the game first wants them and kept in the
+## browser's cache (web/shell.html: bkPacks). Elsewhere, and in a web export made without them,
+## everything is in the one pck and every pack is "here".
+##   theme_pack(t): a pack's name
 ##   here(name): mounted (or in the core); want(name): fetch it if it is not
 ##   failed(name): it could not be fetched (offline, the server): the game goes on without it
 
@@ -46,10 +46,6 @@ static func setup() -> void:
 
 static func theme_pack(t: int) -> String:
 	return "t%d" % t
-
-
-static func music_pack(song: int, style: int) -> String:
-	return "m_%s_%s" % [Songs.STYLES[style], Songs.file(song)]
 
 
 static func here(n: String) -> bool:

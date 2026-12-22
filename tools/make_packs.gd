@@ -1,13 +1,11 @@
 extends SceneTree
-## Makes the browser build's packs (web/packs.gd): each theme's ten sounds, and each song in each
-## style (its four stems), each its own .pck named by what is in it; and the index the core carries
+## Makes the browser build's packs (web/packs.gd): each theme's ten sounds in a .pck named by
+## what is in it; and the index the core carries
 ## (res://web/packs.json), with the patterns the core's export leaves out.
 ##   godot --headless --path . -s tools/make_packs.gd -- OUTDIR
-## The core keeps the first theme's sounds and the first song in its style: a first game needs
-## nothing more.
+## The core keeps the first theme's sounds: a first game needs nothing more.
 
 const CORE_THEME := 0
-const CORE_SONG := 0
 
 
 func _initialize() -> void:
@@ -29,15 +27,6 @@ func _initialize() -> void:
 			files.append(AudioDirector.sfx_path(t, n))
 		excludes.append("assets/sfx/t%d_*" % t)
 		bad += _pack(out, Packs.theme_pack(t), files, packs)
-	for st in Songs.STYLES.size():
-		for s in Songs.count():
-			if st == CORE_THEME and s == CORE_SONG:
-				continue
-			var files := []
-			for k in Songs.STEMS.size():
-				files.append(Songs.path(s, st, k))
-			excludes.append("assets/music/%s/%s_*" % [Songs.STYLES[st], Songs.file(s)])
-			bad += _pack(out, Packs.music_pack(s, st), files, packs)
 	var f := FileAccess.open("res://web/packs.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"packs": packs}, "\t"))
 	f.close()

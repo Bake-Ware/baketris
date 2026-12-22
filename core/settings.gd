@@ -9,7 +9,7 @@ const SCALES := [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]     # RENDER SCALE's fixed steps 
 const RATES := [60, 90, 120]
 const SHUFFLE := 100               # a song setting past the songs: these (SHUFFLE no longer offered: a saved one is CYCLE)
 const CYCLE := 101
-const MUSIC_OFF := 102
+const MUSIC_OFF := 102             # (a player's own song: Songs.OWN and up; in the file as "own_song", which 1.9.0 passes over)
 
 var path := PATH
 var das := 150
@@ -59,12 +59,10 @@ static var RANGES := {"das": [40, 300], "arr_i": [0, 8], "sdf_i": [0, 4], "shake
 	"vol_master": [0, 10], "vol_music": [0, 10], "vol_sfx": [0, 10], "vol_voice": [1, 10], "call_take": [0, 2], "mp_rounds": [1, 9], "mp_reach": [0, 2], "mp_minutes": [1, 10], "drag_speed": [5, 20], "touch_tips": [0, 9], "screen": [0, 2], "graphics": [0, 1], "render_scale": [0, 6], "fps": [0, 2], "window": [0, 1]}
 
 static func song_choices() -> Array:
-	var a := range(Songs.count())
-	a.append_array([CYCLE, MUSIC_OFF])
-	return a
+	return Songs.all() + [CYCLE, MUSIC_OFF]
 
 static func song_label(i: int) -> String:
-	return {CYCLE: "CYCLE", SHUFFLE: "SHUFFLE", MUSIC_OFF: "OFF"}.get(i, Songs.title(i) if i < Songs.count() else "?")
+	return {CYCLE: "CYCLE", SHUFFLE: "SHUFFLE", MUSIC_OFF: "OFF"}.get(i, Songs.title(i) if Songs.has(i) else "?")
 
 func arr() -> int:
 	return ARRS[arr_i]
@@ -114,6 +112,9 @@ func load_file() -> void:
 		theme_shuffle = true
 	if song == SHUFFLE:
 		song = CYCLE
+	var mine: Variant = d.get("own_song")
+	if (mine is float or mine is int) and mine >= 0 and mine < 1e6 and Songs.has(Songs.OWN + int(mine)):
+		song = Songs.OWN + int(mine)
 	favs = []
 	if d.get("favs") is Array:
 		for v: Variant in d.favs:
@@ -129,6 +130,9 @@ func save() -> bool:
 	var d := {"ver": 5, "bests": bests, "favs": favs}
 	for k: String in KEYS:
 		d[k] = get(k)
+	if Songs.is_own(song):                                 # (1.9.0 and before read KOROBEINIKI)
+		d.song = 0
+		d.own_song = song - Songs.OWN
 	# a file written beside it and moved over it (a crash halfway leaves the old one); in a browser
 	# straight over it: the engine copies user:// to IndexedDB when a written file is closed, and a
 	# move after that would not be copied (nor last a reload)

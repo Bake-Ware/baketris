@@ -22,8 +22,17 @@ void white(float *x, int n, uint32_t seed) {
 }
 
 // -- FFT: a complex one of half the size (Stockham, radix 4 and one 2), split arrays ---------------------------
-struct Fft { int n, h; float *wr, *wi, *tr, *ti; float *a, *b, *c, *d; };
+struct Fft { int n, h; float *wr, *wi, *tr, *ti, *w1; float *a, *b, *c, *d; };
 static Fft *g_fft[24];
+typedef float V4 __attribute__((vector_size(16), aligned(4)));
+#define LD(p) (*(const V4 *)(p))
+#define ST(p, v) (*(V4 *)(p) = (v))
+#define SP(x) ((V4){x, x, x, x})
+#define REV(v) __builtin_shufflevector(v, v, 3, 2, 1, 0)
+static inline void st4x4(float *o, V4 a, V4 b, V4 c, V4 d) {      // four runs, taken in turns
+	V4 e = __builtin_shufflevector(a, b, 0, 4, 1, 5), f = __builtin_shufflevector(a, b, 2, 6, 3, 7), g = __builtin_shufflevector(c, d, 0, 4, 1, 5), h = __builtin_shufflevector(c, d, 2, 6, 3, 7);
+	ST(o, __builtin_shufflevector(e, g, 0, 1, 4, 5)); ST(o + 4, __builtin_shufflevector(e, g, 2, 3, 6, 7)); ST(o + 8, __builtin_shufflevector(f, h, 0, 1, 4, 5)); ST(o + 12, __builtin_shufflevector(f, h, 2, 3, 6, 7));
+}
 
 Fft *fft_get(int n) {
 	int l = 0; while ((1 << l) < n) l++;
@@ -34,14 +43,38 @@ Fft *fft_get(int n) {
 	f->a = malloc(sizeof(float) * h); f->b = malloc(sizeof(float) * h); f->c = malloc(sizeof(float) * h); f->d = malloc(sizeof(float) * h);
 	for (int i = 0; i < h; i++) { f->wr[i] = (float)cos(-TAU * i / h); f->wi[i] = (float)sin(-TAU * i / h); }
 	for (int i = 0; i <= h; i++) { f->tr[i] = (float)cos(-TAU * i / n); f->ti[i] = (float)sin(-TAU * i / n); }
+	int m = h / 4; f->w1 = malloc(sizeof(float) * (6 * m + 1)); for (int p = 0; p < m; p++) for (int k = 0; k < 3; k++) { f->w1[2 * k * m + p] = f->wr[(k + 1) * p]; f->w1[(2 * k + 1) * m + p] = f->wi[(k + 1) * p]; }       // the first round's, in order
 	return g_fft[l] = f;
 }
 
 static void cfft(Fft *f, float *restrict *pr, float *restrict *pi) {       // forward, in *pr/*pi; the answer's pointers put back there
 	float *xr = *pr, *xi = *pi, *yr = f->c, *yi = f->d;
 	int n = f->h, s = 1, N = f->h;
+#define FLY \
+	V4 t0r = ar + cr, t0i = ai + ci, t1r = ar - cr, t1i = ai - ci, t2r = br + dr, t2i = bi + di, t3r = bi - di, t3i = dr - br;      /* -i (b - d) */ \
+	V4 ur = t1r + t3r, ui = t1i + t3i, vr = t0r - t2r, vi = t0i - t2i, zr = t1r - t3r, zi = t1i - t3i; \
+	V4 o0r = t0r + t2r, o0i = t0i + t2i, o1r = ur * w1r - ui * w1i, o1i = ur * w1i + ui * w1r, o2r = vr * w2r - vi * w2i, o2i = vr * w2i + vi * w2r, o3r = zr * w3r - zi * w3i, o3i = zr * w3i + zi * w3r;
 	while (n > 1) {
-		if (n % 4 == 0 && n > 2) {
+		if (n >= 16 && n % 4 == 0 && s == 1) {               // the first round, four butterflies at once
+			int m = n / 4; const float *w = f->w1;
+			for (int p = 0; p < m; p += 4) {
+				V4 w1r = LD(w + p), w1i = LD(w + m + p), w2r = LD(w + 2 * m + p), w2i = LD(w + 3 * m + p), w3r = LD(w + 4 * m + p), w3i = LD(w + 5 * m + p);
+				V4 ar = LD(xr + p), ai = LD(xi + p), br = LD(xr + m + p), bi = LD(xi + m + p), cr = LD(xr + 2 * m + p), ci = LD(xi + 2 * m + p), dr = LD(xr + 3 * m + p), di = LD(xi + 3 * m + p); FLY
+				st4x4(yr + 4 * p, o0r, o1r, o2r, o3r); st4x4(yi + 4 * p, o0i, o1i, o2i, o3i);
+			}
+			n = m; s = 4;
+		} else if (n % 4 == 0 && s >= 4) {
+			int m = n / 4, sm = s * m;
+			for (int p = 0; p < m; p++) {
+				int w = p * s; V4 w1r = SP(f->wr[w]), w1i = SP(f->wi[w]), w2r = SP(f->wr[2 * w]), w2i = SP(f->wi[2 * w]), w3r = SP(f->wr[3 * w]), w3i = SP(f->wi[3 * w]);
+				const float *a = xr + w, *b = xi + w; float *y = yr + 4 * w, *z = yi + 4 * w;
+				for (int q = 0; q < s; q += 4) {
+					V4 ar = LD(a + q), ai = LD(b + q), br = LD(a + sm + q), bi = LD(b + sm + q), cr = LD(a + 2 * sm + q), ci = LD(b + 2 * sm + q), dr = LD(a + 3 * sm + q), di = LD(b + 3 * sm + q); FLY
+					ST(y + q, o0r); ST(y + s + q, o1r); ST(y + 2 * s + q, o2r); ST(y + 3 * s + q, o3r); ST(z + q, o0i); ST(z + s + q, o1i); ST(z + 2 * s + q, o2i); ST(z + 3 * s + q, o3i);
+				}
+			}
+			n = m; s *= 4;
+		} else if (n % 4 == 0 && n > 2) {
 			int m = n / 4;
 			for (int p = 0; p < m; p++) {
 				int w = p * s;
@@ -83,7 +116,12 @@ void fft_fwd(Fft *f, const float *x, float *re, float *im) {
 	for (int i = 0; i < h; i++) { zr[i] = x[2 * i]; zi[i] = x[2 * i + 1]; }
 	cfft(f, &zr, &zi);
 	re[0] = zr[0] + zi[0]; im[0] = 0; re[h] = zr[0] - zi[0]; im[h] = 0;
-	for (int k = 1; k < h; k++) {
+	int k0 = 1; const V4 H = SP(0.5f);
+	for (; k0 + 4 <= h; k0 += 4) {
+		V4 ar = LD(zr + k0), ai = LD(zi + k0), br = REV(LD(zr + h - k0 - 3)), bi = -REV(LD(zi + h - k0 - 3)), er = H * (ar + br), ei = H * (ai + bi), u = H * (ai - bi), v = -H * (ar - br), c = LD(f->tr + k0), d = LD(f->ti + k0);
+		ST(re + k0, er + u * c - v * d); ST(im + k0, ei + u * d + v * c);
+	}
+	for (int k = k0; k < h; k++) {
 		float ar = zr[k], ai = zi[k], br = zr[h - k], bi = -zi[h - k];
 		float er = 0.5f * (ar + br), ei = 0.5f * (ai + bi), or_ = 0.5f * (ai - bi), oi = -0.5f * (ar - br);
 		re[k] = er + or_ * f->tr[k] - oi * f->ti[k]; im[k] = ei + or_ * f->ti[k] + oi * f->tr[k];
@@ -92,7 +130,12 @@ void fft_fwd(Fft *f, const float *x, float *re, float *im) {
 
 void fft_inv(Fft *f, const float *re, const float *im, float *x) {
 	int h = f->h; float *zr = f->a, *zi = f->b; float g = 1.0f / f->n;
-	for (int k = 0; k < h; k++) {                 // (conjugated in and out: the forward one used backwards)
+	int k0 = 0; const V4 G = SP(g);
+	for (; k0 + 4 <= h; k0 += 4) {                // (conjugated in and out: the forward one used backwards)
+		V4 ar = LD(re + k0), ai = LD(im + k0), br = REV(LD(re + h - k0 - 3)), bi = -REV(LD(im + h - k0 - 3)), er = ar + br, ei = ai + bi, dr = ar - br, di = ai - bi, wr = LD(f->tr + k0), wi = -LD(f->ti + k0), u = dr * wr - di * wi, v = dr * wi + di * wr;
+		ST(zr + k0, (er - v) * G); ST(zi + k0, -(ei + u) * G);
+	}
+	for (int k = k0; k < h; k++) {
 		float ar = re[k], ai = im[k], br = re[h - k], bi = -im[h - k];
 		float er = ar + br, ei = ai + bi, dr = ar - br, di = ai - bi;
 		float wr = f->tr[k], wi = -f->ti[k];
@@ -177,6 +220,12 @@ void biq_run(const Biq *q, BiqS *s, float *x, int n) {
 	}
 	s->z1 = fabs(z1) < 1e-30 ? 0 : z1; s->z2 = fabs(z2) < 1e-30 ? 0 : z2;
 }
+typedef double D2 __attribute__((vector_size(16)));
+void biq_run2(const Biq *q, BiqS *a, BiqS *b, float *restrict x, float *restrict y, int n) {      // the same for two at once
+	D2 z1 = {a->z1, b->z1}, z2 = {a->z2, b->z2}, b0 = {q->b0, q->b0}, b1 = {q->b1, q->b1}, b2 = {q->b2, q->b2}, a1 = {q->a1, q->a1}, a2 = {q->a2, q->a2};
+	for (int i = 0; i < n; i++) { D2 in = {x[i], y[i]}, o = b0 * in + z1; z1 = b1 * in - a1 * o + z2; z2 = b2 * in - a2 * o; x[i] = (float)o[0]; y[i] = (float)o[1]; }
+	a->z1 = fabs(z1[0]) < 1e-30 ? 0 : z1[0]; b->z1 = fabs(z1[1]) < 1e-30 ? 0 : z1[1]; a->z2 = fabs(z2[0]) < 1e-30 ? 0 : z2[0]; b->z2 = fabs(z2[1]) < 1e-30 ? 0 : z2[1];
+}
 void shelf_design(Biq *q, float hz, float db) {                 // (the cookbook's, slope 1 and a bit)
 	double A = pow(10, db / 40), w = TAU * hz / SR, c = cos(w), S = 1.0, al = sin(w) / 2 * sqrt((A + 1 / A) * (1 / S - 1) + 2), r = 2 * sqrt(A) * al;
 	double a0 = (A + 1) + (A - 1) * c + r;
@@ -197,45 +246,35 @@ static void hb_init(void) {
 	hb_ok = 1;
 }
 #define DN 256
+// (every filter a tap at a time over the whole piece, on plain runs of floats: that is what the compiler makes quick)
+static void split2(const float *restrict x, float *restrict e, float *restrict o, int n) { for (int i = 0; i < n; i++) { e[i] = x[2 * i]; o[i] = x[2 * i + 1]; } }
+static void taps(float *restrict y, const float *restrict up, const float *restrict down, const float *restrict h, int nh, float g, int n) {      // y += g h[k] (up[i + k] + down[i - k])
+	for (int k = 0; k + 4 <= nh; k += 4) {
+		float h0 = h[k] * g, h1 = h[k + 1] * g, h2 = h[k + 2] * g, h3 = h[k + 3] * g; const float *restrict u = up + k, *restrict d = down - k - 3;
+		for (int i = 0; i < n; i++) y[i] += h0 * (u[i] + d[i + 3]) + h1 * (u[i + 1] + d[i + 2]) + h2 * (u[i + 2] + d[i + 1]) + h3 * (u[i + 3] + d[i]);
+	}
+}
 void drive_run(Drive *d, const float *in, float *out, int n, float pre, float g, float bias) {
 	hb_init();
-	float tb = tanhf(bias);
-	float a[24 + DN], b[8 + 2 * DN], e[14 + 4 * DN], c[46 + 2 * DN];
+	float tb = tanhf(bias), z = pre * g;
+	float a[24 + DN], b[8 + 2 * DN], e[14 + 4 * DN], c[46 + 2 * DN], t[2 * DN], ev[2 * DN + 32], od[2 * DN + 32];
 	for (int at = 0; at < n; at += DN) {
-		int m = n - at < DN ? n - at : DN;
+		int m = n - at < DN ? n - at : DN, m2 = 2 * m;
 		// up by two: the even ones are the input late by 12, the odd ones the filter's
-		memcpy(a, d->u1, 24 * sizeof(float));
-		for (int i = 0; i < m; i++) a[24 + i] = in[at + i] * pre * g;
-		memcpy(b, d->u2, 8 * sizeof(float));
-		for (int i = 0; i < m; i++) {
-			const float *p = a + i; float s = 0;
-			for (int k = 0; k < 12; k++) s += hb1[k] * (p[12 + 1 + k] + p[12 - k]);
-			b[8 + 2 * i] = p[12]; b[9 + 2 * i] = 2 * s;
-		}
+		memcpy(a, d->u1, 24 * sizeof(float)); for (int i = 0; i < m; i++) a[24 + i] = in[at + i] * z;
+		memset(t, 0, sizeof(float) * m); taps(t, a + 13, a + 12, hb1, 12, 2, m);
+		memcpy(b, d->u2, 8 * sizeof(float)); for (int i = 0; i < m; i++) { b[8 + 2 * i] = a[12 + i]; b[9 + 2 * i] = t[i]; }
 		memcpy(d->u1, a + m, 24 * sizeof(float));
 		// and by two again, through the curve
+		memset(t, 0, sizeof(float) * m2); taps(t, b + 5, b + 4, hb2, 4, 2, m2);
 		memcpy(e, d->d2, 14 * sizeof(float));
-		int m2 = 2 * m;
-		for (int i = 0; i < m2; i++) {
-			const float *p = b + i; float s = 0;
-			for (int k = 0; k < 4; k++) s += hb2[k] * (p[4 + 1 + k] + p[4 - k]);
-			e[14 + 2 * i] = p[4]; e[15 + 2 * i] = 2 * s;
-		}
-		memcpy(d->u2, b + m2, 8 * sizeof(float));
+		for (int i = 0; i < m2; i++) { e[14 + 2 * i] = b[4 + i]; e[15 + 2 * i] = t[i]; }
 		for (int i = 0; i < 2 * m2; i++) e[14 + i] = ftanh(e[14 + i] + bias) - tb;
+		memcpy(d->u2, b + m2, 8 * sizeof(float));
 		// down
-		memcpy(c, d->d1, 46 * sizeof(float));
-		for (int i = 0; i < m2; i++) {
-			const float *p = e + 2 * i; float s = 0.5f * p[7];
-			for (int k = 0; k < 4; k++) s += hb2[k] * (p[7 + 1 + 2 * k] + p[7 - 1 - 2 * k]);
-			c[46 + i] = s;
-		}
+		split2(e, ev, od, m2 + 7); memcpy(c, d->d1, 46 * sizeof(float)); { float *y = c + 46; for (int i = 0; i < m2; i++) y[i] = 0.5f * od[i + 3]; taps(y, ev + 4, ev + 3, hb2, 4, 1, m2); }
 		memmove(d->d2, e + 2 * m2, 14 * sizeof(float));
-		for (int i = 0; i < m; i++) {
-			const float *p = c + 2 * i; float s = 0.5f * p[23];
-			for (int k = 0; k < 12; k++) s += hb1[k] * (p[23 + 1 + 2 * k] + p[23 - 1 - 2 * k]);
-			out[at + i] = s;
-		}
+		split2(c, ev, od, m + 23); { float *y = out + at; for (int i = 0; i < m; i++) y[i] = 0.5f * od[i + 11]; taps(y, ev + 12, ev + 11, hb1, 12, 1, m); }
 		memmove(d->d1, c + m2, 46 * sizeof(float));
 	}
 	double x1 = d->dc_x, y1 = d->dc_y;            // the bias's own direct current out
@@ -243,6 +282,7 @@ void drive_run(Drive *d, const float *in, float *out, int n, float pre, float g,
 	d->dc_x = x1; d->dc_y = y1;
 }
 
+#define CB (BLOCK / 2 + 8)                 // the room is worked out up to 12 kHz: it has next to nothing above
 // -- reverb -----------------------------------------------------------------------------------------------------------
 // shape 0: tools/music/synth.py's room (6.9 / secs, a soft start); else GARAGE's (its own decay and curve)
 IR *ir_make(float secs, float bright, float dark, float pre, int seed, float shape) {
@@ -266,12 +306,12 @@ IR *ir_make(float secs, float bright, float dark, float pre, int seed, float sha
 		fft_inv(B, re, im, x);
 		if (!shape) { double e = 0; for (int i = 0; i < k; i++) e += x[i] * x[i]; float g = 1 / sqrt(e); for (int i = 0; i < k; i++) x[i] *= g; }
 		for (int i = 0; i < 480 && i < keep; i++) x[keep - 1 - i] *= i / 480.0f;
-		ir->re[ch] = malloc(sizeof(float) * (BLOCK + 1) * ir->parts); ir->im[ch] = malloc(sizeof(float) * (BLOCK + 1) * ir->parts);
-		float y[2 * BLOCK];
+		ir->re[ch] = malloc(sizeof(float) * CB * ir->parts); ir->im[ch] = malloc(sizeof(float) * CB * ir->parts);
+		float y[2 * BLOCK], yr[BLOCK + 1], yi[BLOCK + 1];
 		for (int q = 0; q < ir->parts; q++) {
 			memset(y, 0, sizeof y);
 			for (int i = 0; i < BLOCK; i++) { int j = q * BLOCK + i - p; if (j >= 0 && j < keep) y[i] = x[j]; }
-			fft_fwd(F, y, ir->re[ch] + q * (BLOCK + 1), ir->im[ch] + q * (BLOCK + 1));
+			fft_fwd(F, y, yr, yi); for (int i = CB - 64; i < CB; i++) { float g = (CB - i) / 64.0f; yr[i] *= g; yi[i] *= g; } memcpy(ir->re[ch] + q * CB, yr, sizeof(float) * CB); memcpy(ir->im[ch] + q * CB, yi, sizeof(float) * CB);
 		}
 	}
 	free(x); free(re); free(im); free(mag);
@@ -281,7 +321,7 @@ void ir_free(IR *ir) { if (!ir) return; for (int c = 0; c < 2; c++) { free(ir->r
 
 void conv_init(Conv *c, int parts) {
 	memset(c, 0, sizeof *c); c->parts = parts;
-	for (int k = 0; k < 2; k++) { c->hre[k] = calloc((size_t)parts * (BLOCK + 1), sizeof(float)); c->him[k] = calloc((size_t)parts * (BLOCK + 1), sizeof(float)); }
+	for (int k = 0; k < 2; k++) { c->hre[k] = calloc((size_t)parts * CB, sizeof(float)); c->him[k] = calloc((size_t)parts * CB, sizeof(float)); }
 }
 void conv_free(Conv *c) { for (int k = 0; k < 2; k++) { free(c->hre[k]); free(c->him[k]); c->hre[k] = c->him[k] = 0; } }
 
@@ -291,14 +331,14 @@ void conv_run(Conv *c, const IR *ir, const float *inl, const float *inr, float *
 	for (int ch = 0; ch < 2; ch++) {
 		const float *in = ch ? inr : inl; float *add = ch ? addr : addl;
 		memcpy(x, c->prev[ch], sizeof c->prev[ch]); memcpy(x + BLOCK, in, sizeof(float) * BLOCK); memcpy(c->prev[ch], in, sizeof c->prev[ch]);
-		fft_fwd(F, x, c->hre[ch] + (size_t)c->at * (BLOCK + 1), c->him[ch] + (size_t)c->at * (BLOCK + 1));
+		fft_fwd(F, x, sr, si); memcpy(c->hre[ch] + (size_t)c->at * CB, sr, sizeof(float) * CB); memcpy(c->him[ch] + (size_t)c->at * CB, si, sizeof(float) * CB);
 		memset(sr, 0, sizeof sr); memset(si, 0, sizeof si);
 		for (int q = 0; q < c->parts; q++) {
 			int s = c->at - q; if (s < 0) s += c->parts;
-			const float *restrict ar = c->hre[ch] + (size_t)s * (BLOCK + 1), *restrict ai = c->him[ch] + (size_t)s * (BLOCK + 1);
-			const float *restrict br = ir->re[ch] + (size_t)q * (BLOCK + 1), *restrict bi = ir->im[ch] + (size_t)q * (BLOCK + 1);
+			const float *restrict ar = c->hre[ch] + (size_t)s * CB, *restrict ai = c->him[ch] + (size_t)s * CB;
+			const float *restrict br = ir->re[ch] + (size_t)q * CB, *restrict bi = ir->im[ch] + (size_t)q * CB;
 			float *restrict or_ = sr, *restrict oi = si;
-			for (int k = 0; k <= BLOCK; k++) { or_[k] += ar[k] * br[k] - ai[k] * bi[k]; oi[k] += ar[k] * bi[k] + ai[k] * br[k]; }
+			for (int k = 0; k < CB; k++) { or_[k] += ar[k] * br[k] - ai[k] * bi[k]; oi[k] += ar[k] * bi[k] + ai[k] * br[k]; }
 		}
 		fft_inv(F, sr, si, x);
 		for (int i = 0; i < BLOCK; i++) add[i] += x[BLOCK + i];

@@ -67,7 +67,7 @@ typedef struct {
 } PartRun;
 typedef struct { IR *ir; Conv c; int quiet, tail; } Room;
 struct Deck {
-	Bank *bank; const Song *s; const Style *st; Levels lv; Arr *a; int len; int64_t u;
+	Bank *bank; const Song *s; const Style *st; Levels lv, goal; int glide; Arr *a; int len; int64_t u;
 	PartRun part[MAX_PARTS + 1]; int nparts;
 	Room room[STEMS], hall; Biq shelf; BiqS shs[8]; int hasshelf;
 	Fir bfir[2]; FirSpec bfs; int hasbfir; Drive bdrv[2]; Biq hp1, hp4[2]; BiqS hs[STEMS][2][3]; Lim lim[STEMS]; float drumg; Drive ddrv[2];
@@ -241,7 +241,13 @@ static void run_room(Room *r, float s[2][BLOCK], float *l, float *q) {
 	if (!r->ir) return; float m = quiet_of(s[0], BLOCK), n = quiet_of(s[1], BLOCK); r->quiet = m > 1e-6f || n > 1e-6f ? 0 : r->quiet + 1; if (r->quiet > r->tail) return; conv_run(&r->c, r->ir, s[0], s[1], l, q);
 }
 
+void deck_level(Deck *d, const Levels *lv) { d->goal = *lv; d->glide = 24; }
+static void glide(Deck *d) {
+	float *a = (float *)&d->lv; const float *b = (const float *)&d->goal; for (int i = 0; i < (int)(sizeof(Levels) / sizeof(float)); i++) a[i] += (b[i] - a[i]) / d->glide; d->glide--;
+	if (d->lv.low < -0.05f) { shelf_design(&d->shelf, 125, d->lv.low); d->hasshelf = 1; } else d->hasshelf = 0;
+}
 void deck_render(Deck *d, float *out[STEMS][2]) {
+	if (d->glide) glide(d);
 	static _Thread_local Bus bus; int n = d->nparts;
 	for (int s = 0; s < STEMS; s++) {
 		memset(&bus, 0, sizeof bus);
@@ -249,7 +255,7 @@ void deck_render(Deck *d, float *out[STEMS][2]) {
 		float *L = out[s][0], *R = out[s][1];
 		if (s == 0) {
 			if (d->part[MAX_PARTS].on && d->measuring != 4 && (!engine_solo || engine_solo == MAX_PARTS + 1)) run_kit(d, &d->part[MAX_PARTS], &bus);
-			if (d->hasshelf) for (int c = 0; c < 2; c++) { biq_run(&d->shelf, &d->shs[c], bus.dry[0][c], BLOCK); biq_run(&d->shelf, &d->shs[2 + c], bus.send[0][c], BLOCK); }
+			if (d->hasshelf) { biq_run2(&d->shelf, &d->shs[0], &d->shs[1], bus.dry[0][0], bus.dry[0][1], BLOCK); if (bus.sent) biq_run2(&d->shelf, &d->shs[2], &d->shs[3], bus.send[0][0], bus.send[0][1], BLOCK); }
 			float g = d->measuring >= 3 ? 1 : dbg(d->lv.mel); for (int c = 0; c < 2; c++) for (int i = 0; i < BLOCK; i++) { out[0][c][i] = bus.dry[0][c][i] + bus.dry[1][c][i] * g; bus.send[0][c][i] += bus.send[1][c][i] * g; }
 			run_room(&d->room[0], bus.send[0], L, R); if (d->hall.ir) run_room(&d->hall, bus.hall, L, R);
 			if (d->measuring >= 3) continue;                          // (measured: the rest of the way is gone by hand)
@@ -260,7 +266,8 @@ void deck_render(Deck *d, float *out[STEMS][2]) {
 			if (bus.sent || d->room[s].quiet <= d->room[s].tail) run_room(&d->room[s], bus.send[0], L, R);
 		}
 		float g = d->measuring >= 3 ? 1 : dbg(d->lv.stem[s]);
-		for (int c = 0; c < 2; c++) { biq_run(&d->hp1, &d->hs[s][c][0], out[s][c], BLOCK); if (s >= 2) for (int j = 0; j < 2; j++) biq_run(&d->hp4[j], &d->hs[s][c][1 + j], out[s][c], BLOCK); for (int i = 0; i < BLOCK; i++) out[s][c][i] *= g; }
+		biq_run2(&d->hp1, &d->hs[s][0][0], &d->hs[s][1][0], L, R, BLOCK); if (s >= 2) for (int j = 0; j < 2; j++) biq_run2(&d->hp4[j], &d->hs[s][0][1 + j], &d->hs[s][1][1 + j], L, R, BLOCK);
+		for (int c = 0; c < 2; c++) for (int i = 0; i < BLOCK; i++) out[s][c][i] *= g;
 		if (d->measuring < 3) { lim_run(&d->lim[s], L, R, BLOCK, CEIL[s]); float a = dbg(d->lv.all); if (a < 1) for (int c = 0; c < 2; c++) for (int i = 0; i < BLOCK; i++) out[s][c][i] *= a; }
 	}
 	d->u += BLOCK;
@@ -280,30 +287,33 @@ static double level_stem(float *x[2], float *t[2], int n, int s, float *gain, fl
 	Lim L; lim_init(&L); for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) t[c][i] = x[c][i] * (float)g;
 	lim_run(&L, t[0], t[1], n, CEIL[s]); *gain = db_of(g); return g;
 }
-void deck_measure(Bank *b, const Song *s, const Style *st, Levels *lv, double secs) {
+int deck_measure(Bank *b, const Song *s, const Style *st, Levels *lv, double secs, int (*tick)(void *), void *arg) {
+	int off = 0;
+#define TICK if (!off && tick && tick(arg)) off = 1;
 	memset(lv, 0, sizeof *lv); Deck *d = build(b, s, st, lv, 1); int len = d->len, n = len; int64_t from = 0;
 	if (n > secs * SR) {                                     // a long one: a stretch of it; from the last verse bar before a chorus, or a third of the way in
 		n = (int)(secs * SR); int bar = s->nbars / 3; if (s->sections) for (int i = 1; i < s->nbars; i++) if (s->bar[i].sec && !s->bar[i - 1].sec) { bar = i; break; }
 		from = (int64_t)s->time[s->bar[bar].at] - (s->sections ? n / 2 : 0); if (from < 0) from = 0;
 	}
 	n = (n + BLOCK - 1) / BLOCK * BLOCK; float *x = malloc(sizeof(float) * n), junk[1]; (void)junk; static _Thread_local Bus bus;
-	for (int k = 0; k < st->nparts; k++) {                    // the parts, dry
+	for (int k = 0; k < st->nparts && !off; k++) {            // the parts, dry
 		PartRun *r = &d->part[k]; if (!r->on) continue;
 		const Evs *v = &d->a->part[k]; int64_t f = from, w = from % len; int in = 0; for (int i = 0; i < v->n; i++) in += v->e[i].at >= w && v->e[i].at < w + n; if (in < 2 && v->n) f = v->e[0].at;
 		f += len;
 		for (int pass = 1; pass <= (r->nl ? 2 : 1); pass++) {
 			d->measuring = pass; deck_seek(d, f - lead_of(d, r) + (pass == 1 ? r->lat : 0)); memset(r->drv, 0, sizeof r->drv); memset(&r->fir, 0, sizeof r->fir); r->idle = 1000;
-			for (int i = 0; i < n; i += BLOCK) { memset(x + i, 0, sizeof(float) * BLOCK); run_part(d, r, &bus, x + i); d->u += BLOCK; }
+			for (int i = 0; i < n && !off; i += BLOCK) { memset(x + i, 0, sizeof(float) * BLOCK); run_part(d, r, &bus, x + i); d->u += BLOCK; TICK }
 			double q = mrms_on(x, n); if (pass == 1) lv->pre[k] = d->lv.pre[k] = db_of(0.1 / q) - (r->p->own ? 4.77f : 0); else lv->post[k] = d->lv.post[k] = db_of(0.1 / q);
 		}
 	}
-	free(x); deck_free(d);
-	float *buf[6], *o[STEMS][2]; for (int i = 0; i < 6; i++) buf[i] = malloc(sizeof(float) * n); float *keep[STEMS][2]; for (int i = 0; i < STEMS; i++) for (int c = 0; c < 2; c++) keep[i][c] = calloc(n, sizeof(float));
+	free(x); deck_free(d); if (off) return 0;
+	float g; float *buf[6], *o[STEMS][2]; for (int i = 0; i < 6; i++) buf[i] = malloc(sizeof(float) * n); float *keep[STEMS][2]; for (int i = 0; i < STEMS; i++) for (int c = 0; c < 2; c++) keep[i][c] = calloc(n, sizeof(float));
 	for (int pass = 3; pass <= 4; pass++) {                   // the stems as they leave the room: all but the tune, then the tune
 		d = build(b, s, st, lv, pass); int warm = 2 * SR / BLOCK * BLOCK; deck_seek(d, from + len - warm - d->stemlat[0]); static _Thread_local float scrap[STEMS][2][BLOCK];
-		for (int i = -warm; i < n; i += BLOCK) { for (int q = 0; q < STEMS; q++) for (int c = 0; c < 2; c++) o[q][c] = i < 0 || (pass == 4 && q) ? scrap[q][c] : q ? keep[q][c] + i : buf[(pass - 3) * 2 + c] + i; deck_render(d, o); }
+		for (int i = -warm; i < n && !off; i += BLOCK) { TICK for (int q = 0; q < STEMS; q++) for (int c = 0; c < 2; c++) o[q][c] = i < 0 || (pass == 4 && q) ? scrap[q][c] : q ? keep[q][c] + i : buf[(pass - 3) * 2 + c] + i; deck_render(d, o); }
 		deck_free(d);
 	}
+	if (off) goto end;
 	int balance = st->balance; Lufs U;
 	if (balance) {
 		int W = 8192; Fft *F = fft_get(W); float *re = malloc(sizeof(float) * (W + 2) * 3), *im = re + W + 2, *w = im + W + 2; double lo = 0, *P = calloc(W / 2 + 1, sizeof(double));
@@ -316,13 +326,15 @@ void deck_measure(Bank *b, const Song *s, const Style *st, Levels *lv, double se
 		if (lv->low < -0.05f) { Biq q; shelf_design(&q, 125, lv->low); for (int c = 0; c < 2; c++) { BiqS z = {0}; biq_run(&q, &z, buf[c], n); } }
 		lufs_init(&U); lufs_add(&U, buf[0], buf[1], n); float r = lufs_get(&U); lufs_free(&U); lufs_init(&U); lufs_add(&U, buf[2], buf[3], n); float m = lufs_get(&U); lufs_free(&U); if (r > -90 && m > -90) lv->mel = r + st->mel - m;
 	}
-	float g = dbg(lv->mel); for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) keep[0][c][i] = buf[c][i] + buf[2 + c][i] * g;
+	TICK g = dbg(lv->mel); for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) keep[0][c][i] = buf[c][i] + buf[2 + c][i] * g;
 	if (st->nbus_eq) { int h = 4 * BLOCK + 1; float *m = malloc(sizeof(float) * h); for (int i = 0; i < h; i++) m[i] = 1; curve_mul(m, h, 8 * BLOCK, st->bus_eq, st->nbus_eq); FirSpec fs; firspec_make(&fs, m, 8 * BLOCK); free(m); for (int c = 0; c < 2; c++) { Fir *f = calloc(1, sizeof *f); for (int i = 0; i < n; i += BLOCK) fir_run(f, &fs, keep[0][c] + i, keep[0][c] + i); free(f); } firspec_free(&fs); }
 	if (st->bus_drive > 0) { double e = 0; for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) e += (double)keep[0][c][i] * keep[0][c][i]; double q = 0.16 / (sqrt(e / (2.0 * n)) + 1e-9); lv->bus = db_of(q); for (int c = 0; c < 2; c++) { Drive v = {0}; for (int i = 0; i < n; i += BLOCK) drive_run(&v, keep[0][c] + i, keep[0][c] + i, BLOCK, (float)q, st->bus_drive, 0); } }
 	{ Biq q; butter_design(&q, 28, 2, 1); for (int c = 0; c < 2; c++) { BiqS z = {0}; biq_run(&q, &z, keep[0][c], n); } }
-	for (int i = 0; i < STEMS; i++) { level_stem(keep[i], buf, n, i, &lv->stem[i], 1); for (int c = 0; c < 2; c++) memcpy(keep[i][c], buf[c], sizeof(float) * n); }
+	for (int i = 0; i < STEMS && !off; i++) { TICK level_stem(keep[i], buf, n, i, &lv->stem[i], 1); for (int c = 0; c < 2; c++) memcpy(keep[i][c], buf[c], sizeof(float) * n); }
 	double pk = 0; static const int SETS[] = {1, 3, 7, 15, 9, 5}; for (int q = 0; q < 6; q++) for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) { float v = 0; for (int j = 0; j < STEMS; j++) if (SETS[q] >> j & 1) v += keep[j][c][i]; if (fabsf(v) > pk) pk = fabsf(v); }
 	lv->all = pk > 0.88 ? db_of(0.88 / pk) : 0;
+end:
 	for (int i = 0; i < 6; i++) free(buf[i]);
 	for (int i = 0; i < STEMS; i++) for (int c = 0; c < 2; c++) free(keep[i][c]);
+	return !off;
 }

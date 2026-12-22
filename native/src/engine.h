@@ -28,6 +28,7 @@ void deck_free(Deck *d);
 void deck_seek(Deck *d, int64_t at);                       // the next block's first frame (of the song's endless time)
 void deck_render(Deck *d, float *out[STEMS][2]);           // BLOCK frames of each
 int deck_len(const Deck *d);
-void deck_measure(Bank *b, const Song *s, const Style *st, Levels *lv, double secs);
+void deck_level(Deck *d, const Levels *lv);                // better ones: it goes over to them in a second or two
+int deck_measure(Bank *b, const Song *s, const Style *st, Levels *lv, double secs, int (*tick)(void *), void *arg);     // tick: called often; not 0: give up (answers 0)
 extern int engine_solo;                                    // (tests) only this part, 0: all
 #endif
