@@ -354,7 +354,7 @@ func heard(t: int, secs := 6.0) -> bool:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < secs * 1000.0:
 		var a: AudioDirector = main.audio
-		if main.theme_now == t and main.view.theme == t and not main.view.morphing() and a.style == t and a.next_style < 0 and a.xf >= 1.0 and a.playing():
+		if main.theme_now == t and main.view.theme == t and not main.view.morphing() and a.style == t and a.next_style < 0 and a.playing():
 			return true
 		await frames(1)
 	return false
@@ -362,7 +362,7 @@ func heard(t: int, secs := 6.0) -> bool:
 
 func sounding() -> String:
 	var a: AudioDirector = main.audio
-	return "cursor %s, shown %d (view %d), style %d, next %d, playing %s, xf %.2f, picked %d, paused %s" % [main.tab_list(main.tab)[main.sel] if main.state == main.MENU and main.step == main.STEP_THEME and not main.tab_list(main.tab).is_empty() and not main.on_cycle() else "-", main.theme_now, main.view.theme, a.style, a.next_style, a.playing(), a.xf, main.settings.theme, a.paused]
+	return "cursor %s, shown %d (view %d), style %d, next %d, playing %s, picked %d, paused %s" % [main.tab_list(main.tab)[main.sel] if main.state == main.MENU and main.step == main.STEP_THEME and not main.tab_list(main.tab).is_empty() and not main.on_cycle() else "-", main.theme_now, main.view.theme, a.style, a.next_style, a.playing(), main.settings.theme, a.paused]
 
 
 ## The cursor's theme.
@@ -471,6 +471,7 @@ func picker() -> void:
 	for k in 2:
 		await send(JOY_BUTTON_DPAD_LEFT)
 	await frames(60)
+	await heard(s.theme)                                  # (the style is made ready beside the game: real time)
 	TestLib.eq([main.theme_now, main.view.theme, main.audio.style], [s.theme, s.theme, s.theme], "paused: the theme and the style changed")
 	await send(B)
 	TestLib.eq(main.state, main.PAUSE, "B: back to the pause")
@@ -585,43 +586,13 @@ func overdrive() -> void:
 
 func music() -> void:
 	var a: AudioDirector = main.audio
-	for i in Songs.count():
-		var four: Array = a.stream_of(i, i % Songs.STYLES.size())
-		TestLib.eq(four.size(), 4, "song %d loads" % i)
-		if four.size() < 4:
-			continue
-		for k in [1, 2, 3]:
-			var part: float = four[0].get_length() / four[k].get_length()
-			TestLib.ok(absf(part - roundf(part)) < 1e-9 and (part == 1.0 or part == 2.0), "%s: stem %d is all of the loop or half of it (%f)" % [Songs.file(i), k, part])
+	# (that the songs are whole, in every style: test_stems; the layers, the bar lines: test_music)
 	TestLib.eq(Songs.STYLES.size(), Themes.COUNT, "a style a theme")
-	TestLib.ok(a.loaded.size() <= AudioDirector.KEEP, "only a few songs stay loaded")
-	# the layers: in on the line the step is reached, out only at a line and after KEEP_BARS
-	a.layer_on = [true, false, false, false]
-	a.layer_bar = [0, 0, 0, 0]
-	a.bars_done = 0
-	a.want_layers = 0
-	a.peak_layers = 0
-	a.want_layers = 2
-	TestLib.eq(a.layer_on, [true, false, false, false], "nothing between the lines")
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, true, true, false], "SURGING: the bass and the second guitar")
-	a.want_layers = 3
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, true, true, true], "OVERDRIVE: the lead on top")
-	a.want_layers = 0
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, false, false, true], "out again, the newest kept its two bars")
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, false, false, false], "then out")
-	a.want_layers = 3
-	a.want_layers = 0
-	TestLib.eq(a.layer_on, [true, false, false, false], "OVERDRIVE spent between two lines")
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, true, true, true], "still brings its parts in at the line")
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, true, true, true], "for two bars")
-	a.on_bar()
-	TestLib.eq(a.layer_on, [true, false, false, false], "and out on a line, not cut")
+	TestLib.eq(int(a.music.ask(MusicPlayer.STYLES)), Themes.COUNT, "and the player has as many")
+	for i in 12:
+		a.start_song(i % Songs.count())
+	TestLib.ok(a.ids.size() <= AudioDirector.KEEP, "only a few songs stay loaded")
+	a.stop_music()
 	TestLib.ok(AudioServer.get_bus_index("Voice") > 0 and a.mouths[0].bus == "Voice", "the announcer has its own bus")
 	TestLib.ok(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) >= 3.0, "hotter by default")
 	for v: String in a.lines:                   # (the table's numbered ones too)
@@ -629,9 +600,7 @@ func music() -> void:
 			TestLib.ok(k != null, "voice " + v)
 	for n: String in a.SHARED:
 		TestLib.ok(a.sfx[n] != null, "sfx " + n)
-	for d: Array in a.decks:
-		for p: AudioStreamPlayer in d:
-			TestLib.eq(p.pitch_scale, 1.0, "the music's rate never moves")
+	TestLib.eq(a.music.out.pitch_scale, 1.0, "the music's rate never moves")
 
 func themes() -> void:
 	for t in Themes.COUNT:

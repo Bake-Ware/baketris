@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the music player (native/src, plain C, no libraries but the system's) into audio/lib, for the targets named, or for all this machine can:
 #   native/build.sh [linux] [windows] [macos] [android] [android-emulator] [ios] [web] [cli]
-# linux, windows, macos and web are built by zig's C compiler, wherever this runs (python3 -m pip install ziglang==0.16.0, or ZIG=...);
+# linux, windows, macos and web are built by zig's C compiler, wherever this runs (python3 -m pip install ziglang==0.17.1, or ZIG=...);
 # android by the NDK (ANDROID_NDK_HOME, or the newest in the SDK); ios by Xcode, so only on a Mac. cli: the renderer the tools and tests use, build/player.
 # The libraries are not in git: tools/ci_setup.sh and the packaging scripts call this.
 set -euo pipefail
@@ -12,14 +12,14 @@ mkdir -p $OUT $B
 touch ../build/.gdignore
 ZIG=${ZIG:-}
 if [ -z "$ZIG" ]; then
-    for p in ../scratch/midi/venv/bin/python ../build/zig/bin/python python3; do
+    for p in "$PWD/../scratch/midi/venv/bin/python" "$PWD/../build/zig/bin/python" python3; do
         if "$p" -c 'import ziglang' 2>/dev/null; then ZIG="$p -m ziglang"; break; fi
     done
 fi
 need_zig() {
     [ -n "$ZIG" ] && return
-    python3 -m venv ../build/zig && ../build/zig/bin/python -m pip install -q ziglang==0.16.0
-    ZIG="../build/zig/bin/python -m ziglang"
+    python3 -m venv ../build/zig && ../build/zig/bin/python -m pip install -q ziglang==0.17.1
+    ZIG="$PWD/../build/zig/bin/python -m ziglang"
 }
 CORE="src/dsp.c src/voice.c src/song.c src/style.c src/engine.c src/player.c"
 F="-std=gnu11 -O3 -ffast-math -fno-finite-math-only -fvisibility=hidden -Wall -DNDEBUG"
@@ -57,4 +57,4 @@ for t in "${T[@]}"; do
     esac
     echo "native: $t"
 done
-ls -l $OUT | awk 'NR > 1 {print $5, $9}'
+[ -n "${QUIET:-}" ] || ls -l $OUT | awk 'NR > 1 {print $5, $9}'

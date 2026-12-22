@@ -347,6 +347,15 @@ func forget(i: int) -> void:
 		ids.erase(i)
 
 
+## The song that plays has another number now (one listened to, and kept).
+func adopt(from: int, to: int) -> void:
+	if ids.has(from):
+		ids[to] = ids[from]
+		ids.erase(from)
+	if song == from:
+		song = to
+
+
 ## Where the song is (s).
 func place() -> float:
 	return music.ask(MusicPlayer.POS)

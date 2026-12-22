@@ -1,7 +1,7 @@
 extends Node
 ## The browser build's smoke run (a page opened with ?smoke): every theme put on in turn (its
 ## shaders compiled under WebGL 2), a game played by the bot with a blast forced, a table of two
-## CPUs with a blast across the wells, the music's four stems checked for keeping together, and
+## CPUs with a blast across the wells, the music checked for its time, songs fetched and kept, and
 ## the frames' times. It says what it finds on the console, with "[smoke]" in front, and ends with
 ## "[smoke] DONE" (and how many checks failed). tests/web_smoke.mjs reads it.
 
@@ -83,6 +83,13 @@ func run() -> void:
 		await styles()
 	if only == "cached":
 		await cached()
+	if only == "" or only == "songs" or only == "ci":
+		await songs()
+	if only == "music":
+		main.start_game(Rules.ZEN)
+		main.ready_t = 10
+		await frames(3)
+		await music()
 	if only == "" or only == "input" or only == "ci":
 		await input()
 	if only == "" or only == "cycle" or only == "revisit":
@@ -116,25 +123,46 @@ func themes() -> void:
 	say("memory after every theme: %s" % heap())
 
 
-func stems() -> void:
-	var a: Object = main.audio
-	for d in a.decks.size():
-		if a.on_deck[d] == null:
-			continue
-		var pos := []
-		var off := 0.0                               # the furthest a stem is from the base (a shorter one loops inside it)
-		var base: float = a.decks[d][0].get_playback_position()
-		for p: AudioStreamPlayer in a.decks[d]:
-			if not p.playing:
-				off = INF
-				continue
-			var ln: float = p.stream.get_length()
-			var q := p.get_playback_position()
-			pos.append(q)
-			var e := absf(fposmod(base - q + ln * 0.5, ln) - ln * 0.5)
-			off = maxf(off, e)
-		say("stems on deck %d at %s" % [d, pos])
-		check(off < 0.03, "deck %d's four stems together (%.1f ms apart)" % [d, off * 1000.0])
+## The music: in time, none of it late, its layers in and out, and what the clock says is what is heard.
+func music() -> void:
+	var a: AudioDirector = main.audio
+	check(a.music.works(), "the music's player works " + a.music.why)
+	check(await until(func() -> bool: return a.playing() and a.music.ask(MusicPlayer.WAITING) == 0.0, 15.0), "and plays")
+	var late := a.music.ask(MusicPlayer.MISSED)
+	var len_ := a.music.ask(MusicPlayer.LEN)
+	var p0 := a.place()
+	var t0 := Time.get_ticks_usec()
+	a.want_layers = 3
+	var ok := await until(func() -> bool: return int(a.music.ask(MusicPlayer.LAYERS)) != 0, 12.0)
+	check(ok, "the energy's layers come in")
+	await until(func() -> bool: return Time.get_ticks_usec() - t0 > 3000000, 5.0)
+	var moved := fposmod(a.place() - p0, len_)
+	var real := (Time.get_ticks_usec() - t0) / 1e6
+	check(absf(moved - real) < 0.12, "the music's clock: %.3f s in %.3f s" % [moved, real])
+	check(a.music.ask(MusicPlayer.MISSED) - late <= 1.0, "late %d times (its notes take %.1f MB)" % [int(a.music.ask(MusicPlayer.MISSED) - late), a.music.ask(MusicPlayer.USED) / 1e6])
+
+
+## Songs: the library's list from the site, a piece fetched, listened to, kept.
+func songs() -> void:
+	main.go_menu()
+	main.go_step(main.STEP_MUSIC)
+	main.shelf.open(SongShelf.FIND)
+	var i := -1
+	for k in SongLibrary.songs.size():               # one that does not come with the game
+		if SongLibrary.songs[k].f != "" and SongLibrary.here(k).is_empty():
+			i = k
+			break
+	check(i >= 0, "the library's list is here (%d pieces, from %s)" % [SongLibrary.songs.size(), SongLibrary.base])
+	main.shelf.listen(i)
+	check(await until(func() -> bool: return main.shelf.trial == i or main.shelf.bad, 15.0) and main.shelf.trial == i, "a piece fetched: %s %s" % [SongLibrary.songs[i].t, main.shelf.note])
+	check(await until(func() -> bool: return main.audio.song == Songs.TRIAL and main.audio.music.ask(MusicPlayer.WAITING) == 0.0, 15.0), "and heard")
+	main.shelf.keep()
+	check(Songs.own.size() == 1, "and kept")
+	main.shelf.leave()
+	check(main.audio.song == main.settings.song and Songs.is_own(main.settings.song), "it is the picked song")
+	check(await until(func() -> bool: return main.audio.music.take(MusicPlayer.NEW_LEVELS).size() > 0 or FileAccess.file_exists(MusicPlayer.OWN_LEVELS), 60.0), "measured while it plays")
+	JavaScriptBridge.eval("bkFiles.pick()", true)            # (without a finger the browser opens nothing: harmless)
+	main.go_menu()
 
 
 func frame_times(what: String) -> void:
@@ -177,7 +205,7 @@ func game() -> void:
 	timing = false
 	frame_times("in play")
 	check(main.ses.game.pieces > 5, "the bot played (%d pieces)" % main.ses.game.pieces)
-	stems()
+	await music()
 	await until(func() -> bool: return not main.ses.busy(), 10.0)
 	var g: Rules = main.ses.game
 	var before: int = main.ses.blasts
@@ -214,7 +242,7 @@ func game() -> void:
 	say("the blast: %d thrown, %d in the air at most, as high as %.1f, as fast as %.1f, %d out" % [b.used, flew, top, fast, b.out.size()])
 	check(main.ses.blasts > before and flew > 0 and top > 6.0 and not main.ses.busy(), "the blast flew and landed in %d ms" % (Time.get_ticks_msec() - t1))
 	frame_times("during the blast")
-	stems()
+	await music()
 	main.go_menu()
 	await frames(10)
 
@@ -289,7 +317,7 @@ func cycle() -> void:
 			await get_tree().process_frame
 		timing = false
 		var w: float = dts.max() if dts.size() else 0.0
-		var len_: float = main.audio.decks[main.audio.deck][0].stream.get_length() if main.audio.playing() else 1.0
+		var len_: float = maxf(1.0, main.audio.music.ask(MusicPlayer.LEN))
 		var moved := fposmod(main.audio.place() - p0, len_)
 		var drift := (Time.get_ticks_msec() - t0) / 1000.0 - moved
 		say("the music moved %.3f s in %.3f s of real time (%+.0f ms)" % [moved, (Time.get_ticks_msec() - t0) / 1000.0, drift * 1000.0])
@@ -306,7 +334,7 @@ func packs() -> void:
 	if not Packs.on:
 		say("no packs in this build")
 		return
-	check(Packs.here(Packs.theme_pack(0)) and Packs.here(Packs.music_pack(0, 0)), "the first theme and song are in the core")
+	check(Packs.here(Packs.theme_pack(0)), "the first theme is in the core")
 	main.settings.theme_cycle = ThemeCycle.EVERY_10
 	main.settings.song = 0
 	main.start_game(Rules.ZEN)
@@ -319,7 +347,7 @@ func packs() -> void:
 	# one nobody asked for: waited for, the corner says so
 	var t2 := -1
 	for t in range(1, Themes.COUNT):
-		if t != up and not Packs.here(Packs.theme_pack(t)) and not Packs.here(Packs.music_pack(0, t)):
+		if t != up and not Packs.here(Packs.theme_pack(t)):
 			t2 = t
 			break
 	var said := [""]
@@ -384,6 +412,8 @@ func saves1() -> void:
 	main.settings.das = 123
 	main.settings.vol_music = 3
 	main.settings.bests[0] = 4242
+	var own := Songs.add(FileAccess.get_file_as_bytes("res://audio/songs/undertow.mid"), "kept here")
+	main.settings.song = own
 	check(main.settings.save(), "the settings saved")
 	await until(func() -> bool: return false, 3.0)     # (the engine copies user:// to IndexedDB after a write)
 	check(FileAccess.file_exists(Settings.PATH), "and there (user:// persistent %s, holds %s)" % [OS.is_userfs_persistent(), DirAccess.get_files_at("user://")])
@@ -393,6 +423,7 @@ func saves2() -> void:
 	var s: Settings = main.settings
 	say("user:// persistent %s, holds %s" % [OS.is_userfs_persistent(), DirAccess.get_files_at("user://")])
 	check(s.das == 123 and s.vol_music == 3, "after a reload the settings are back (das %d, music %d)" % [s.das, s.vol_music])
+	check(Songs.is_own(s.song) and Songs.title(s.song) == "KEPT HERE" and Songs.bytes(s.song).size() > 1000, "and a song of one's own (%s)" % Songs.title(s.song))
 	check(s.bests[0] == 4242, "and the bests (%d)" % s.bests[0])
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Settings.PATH))
 	check(d is Dictionary and float(d.get("ver", 0)) >= 5.0, "with the settings' version (%s)" % [d.get("ver") if d is Dictionary else null])

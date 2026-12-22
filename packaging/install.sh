@@ -22,12 +22,13 @@ if [ "$HERE" != "$DIR" ]; then
         echo "(the launcher that was there is kept as baketris.sh.old)"
     fi
     for f in baketris.pck icon.png README.md LICENSES.txt OFL-fonts.txt baketris.desktop VERSION; do put "$f" 644; done
-    for f in baketris.x86_64 baketris.sh install.sh; do put "$f" 755; done
+    for f in libbake_music.linux.x86_64.so baketris.x86_64 baketris.sh install.sh; do put "$f" 755; done
     if [ -d "$HERE/steam" ]; then
         mkdir -p "$DIR/steam"
         for f in "$HERE"/steam/*.png; do put "steam/$(basename "$f")" 644; done
     fi
 fi
+mkdir -p "$DIR/midi"                                    # (.mid files put here show up in the game: ADD A MIDI, FROM A FOLDER)
 if mkdir -p "$APPS" 2>/dev/null; then
     sed "s|@DIR@|$DIR|g" "$HERE/baketris.desktop" > "$APPS/baketris.desktop.new" && mv -f "$APPS/baketris.desktop.new" "$APPS/baketris.desktop"
 fi

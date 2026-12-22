@@ -35,7 +35,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bk-web-"));
 const server = spawn("python3", [path.join(here, "web_serve.py"), dist, String(port), "/play"], { stdio: "inherit", env: { ...process.env, COI: opt.coi ? "1" : "" } });
 const gpu = opt.gpu ? ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--enable-features=Vulkan"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const browser = spawn(chrome(), ["--headless=new", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, ...gpu,
-	"--autoplay-policy=no-user-gesture-required", `--remote-debugging-port=${cdp}`, "--window-size=" + W + "," + H, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+	"--autoplay-policy=no-user-gesture-required", "--mute-audio", `--remote-debugging-port=${cdp}`, "--window-size=" + W + "," + H, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 let failed = 0;
 const done = (code) => {
 	try { browser.kill("SIGKILL"); } catch { /* gone */ }

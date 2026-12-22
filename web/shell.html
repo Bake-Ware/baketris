@@ -31,7 +31,7 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 <div id="status"><h1>BAKETRIS</h1><div id="bar"><div id="fill"></div></div><div id="what">Loading…</div></div>
 <script>
 // The browser build's own bits, around the engine (web/shell.html; tools/build_web.sh fills it in).
-//  - bkPacks: the packs (a theme's sounds, a song in a style) fetched when the game asks for them,
+//  - bkPacks: the packs (a theme's sounds, the pieces of the music's player are web/music) fetched when the game asks for them,
 //    kept in the browser's Cache Storage so a reload or a lost connection does not fetch them again.
 //    The game polls state(id) and takes the bytes with take(id) (web/packs.gd).
 //  - the first tap: sound unlocked (Safari wants it in the tap itself), the whole screen asked for on
@@ -169,6 +169,22 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 	document.addEventListener('contextmenu', (e) => e.preventDefault());
 }());
 </script>
+<script>
+// A MIDI file chosen in the browser's own window (ADD A MIDI): the game asks for its name till there is one, then takes the bytes.
+window.bkFiles = (function () {
+	let got = null;
+	return {
+		pick() {
+			const i = document.createElement('input'); i.type = 'file'; i.accept = '.mid,.midi,audio/midi,audio/x-midi,audio/mid';
+			i.onchange = async () => { const f = i.files[0]; if (f && f.size <= 4 << 20) got = { name: f.name, d: new Uint8Array(await f.arrayBuffer()) }; else if (f) got = { name: f.name, d: new Uint8Array(0) }; };
+			got = null; i.click();
+		},
+		name() { return got ? got.name : ''; },
+		take() { const d = got ? got.d : null; got = null; return d ? d.buffer : null; },
+	};
+}());
+</script>
+<script src="index.music.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -189,11 +205,13 @@ const engine = new Engine(GODOT_CONFIG);
 		fail(new Error('This browser cannot run the game: it lacks ' + missing.join(', ') + '.'));
 		return;
 	}
-	engine.startGame({
+	// (the music's player first: small, and the game asks for it as it starts; without it, or if it takes too long, no music)
+	const music = window.bakeMusic ? Promise.race([bakeMusic.ready, new Promise((go) => setTimeout(go, 10000))]) : Promise.resolve();
+	music.then(() => engine.startGame({
 		onProgress(cur, total) {
 			if (cur > 0 && total > 0) { fill.style.width = (100 * cur / total).toFixed(1) + '%'; what.textContent = 'Loading ' + mb(cur) + ' / ' + mb(total) + ' MB'; }
 		},
-	}).then(() => { what.textContent = 'Starting…'; fill.style.width = '100%'; setTimeout(() => status.remove(), 50); }, fail);
+	})).then(() => { what.textContent = 'Starting…'; fill.style.width = '100%'; setTimeout(() => status.remove(), 50); }, fail);
 }());
 </script>
 </body>

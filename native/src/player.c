@@ -63,7 +63,7 @@ void lev_pack(uint8_t *o, uint32_t a, uint32_t b, const Levels *l) {
 	memcpy(o, &a, 4); memcpy(o + 4, &b, 4); uint32_t z = 1; memcpy(o + 8, &z, 4); float f[2 * MAX_PARTS + 4 + STEMS]; memcpy(f, l->pre, sizeof l->pre); memcpy(f + MAX_PARTS, l->post, sizeof l->post); float *t = f + 2 * MAX_PARTS; t[0] = l->mel; t[1] = l->low; t[2] = l->bus; t[3] = l->all; memcpy(t + 4, l->stem, sizeof l->stem);
 	for (int i = 0; i < 2 * MAX_PARTS + 4 + STEMS; i++) { float v = f[i] * 100; int16_t q = (int16_t)lroundf(v < -32000 ? -32000 : v > 32000 ? 32000 : v); memcpy(o + 12 + 2 * i, &q, 2); }
 }
-static int lev_find(const uint8_t *t, int n, uint32_t a, uint32_t b, Levels *l) {
+int lev_find(const uint8_t *t, int n, uint32_t a, uint32_t b, Levels *l) {
 	for (int i = 0; i + LEV_BYTES <= n; i += LEV_BYTES) { uint32_t x, y; memcpy(&x, t + i, 4); memcpy(&y, t + i + 4, 4); if (x != a || y != b) continue;
 		float f[2 * MAX_PARTS + 4 + STEMS]; for (int j = 0; j < 2 * MAX_PARTS + 4 + STEMS; j++) { int16_t q; memcpy(&q, t + i + 12 + 2 * j, 2); f[j] = q / 100.0f; } memcpy(l->pre, f, sizeof l->pre); memcpy(l->post, f + MAX_PARTS, sizeof l->post); const float *q = f + 2 * MAX_PARTS; l->mel = q[0]; l->low = q[1]; l->bus = q[2]; l->all = q[3]; memcpy(l->stem, q + 4, sizeof l->stem); return 1; }
 	return 0;
@@ -288,7 +288,7 @@ int player_put(int op, const uint8_t *d, int n) {
 	int r = 0;
 	switch (op) {
 	case P_VOICES: if (P.vs.n) return 1; r = voices_parse(&P.vs, (const char *)d, n) == 0; if (!r) snprintf(P.err, 160, "voices: %s", P.vs.err); else bank_init(&P.bank, &P.vs, (sizeof(void *) == 4 ? 16u : 24u) << 20); return r;
-	case P_STYLESHEET: if (P.st.n || !P.vs.n) return P.st.n > 0; r = styles_parse(&P.st, &P.vs, (const char *)d, n) == 0; if (!r) snprintf(P.err, 160, "styles: %s", P.st.err); if (ready() && P.threaded) return wt_start(); return r;
+	case P_STYLESHEET: if (P.st.n || !P.vs.n) return P.st.n > 0; r = styles_parse(&P.st, &P.vs, (const char *)d, n) == 0; if (!r) snprintf(P.err, 160, "styles: %s", P.st.err); if (ready() && P.threaded > 0) return wt_start(); return r;
 	case P_LEVELS: n = n / LEV_BYTES * LEV_BYTES; if (n <= 0) return 0; lock(&P.lk); P.lev = realloc(P.lev, P.nlev + n); memcpy(P.lev + P.nlev, d, n); P.nlev += n; unlock(&P.lk);
 #ifdef __wasm__
 		if (n == LEV_BYTES && P.play_i >= 0 && P.sl[P.play_i].guessed) { Slot *q = &P.sl[P.play_i]; Levels l; if (lev_find(d, n, P.song[q->song].s->hash, P.st.s[q->style].hash, &l)) { q->guessed = 0; deck_level(q->d, &l); } }

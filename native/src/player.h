@@ -34,6 +34,7 @@ void player_tell(int song, int heard, int style, int wish, double pos, int loops
 int player_step(void);                                     // some rendering; 0 when there is none to do
 #ifdef BK_ENGINE_H
 #define LEV_BYTES (12 + 2 * (2 * MAX_PARTS + 4 + STEMS))
+int lev_find(const uint8_t *table, int n, uint32_t song, uint32_t style, Levels *l);
 void lev_pack(uint8_t *o, uint32_t song, uint32_t style, const Levels *l);
 #endif
 #endif

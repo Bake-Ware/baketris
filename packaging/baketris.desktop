@@ -2,8 +2,9 @@
 Type=Application
 Name=Baketris
 Comment=Falling blocks that blow up
-Exec="@DIR@/baketris.sh"
+Exec="@DIR@/baketris.sh" %f
 Path=@DIR@
 Icon=@DIR@/icon.png
 Categories=Game;BlocksGame;
+MimeType=audio/midi;audio/x-midi;
 Terminal=false

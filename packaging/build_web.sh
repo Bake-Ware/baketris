@@ -5,9 +5,10 @@
 # What it makes:
 #   index.html                      the page (web/shell.html), not to be cached long
 #   baketris-<hash>.js/.wasm/.pck   the engine and the core (code, pictures, common sounds, the
-#                                   announcer, the first theme's sounds and one song in its style)
+#                                   announcer, the music, the first theme's sounds)
+#   baketris-<hash>.music*          the music's player (native/src as WebAssembly, web/music)
 #   baketris-<hash>.audio*.js       the engine's audio worklets; .png icons
-#   packs/<name>.<hash>.pck         each theme's sounds, each song in each style (web/packs.gd)
+#   packs/<name>.<hash>.pck         each theme's sounds (web/packs.gd)
 #   *.br, *.gz                      the same, compressed ahead of time (brotli_static/gzip_static)
 # Names with a hash in them never change what is in them: they can be cached for good.
 set -euo pipefail
@@ -18,6 +19,7 @@ OUT=${OUT:-$ROOT/dist/web}
 B=$ROOT/build/web
 rm -rf "$B"
 mkdir -p "$B/packs"
+native/build.sh web
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . -s tools/make_packs.gd -- "$B/packs"
 rm -f web/theme_shaders.json
@@ -61,22 +63,24 @@ if [ -n "${NEXT:-}" ]; then
     grep -q "const NEXT = '-next'" "$B/index.html" || { echo "build_web: the shell has no NEXT" >&2; exit 1; }
 fi
 
+for f in music.js music-worker.js music-worklet.js music.wasm; do cp "web/music/$f" "$B/index.$f"; done
+
 # names that change with what is in them
-H=$(cat "$B/index.js" "$B/index.wasm" "$B/index.pck" | sha256sum | cut -c1-10)
+H=$(cat "$B/index.js" "$B/index.wasm" "$B/index.pck" "$B"/index.music* | sha256sum | cut -c1-10)
 N=baketris-$H
 for f in "$B"/index.*; do
     [ "$f" = "$B/index.html" ] && continue
     mv "$f" "$B/$N.${f#"$B"/index.}"
 done
 sed -i -e "s/\"executable\":\"index\"/\"executable\":\"$N\"/" -e "s/\"index\.\(pck\|wasm\)\"/\"$N.\1\"/g" \
-    -e "s/\([\"']\)index\.\(js\|icon\.png\|apple-touch-icon\.png\|png\)\([\"']\)/\1$N.\2\3/g" "$B/index.html"
+    -e "s/\([\"']\)index\.\(music\.js\|js\|icon\.png\|apple-touch-icon\.png\|png\)\([\"']\)/\1$N.\2\3/g" "$B/index.html"
 if grep -q 'index\.\(js\|wasm\|pck\)' "$B/index.html"; then
     echo "build_web: index.html still names index.*" >&2
     exit 1
 fi
 
 # compressed ahead of time (the packs are ogg and adpcm: not worth it)
-for f in "$B"/*.js "$B"/*.wasm "$B"/*.pck "$B"/index.html; do
+[ -n "${QUICK:-}" ] || for f in "$B"/*.js "$B"/*.wasm "$B"/*.pck "$B"/index.html; do
     gzip -9 -k -f "$f"
     if command -v brotli >/dev/null; then brotli -q 11 -k -f "$f"; fi
 done

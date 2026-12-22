@@ -20,6 +20,8 @@ jobs:
           key: godot-4.7.1-linux-engine
       - name: Godot 4.7.1
         run: tools/ci_setup.sh
+      - name: The music player
+        run: native/build.sh linux cli
       - name: Tests
         run: tools/test.sh
 

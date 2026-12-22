@@ -38,7 +38,7 @@ for t in $TARGETS; do
     case $t in
     deck) f=baketris-$V-deck.tar.gz; packaging/build.sh deck ;;
     linux) f=baketris-$V-linux-x86_64.tar.gz; packaging/build.sh linux ;;
-    windows) f=baketris-$V-windows-x86_64.exe; packaging/build.sh windows ;;
+    windows) f=baketris-$V-windows-x86_64.zip; packaging/build.sh windows ;;
     macos) f=baketris-$V-macos.zip; packaging/build.sh macos ;;
     android)
         f=baketris-$V-android.apk

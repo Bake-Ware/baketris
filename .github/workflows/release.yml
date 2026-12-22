@@ -57,6 +57,11 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_${kind}_USER=$U" >> "$GITHUB_ENV"
             echo "GODOT_ANDROID_KEYSTORE_${kind}_PASSWORD=$P" >> "$GITHUB_ENV"
           done
+      - name: Android NDK (the music's player)
+        run: |
+          N=$(ls -d "$ANDROID_HOME"/ndk/28.* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$N" ]; then yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" >/dev/null; N=$ANDROID_HOME/ndk/28.2.13676358; fi
+          echo "ANDROID_NDK_HOME=$N" >> "$GITHUB_ENV"
       - name: Build
         run: ONLY="deck linux windows macos android web" SKIP_TESTS=1 tools/release.sh "$V"
       - uses: actions/upload-artifact@v4

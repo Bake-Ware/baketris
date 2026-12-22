@@ -25,6 +25,7 @@ fi
 rm -rf build/ios
 mkdir -p build/ios dist
 touch build/.gdignore dist/.gdignore
+if [ "$(uname)" = Darwin ]; then native/build.sh ios; fi     # (the music's player, as a static library in the app)
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . --export-release iOS build/ios/Baketris.ipa
 [ -d build/ios/Baketris.xcodeproj ] || { echo "no Xcode project" >&2; exit 1; }

@@ -1,66 +1,59 @@
 extends SceneTree
-## The music files: every song in every style is there, its four stems exactly as long as each
-## other and as in every other style; and, decoded by the engine past its own end, a loop's
-## start comes round again on the same frame in all four (a song a style, all the songs in turn).
+## The songs as sound, rendered by the player without a game (build/player, made by native/build.sh cli): every song has its levels
+## in every style; in a style a song, all the songs in turn: as loud as the music of 1.9.0 was, no overflow, no silent stem, its
+## beginning comes round again after its end, and a start from the middle is the same music as having come there.
 ##   godot --headless --path . -s tests/test_stems.gd
 
-func stem(s: int, st: int, k: int) -> AudioStreamOggVorbis:
-	return load(Songs.path(s, st, k)) as AudioStreamOggVorbis
-
-func loop_at(o: AudioStreamOggVorbis, rate: float) -> Array:
-	o.loop = true
-	var n := roundi(o.get_length() * rate)
-	var p := o.instantiate_playback()
-	p.start(0.0)
-	var a := p.mix_audio(1.0, 24576)
-	var left := n - 24576 - 2048
-	while left > 0:
-		var k := mini(left, 262144)
-		p.mix_audio(1.0, k)
-		left -= k
-	var b := p.mix_audio(1.0, 24576 + 4096)
-	var best := -999
-	var best_e := 1e18
-	var pw := 1e-9
-	for i in range(2000, 22000, 7):
-		pw += a[i].length_squared()
-	for off in range(2048 - 12, 2048 + 13):
-		var e := 0.0
-		for i in range(2000, 22000, 7):
-			e += (a[i] - b[off + i]).length_squared()
-		if e < best_e:
-			best_e = e
-			best = off - 2048
-	return [best, best_e / pw]
+const PLAYER := "build/player"
 
 func _initialize() -> void:
-	var rate := AudioServer.get_mix_rate()
-	var bytes := 0
+	if not FileAccess.file_exists("res://" + PLAYER):
+		OS.execute("bash", [ProjectSettings.globalize_path("res://native/build.sh"), "cli"])
+	TestLib.ok(FileAccess.file_exists("res://" + PLAYER), "the player's test program is built")
+	var names := []
+	for l in FileAccess.get_file_as_string("res://audio/styles.txt").split("\n"):
+		if l.begins_with("style "):
+			names.append(l.get_slice(" ", 1))
+	TestLib.eq(names, Songs.STYLES, "audio/styles.txt has the themes' styles, in their order")
+	TestLib.eq(names.size(), Themes.COUNT, "a style a theme")
+	var was := {}
+	for l in FileAccess.get_file_as_string("res://tests/fixtures/loudness_1.9.txt").split("\n"):
+		var v := l.split(" ")
+		if v.size() == 3:
+			was["%s %s" % [v[0], v[1]]] = float(v[2])
+	TestLib.eq(was.size(), Songs.count() * names.size(), "the old music's loudness is known")
+	TestLib.eq(FileAccess.get_file_as_bytes("res://audio/levels.bin").size() % (Songs.count() * names.size()), 0, "levels for every song in every style")
+	var threads := []
 	for s in Songs.count():
-		var want := -1.0
-		for st in Songs.STYLES.size():
-			var lens := []
-			for k in Songs.STEMS.size():
-				var o := stem(s, st, k)
-				TestLib.ok(o != null, Songs.path(s, st, k))
-				if o:
-					lens.append(o.get_length())
-			if want < 0 and lens:
-				want = lens[0]
-			var ok_: bool = lens.size() == 4 and lens[0] == want
-			for l: float in lens:
-				ok_ = ok_ and (absf(l - want) < 1e-9 or absf(l * 2 - want) < 1e-9)
-			TestLib.ok(ok_, "%s %s: four stems, whole or half loops, the same as in every style %s" % [Songs.file(s), Songs.STYLES[st], lens])
-		var bl := want / Songs.bars(s)
-		print("%-15s %.3f s, %d bars of %.4f s" % [Songs.file(s), want, Songs.bars(s), bl])
-	for st in Songs.STYLES.size():
-		var s := st % Songs.count()
-		var ends := []
-		var worst := 0.0
-		for k in Songs.STEMS.size():
-			var r := loop_at(stem(s, st, k), rate)
-			ends.append(r[0])
-			worst = maxf(worst, r[1])
-		TestLib.ok(ends.max() <= 1 and ends.min() >= -1, "%s %s loops on the frame %s" % [Songs.STYLES[st], Songs.file(s), ends])
-		TestLib.ok(worst < 0.06, "%s %s: its start comes round again (error %.4f)" % [Songs.STYLES[st], Songs.file(s), worst])
+		for half in 2:
+			var t := Thread.new()
+			t.start(run.bind(s, names.filter(func(n: String) -> bool: return names.find(n) % Songs.count() == s and (names.find(n) / 3) % 2 == half)))
+			threads.append([s, t])
+	var secs := {}
+	var n := 0
+	for a: Array in threads:
+		var song: String = Songs.LIST[a[0]][0]
+		for l: String in a[1].wait_to_finish():
+			var v := l.split(" ")
+			if v.size() < 8:
+				TestLib.ok(false, "%s: %s" % [song, l])
+				continue
+			n += 1
+			var w := "%s %s" % [song, v[0]]
+			secs[song] = secs.get(song, float(v[1]))
+			TestLib.eq(float(v[1]), secs[song], w + ": as long as in every style")
+			TestLib.ok(absf(float(v[2]) - was.get(w, 0.0)) < 1.0, "%s: as loud as it was (%s, %.1f)" % [w, v[2], was.get(w, 0.0)])
+			TestLib.ok(float(v[3]) < 1.0 and int(v[7]) == 0, "%s: no overflow (%s)" % [w, v[3]])
+			TestLib.ok(float(v[4]) > -40.0, "%s: every stem sounds (%s dB)" % [w, v[4]])
+			TestLib.ok(float(v[5]) < 0.4, "%s: comes round again (%s)" % [w, v[5]])
+			TestLib.ok(float(v[6]) < 0.4, "%s: the same from the middle (%s)" % [w, v[6]])
+	TestLib.eq(n, names.size(), "a line a style")
+	print(secs)
 	quit(TestLib.done("stems"))
+
+
+func run(s: int, styles: Array) -> Array:
+	var out := []
+	var at := func(p: String) -> String: return ProjectSettings.globalize_path("res://" + p)
+	OS.execute(at.call(PLAYER), [at.call("audio/voices.txt"), at.call("audio/styles.txt"), "check", at.call("audio/songs/%s.mid" % Songs.LIST[s][0]), at.call("audio/levels.bin")] + styles, out)
+	return Array("".join(out).strip_edges().split("\n"))

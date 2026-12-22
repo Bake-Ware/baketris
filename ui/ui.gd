@@ -315,6 +315,10 @@ func _draw() -> void:
 		_scrim(m_oy)
 		_at(m_oy, true)
 		_settings()
+	elif st == M.SONGS:
+		_scrim(m_oy)
+		_at(m_oy, true)
+		M.shelf.draw(self)
 	elif st == M.CONTROLS:
 		_scrim(m_oy)
 		_at(m_oy, true)
@@ -650,7 +654,7 @@ func _menu() -> void:
 	if M.step == M.STEP_PLAYERS:
 		_hints([["A", "NEXT"], ["B", "BACK"], ["START", "PLAY NOW"]])
 		return
-	_hints([["A", "CHANGE" if M.step == M.STEP_THEME and M.on_cycle() else "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + ([["X", "FAVOURITE"]] if M.step == M.STEP_THEME and not M.on_cycle() else []) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
+	_hints([["A", "CHANGE" if M.step == M.STEP_THEME and M.on_cycle() else "PLAY" if last else "NEXT"]] + ([] if M.step == M.STEP_MODE else [["B", "BACK"]]) + ([["X", "FAVOURITE"]] if M.step == M.STEP_THEME and not M.on_cycle() else [["X", "FIND SONGS"]] if M.step == M.STEP_MUSIC else []) + [["START", "PLAY NOW"], ["Y", "SETTINGS"]])
 
 
 func menu_col() -> Color:
@@ -778,6 +782,10 @@ func _step_level() -> void:
 func _step_music() -> void:
 	panel(Rect2(48, 104, 640, 632))
 	txt("MUSIC", 84, 162, 40, col("accent"), 0, HEAVY)
+	if main.by_touch():                                       # (a pad has X for it, and they are at the end of the list)
+		slab(Rect2(428, 126, 226, 44), col("accent", 0.9), 8)
+		txt("FIND SONGS", 541, 157, 26, on_accent(), 1, HEAVY)
+		hit(Rect2(420, 116, 250, 62), "songs", SongShelf.FIND)
 	var list: Array = main.items()
 	var rows := mini(list.size(), 13)
 	var top: int = clampi(main.sel - rows / 2, 0, list.size() - rows)

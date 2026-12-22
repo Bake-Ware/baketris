@@ -1,14 +1,15 @@
 extends Node
 ## Baketris: the game's states, the pad, and what each event sounds and shows like.
 
-enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI, BENCH }       # MULTI: a table (multi.gd has it); BENCH: the benchmark (bench.gd)
+enum { BOOT, MENU, SETTINGS, CONTROLS, READY, PLAY, PAUSE, OVER, MULTI, BENCH, SONGS }       # MULTI: a table (multi.gd has it); BENCH: the benchmark (bench.gd); SONGS: finding and adding songs (ui/song_shelf.gd)
 const MENU_ITEMS := ["BAKETRIS", "ZEN", "MARATHON", "SPRINT", "ULTRA", "VERSUS", "SCORE ATTACK", "SETTINGS", "CONTROLS", "QUIT"]
 const MENU_MODE := [Rules.BAKETRIS, Rules.ZEN, Rules.MARATHON, Rules.SPRINT, Rules.ULTRA, Multi.M_VERSUS, Multi.M_SCORE]
-const DOES := ["TEST VOICE", "BENCHMARK", "BACK"]       # settings that are something to do, not to set
-const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
+const DOES := ["TEST VOICE", "BENCHMARK", "FIND SONGS", "ADD A MIDI", "BACK"]       # settings that are something to do, not to set
+const ROWS := ["THEME", "THEME CYCLE", "CYCLE FROM", "CYCLE ORDER", "SONG", "FIND SONGS", "ADD A MIDI", "MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "ANNOUNCER", "ANNOUNCER VOLUME", "BAKETRIS CALL", "TEST VOICE",
 	"ENERGY", "OVERDRIVE SMASH", "GHOST", "DAS", "ARR", "SOFT DROP", "D-PAD / STICK UP", "SCREEN SHAKE", "REDUCE FLASHES", "RUMBLE", "BACK"]
 enum { STEP_MODE, STEP_LEVEL, STEP_MUSIC, STEP_THEME, STEP_PLAYERS }       # the start-game wizard (state MENU)
 const STEP_NAMES := ["MODE", "LEVEL", "MUSIC", "THEME", "PLAYERS"]
+const SONG_ITEMS := ["FIND SONGS", "ADD A MIDI"]       # after the songs in the MUSIC step
 const TAB_ALL := 1
 const CYCLE_ROWS := ["CHANGE", "FROM", "ORDER"]
 const TOUCH_ROWS := ["TOUCH PAD", "DRAG SPEED"]       # a touch screen's own settings
@@ -38,6 +39,8 @@ var ses: Session
 var view: BoardView
 var ui: GameUI
 var audio: AudioDirector
+var shelf: SongShelf
+var shelf_from := MENU                 # where SONGS returns
 var bot := Bot.new()
 var state := BOOT
 var boot_i := 0
@@ -132,6 +135,9 @@ func _ready() -> void:
 	audio = AudioDirector.new()
 	audio.settings = settings
 	add_child(audio)
+	shelf = SongShelf.new()
+	shelf.main = self
+	add_child(shelf)
 	mode = settings.mode
 	theme_now = settings.theme_at if settings.theme_cycle else settings.theme
 	theme_to = theme_now
@@ -211,6 +217,9 @@ func _boot() -> void:
 		if OS.get_cmdline_user_args().has("--time"):
 			print("ready after %d ms" % Time.get_ticks_msec())
 		go_menu()
+		if audio.music.why:                              # (no player here: the game goes on without music, and says so once)
+			ui.tip(audio.music.why)
+		shelf.from_outside(OS.get_cmdline_args())
 
 
 ## Puts a theme on now: at once, or the picture turning into it (quickly, under the wizard's
@@ -272,7 +281,7 @@ func _cold_tick(dt: float) -> void:
 			if f:
 				f.store_string(JSON.stringify({"key": cold_key, "left": cold}))
 			break
-	if (state == MENU or state == CONTROLS or state == SETTINGS) and idle_t > 1.5 and theme_to == theme_now and view.tasks.is_empty() and not view.morphing() and not view.loading() and not cold.is_empty():
+	if state in [MENU, CONTROLS, SETTINGS, SONGS] and idle_t > 1.5 and theme_to == theme_now and view.tasks.is_empty() and not view.morphing() and not view.loading() and not cold.is_empty():
 		view.want(cold[0])
 
 
@@ -453,8 +462,9 @@ func take_choice() -> void:
 		STEP_LEVEL:
 			settings.start_level = sel + 1
 		STEP_MUSIC:
-			settings.song = Settings.song_choices()[sel]
-			_preview_song()
+			if sel < Settings.song_choices().size():
+				settings.song = Settings.song_choices()[sel]
+				_preview_song()
 		STEP_THEME:
 			var l := tab_list(tab)
 			if l:
@@ -722,7 +732,7 @@ func _process(delta: float) -> void:
 			multi.tick(dt)
 		BENCH:
 			bench.tick(ms)
-		MENU, SETTINGS, CONTROLS:
+		MENU, SETTINGS, CONTROLS, SONGS:
 			if demo:
 				bot.tick(ses, ms, 420.0)
 				ses.tick(ms)
@@ -742,7 +752,8 @@ func _process(delta: float) -> void:
 		_web_safe_tick(dt)
 	if moved_snd and not demo:
 		audio.play("move", 0.5)
-	audio.muted = demo and state != SETTINGS and state != MENU
+	audio.muted = demo and not state in [SETTINGS, MENU, SONGS]
+	shelf.tick(dt)
 	view.beat = audio.beat
 	view.calm = state != PLAY and (state != MULTI or multi.calm())
 	view.update(dt, state == PLAY or demo or state == MULTI)
@@ -1271,6 +1282,12 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 				if arg == "Y" and multi.state == Multi.LOST:
 					multi.cpu_takes_over()
 		return
+	if kind == "songs":
+		if state == SONGS:
+			shelf.hit(arg[0], arg[1])
+		else:
+			shelf.open(arg)
+		return
 	match kind:
 		"key" when arg == "MORE":                     # the settings, a page on (from the end: to the top)
 			sel = sel + 18 if sel + 11 < rows.size() - 1 else 0
@@ -1308,7 +1325,7 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 				MENU:
 					var again := i == sel
 					sel = i
-					if step == STEP_MODE or (again and step != STEP_LEVEL):
+					if step == STEP_MODE or (again and step != STEP_LEVEL) or (step == STEP_MUSIC and items()[i] in SONG_ITEMS):
 						activate()
 					else:
 						take_choice()
@@ -1327,7 +1344,7 @@ func touch_hit(kind: String, arg: Variant, _at: Vector2) -> void:
 
 ## A drag through a list: one row on.
 func touch_scroll(d: int) -> void:
-	if state in [MENU, SETTINGS]:
+	if state in [MENU, SETTINGS] or (state == SONGS and not shelf.typing):
 		nav("down" if d > 0 else "up")
 
 
@@ -1335,6 +1352,8 @@ func touch_scroll(d: int) -> void:
 func touch_swipe(d: int) -> void:
 	if state == MENU and step == STEP_THEME:
 		change_tab(d)
+	elif state == SONGS:
+		shelf.tab(d)
 
 
 func buzz(kind: int) -> void:
@@ -1475,6 +1494,8 @@ func _key(e: InputEventKey) -> void:
 			else:
 				ses.release(a)
 		return
+	if state == SONGS and shelf.key(e):
+		return
 	var nav: String = {KEY_UP: "up", KEY_DOWN: "down", KEY_LEFT: "left", KEY_RIGHT: "right"}.get(e.keycode, "")
 	if nav != "":
 		_nav_key(nav, e.pressed)
@@ -1485,7 +1506,10 @@ func _key(e: InputEventKey) -> void:
 	elif e.pressed and (e.keycode == KEY_Q or e.keycode == KEY_E) and state == MENU and step == STEP_THEME:
 		change_tab(1 if e.keycode == KEY_E else -1)
 	elif e.pressed and e.keycode == KEY_F:
-		mark_favourite()
+		if state == MENU and step == STEP_MUSIC:
+			shelf.open(SongShelf.FIND)
+		else:
+			mark_favourite()
 	elif e.pressed and e.keycode == KEY_P and state == MENU:
 		start_game(mode)
 	elif e.pressed and e.keycode == KEY_S and state == MENU:
@@ -1519,16 +1543,27 @@ func pad_button(b: int, down: bool) -> void:
 			if down:
 				if state == MENU:
 					start_game(mode)
+				elif state == SONGS and shelf.typing:
+					shelf.done()
 				else:
 					activate()
 		JOY_BUTTON_X:
 			if down:
-				mark_favourite()
+				if state == SONGS:
+					shelf.pad_x()
+				elif state == MENU and step == STEP_MUSIC:
+					shelf.open(SongShelf.FIND)
+				else:
+					mark_favourite()
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if down and state == SONGS:
+				shelf.tab(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
 			if down and state == MENU and step == STEP_THEME:
 				change_tab(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
 		JOY_BUTTON_Y:
-			if down and state == MENU:
+			if down and state == SONGS:
+				shelf.pad_y()
+			elif down and state == MENU:
 				open_settings(MENU)
 		JOY_BUTTON_A:
 			if down:
@@ -1616,7 +1651,7 @@ func items() -> Array:
 			match step:
 				STEP_MODE: return MENU_ITEMS
 				STEP_LEVEL: return range(1, 21)
-				STEP_MUSIC: return Settings.song_choices().map(func(i: int) -> String: return Settings.song_label(i))
+				STEP_MUSIC: return Settings.song_choices().map(func(i: int) -> String: return Settings.song_label(i)) + SONG_ITEMS
 			return CYCLE_ROWS if on_cycle() else tab_list(tab).map(func(t: int) -> String: return Themes.NAMES[t])
 		SETTINGS: return rows
 		PAUSE: return PAUSE_ITEMS
@@ -1626,6 +1661,9 @@ func items() -> Array:
 
 func nav(d: String) -> void:
 	if state == BOOT:
+		return
+	if state == SONGS:
+		shelf.nav(d)
 		return
 	var n := items().size()
 	if n == 0:
@@ -1670,6 +1708,7 @@ func nav(d: String) -> void:
 
 func activate() -> void:
 	match state:
+		SONGS: shelf.press()
 		MENU:
 			audio.play("tick", 0.6)
 			if step == STEP_MODE and sel >= MENU_MODE.size():
@@ -1686,6 +1725,9 @@ func activate() -> void:
 					return
 				if tab_list(tab).is_empty():
 					return
+			if step == STEP_MUSIC and items()[sel] in SONG_ITEMS:
+				shelf.open(SONG_ITEMS.find(items()[sel]))
+				return
 			take_choice()
 			step_on()
 		SETTINGS:
@@ -1693,6 +1735,9 @@ func activate() -> void:
 				back()
 			elif rows[sel] == "BENCHMARK":
 				start_bench()
+			elif rows[sel] in SONG_ITEMS:
+				audio.play("tick", 0.6)
+				shelf.open(SONG_ITEMS.find(rows[sel]))
 			else:
 				adjust(1)
 		CONTROLS:
@@ -1731,8 +1776,30 @@ func open_settings(from: int) -> void:
 	sel = 0
 
 
+## Out of SONGS: the picked song goes on, or begins again.
+func shelf_left() -> void:
+	state = shelf_from
+	if state == SETTINGS and back_to == PAUSE and settings.song != Settings.MUSIC_OFF:
+		if (Songs.has(settings.song) and audio.song != settings.song) or not audio.playing():
+			_start_music()
+		audio.pause_music(false)
+	else:
+		_preview_song()
+	if state == MENU:
+		var to := sel
+		go_step(step)
+		if step == STEP_MUSIC and settings.song == Settings.CYCLE:
+			sel = mini(to, items().size() - 1)
+		elif step == STEP_MODE:
+			sel = mini(to, items().size() - 1)
+	else:
+		sel = maxi(0, rows.find("SONG"))
+
+
 func back() -> void:
 	match state:
+		SONGS:
+			shelf.back()
 		MENU:
 			audio.play("tick", 0.4)
 			step_back()
@@ -1792,6 +1859,8 @@ func value(row: String) -> String:
 		"SCREEN SHAKE": return ["OFF", "LOW", "MEDIUM", "FULL"][settings.shake]
 		"REDUCE FLASHES": return on.call(settings.calm_flash)
 		"CAMERA TILT": return on.call(settings.tilt)
+		"FIND SONGS": return "FREE ONES"
+		"ADD A MIDI": return "ANY FILE"
 		"BENCHMARK": return "TAP: A MINUTE" if by_touch() else "A MINUTE" if hint_name("A") == "" else "PRESS " + hint_name("A")
 		"RUMBLE", "HAPTICS": return on.call(settings.haptics)
 		"TOUCH PAD": return on.call(settings.touch_pad)
