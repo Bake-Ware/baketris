@@ -32,7 +32,10 @@ browser its own database and cache, so it can be served from the same address, s
 feature `next`; the `.next` lines in `project.godot` are its name, version and user folder, and do nothing in any other
 build.
 
-CI (`.github/workflows/ci.yml`) runs `tools/test.sh` on every push.
+CI (`.github/workflows/ci.yml`) runs `tools/test.sh` on every push. It plays the browser version too, but not
+its song search: the library's files are not in the repository. Before a release run that here, on the final build:
+`node tests/web_smoke.mjs dist/web --gpu --part=songs` (`python3 tests/web_serve.py` serves `dist/midi/` beside the game); the other parts
+are `packs` (with `--then=cached`), `game`, `table`, `music`, `input` and `saves1` (with `--then=saves2`).
 
 ## Secrets
 

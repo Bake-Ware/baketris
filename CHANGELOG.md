@@ -14,7 +14,7 @@ Bring your own music. The songs are played live now, from notes, by each theme's
 - **The three songs sound as they did**, each theme's arrangement measured against the recording it replaces; they are now played,
   not played back. Verses and choruses, layers on bar lines, and the crossing from one theme's style into the next at the same place
   in the song are as before. The same small synthesiser runs on every platform, the browser too.
-- **Far smaller downloads.** Android 41 MB (it was 220), Linux and the Deck about a fifth, Windows and macOS less than half. In a
+- **Far smaller downloads.** Android 42 MB (it was 220), Linux and the Deck about a fifth, Windows a sixth, macOS less than a third. In a
   browser a new theme no longer waits for its music.
 - Windows comes as a .zip now, two files that belong together: the game, and the `.dll` that plays the music.
 - If the music's player cannot run on a machine, the game goes on without music and says so once.

@@ -8,8 +8,6 @@ import http.server, os, re, sys, time, urllib.parse
 
 DIR, PORT = os.path.abspath(sys.argv[1]), int(sys.argv[2])
 MIDI = os.environ.get("MIDI") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist/midi")
-# (a checkout has no library: dist/midi is made from thousands of fetched files. Every piece is this one then)
-STAND_IN = None if os.path.isdir(MIDI) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio/songs/undertow.mid")
 PREFIX = (sys.argv[3] if len(sys.argv) > 3 else "/play").rstrip("/")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm",
          ".pck": "application/octet-stream", ".png": "image/png", ".json": "application/json"}
@@ -44,9 +42,6 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path.startswith("/midi/") and re.fullmatch(r"index\.json|[0-9a-f]{16}\.mid", u.path[6:]) and os.path.isfile(os.path.join(MIDI, u.path[6:])):
             with open(os.path.join(MIDI, u.path[6:]), "rb") as f:      # (the library of songs, beside the game on the site)
                 return self.send(200, f.read(), "application/json" if u.path.endswith("json") else "audio/midi")
-        if STAND_IN and re.fullmatch(r"/midi/[0-9a-f]{16}\.mid", u.path):
-            with open(STAND_IN, "rb") as f:
-                return self.send(200, f.read(), "audio/midi")
         if not u.path.startswith(PREFIX + "/"):
             return self.send(404, b"not here", "text/plain")
         rel = urllib.parse.unquote(u.path[len(PREFIX) + 1:]) or "index.html"
