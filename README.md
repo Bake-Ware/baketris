@@ -49,20 +49,20 @@ storage; fetched themes stay cached, so it plays offline once they have been fet
 
 ## Pictures
 
-![Six of the 65 themes: NEON, CLAY, 8-BIT, COSMOS, OILS, CYBERPUNK](docs/themes.jpg)
+![Six of the 65 themes: FORGE, GARDEN, DESERT, COSMOS, BAKERY, PAPER](docs/themes.jpg)
 
 ![A 4-line clear in GARAGE: the stack blown apart](docs/blast.jpg)
 
 ![Four players at one table in RETROWAVE: the middle well's blast thrown into its neighbours](docs/table.jpg)
 
-![On a phone, upright: TOON, E-INK, DISCO, and the menu](docs/phone.jpg)
+![On a phone, upright: GLACIER, STORM, RETROWAVE, and the menu](docs/phone.jpg)
 
 ## Modes
 
 | Mode | |
 |---|---|
 | **BAKETRIS** | A 4-line clear blows every block left off the stack. They tumble and land as the new stack; rows clear in the air as they fill, and four at once blast again (five blasts in a row at most). Levels as in Marathon, no line limit. |
-| **ZEN** | The BAKETRIS blast too, endless at the level-1 speed. No levels, goal or timer. Topping out clears the well with a soft blast and play goes on. |
+| **ZEN** | The BAKETRIS blast too, endless at the level-1 speed. No levels, goal or timer. Topping out clears the well with a soft blast and play goes on. Its best score is kept while you play. |
 | **MARATHON** | 150 lines, faster every ten. |
 | **SPRINT** | 40 lines against the clock. |
 | **ULTRA** | Two minutes. |
