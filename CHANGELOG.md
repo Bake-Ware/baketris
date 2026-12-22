@@ -1,5 +1,10 @@
 # Changes
 
+## 2.0.1
+
+- **The game could freeze for good** on devices with few processor cores, when the theme changed quickly just after it had started. It can't any more.
+- Nothing else has changed since 2.0.0. The browser version never had it.
+
 ## 2.0.0
 
 Bring your own music. The songs are played live now, from notes, by each theme's own band.
