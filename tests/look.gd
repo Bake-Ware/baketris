@@ -3,7 +3,7 @@ extends SceneTree
 ## a small greedy packer from a fixed seed), fixed moments, and frames through a clear, the four-line
 ## blast and a smash. Needs a display (a headless compositor) and --fixed-fps 60.
 ##   godot --path . --fixed-fps 60 -s tests/look.gd -- --fresh --nofocus OUT [themes|all] [moments]
-## Moments: empty half top danger drive drop clear quad smash menu theme pause end. Add ":light" for LIGHT.
+## Moments: bare empty half top danger drive drop clear quad smash menu theme pause end. Add ":light" for LIGHT.
 
 var main: Node
 var out := ""
@@ -111,9 +111,10 @@ func _initialize() -> void:
 						main.go_step(["mode", "level", "music", "theme"].find(s))
 					await frames(60)
 					await shot(name)
-				"empty", "half", "top", "danger", "drive":
+				"empty", "half", "top", "danger", "drive", "bare":
 					await game(Rules.BAKETRIS)
-					stack({"empty": 0, "half": 9, "top": 15, "danger": 18, "drive": 9}[s], 11)
+					main.ui.visible = s != "bare"             # (bare: nothing over the picture, for the download page)
+					stack({"empty": 0, "half": 9, "top": 15, "danger": 18, "drive": 9, "bare": 9}[s], 11)
 					put(Rules.T, 0, 4, 19 if s == "danger" else 17)
 					for k in 60:
 						main.ui.ban_t = 9.0
@@ -126,9 +127,17 @@ func _initialize() -> void:
 							main.view.beat = 0.6
 						else:
 							main.ses.energy.e = 0.4
+						if s == "bare":
+							main.view.mini_mm.layers = 0
+							for p: Node3D in main.view.panels:
+								p.layers = 0
 						await frames(1)
 					cells(name)
 					await shot(name)
+					main.ui.visible = true
+					main.view.mini_mm.layers = 1
+					for p: Node3D in main.view.panels:
+						p.layers = 1
 				"drop":
 					await game(Rules.BAKETRIS)
 					stack(9, 11)

@@ -24,7 +24,7 @@ From the [Releases page](https://github.com/Bake-Ware/baketris/releases), or fro
 | Linux x86_64 | `baketris-<version>-linux-x86_64.tar.gz` | `tar xf baketris-*-linux-x86_64.tar.gz && baketris/baketris.sh`, or `baketris/install.sh` to put it in `~/Games/Baketris` and the desktop's menu. Vulkan needed. |
 | Steam Deck | `baketris-<version>-deck.tar.gz` | In Desktop Mode, `tar xf baketris-*-deck.tar.gz && baketris/install.sh`; it tells you how to add it to Steam (no Proton). |
 | Android 7+, arm64 | `baketris-<version>-android.apk` | Open it on the phone and allow installing from that app, or `adb install`. It is `systems.bake.baketris3d`; Vulkan, or OpenGL ES 3 where there is none. |
-| A browser (iPhone and iPad too) | <https://baketris.bake.systems/play/> | Nothing to install; about 12 MB to start, each theme's sounds fetched as it comes. See [below](#in-a-browser). |
+| A browser (iPhone and iPad too) | <https://baketris.bake.systems/play/> | Nothing to install; about 15 MB to start, each theme's sounds fetched as it comes. See [below](#in-a-browser). |
 | iPhone | none yet | Play in Safari (above), or build it yourself from source with Xcode (see [Building](#building)); there is no App Store or TestFlight build yet. |
 
 ### macOS, the first time

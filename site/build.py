@@ -4,8 +4,8 @@
     python3 site/build.py
 
 The footage (dist/site/media) is made by tools/record.sh and tools/encode_site.sh and is left as it
-is. The APKs are not copied: on the server they sit beside index.html already
-(./baketris-1.6.1.apk and ./baketris.apk).
+is; so are the small pictures of the themes and of the joins (tools/site_stills.sh). The APKs are not copied: on the server they sit beside index.html already
+(./baketris-<version>-android.apk and ./baketris.apk).
 Needs Pillow (with WebP) and fontTools.
 """
 import os
@@ -74,7 +74,7 @@ def art():
     # wide screens: the whole band
     hero.resize((1920, 620), Image.LANCZOS).save(out("art-wide.jpg"), quality=78, optimize=True, progressive=True)
     # phones: a square round the burst
-    cx, side = 2600, hero.height
+    cx, side = 2900, hero.height
     x0 = max(0, min(hero.width - side, cx - side // 2))
     hero.crop((x0, 0, x0 + side, side)).resize((900, 900), Image.LANCZOS).save(
         out("art-tall.jpg"), quality=76, optimize=True, progressive=True)
@@ -83,10 +83,10 @@ def art():
 
 def og(hero):
     W, H = 1200, 630
-    # cover 1200x630 from the band, centred a little right of the middle (the burst)
+    # cover 1200x630 from the band, the burst right of its middle
     h = hero.height
     w = round(h * W / H)
-    x0 = max(0, min(hero.width - w, 2350 - w // 2))
+    x0 = max(0, min(hero.width - w, 2700 - w // 2))
     im = hero.crop((x0, 0, x0 + w, h)).resize((W, H), Image.LANCZOS)
     shade = Image.new("RGBA", (W, H))
     d = ImageDraw.Draw(shade)
@@ -100,8 +100,8 @@ def og(hero):
     lg = lg.resize((lw, round(lg.height * lw / lg.width)), Image.LANCZOS)
     im.alpha_composite(lg, ((W - lw) // 2, 70))
     # a line under it, in the game's lettering
-    font = ImageFont.truetype(HEAVY, 58)
-    text = "FOR ANDROID PHONES"
+    font = ImageFont.truetype(HEAVY, 54)
+    text = "PHONES · PC · STEAM DECK · BROWSER"
     d = ImageDraw.Draw(im)
     tw = d.textlength(text, font=font)
     x, y = (W - tw) / 2, 70 + lg.height + 22
@@ -124,6 +124,22 @@ def icons():
     ic.save(out("favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])
 
 
+def names():
+    """The game's own list of its themes."""
+    src = open(os.path.join(ROOT, "view", "themes.gd"), encoding="utf-8").read()
+    return re.findall(r'"([^"]+)"', re.search(r"const NAMES := \[(.*?)\]", src, re.S).group(1))
+
+
+def wall(html):
+    """The wall: a small picture of every theme (tools/site_stills.sh), each loaded as it comes near."""
+    li = []
+    for i, n in enumerate(names()):
+        f = "themes/%02d.webp" % i
+        w, h = Image.open(out(f)).size
+        li.append('    <li><img src="%s" width="%d" height="%d" loading="lazy" decoding="async" alt="">%s</li>' % (f, w, h, n))
+    return html.replace("<!-- themes -->", "\n".join(li))
+
+
 def main():
     if not os.path.isdir(os.path.join(OUT, "media")):
         sys.exit("dist/site/media is missing: run tools/record.sh and tools/encode_site.sh first")
@@ -133,6 +149,7 @@ def main():
     size = logo()
     html = open(out("index.html"), encoding="utf-8").read()
     html = re.sub(r'(class="logo" src="logo.png" )width="\d+" height="\d+"', r'\1width="%d" height="%d"' % size, html)
+    html = wall(html)
     open(out("index.html"), "w", encoding="utf-8").write(html)
     og(art())
     icons()
