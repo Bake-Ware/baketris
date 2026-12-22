@@ -102,6 +102,38 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 		window.AudioContext = Wrapped;
 		if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
 	}
+	// The engine's sound comes through two worklets. A browser now and then fails to load one ("AbortError: Unable to
+	// load a worklet's module"), and the engine asks once: no sound till the page is loaded again. So: one after the
+	// other, and a failed one again, under a fresh address (a failure is remembered by the address), then as a blob.
+	if (window.AudioWorklet && AudioWorklet.prototype.addModule) {
+		const add = AudioWorklet.prototype.addModule, WAITS = [100, 300, 700, 1500, 3000];
+		let line = Promise.resolve();
+		const once = async (w, url, n) => {
+			if (n < 3) return add.call(w, n ? url + '?again=' + n + '-' + Date.now().toString(36) : url);
+			const r = await fetch(url);
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			const b = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+			try { return await add.call(w, b); } finally { URL.revokeObjectURL(b); }
+		};
+		const tries = async (w, url) => {
+			for (let n = 0; ; n++) {
+				try {
+					const r = await once(w, url, n);
+					if (n) console.log('sound worklet: loaded at try ' + (n + 1));
+					return r;
+				} catch (e) {
+					if (n >= WAITS.length) throw e;
+					console.warn('sound worklet: try ' + (n + 1) + ' failed (' + (e && e.message || e) + ')');
+					await new Promise((go) => setTimeout(go, WAITS[n]));
+				}
+			}
+		};
+		AudioWorklet.prototype.addModule = function (url) {
+			const p = line.then(() => tries(this, url));
+			line = p.catch(() => {});
+			return p;
+		};
+	}
 	const touchy = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 	let lock = null, keep = false;
 	async function wake() {

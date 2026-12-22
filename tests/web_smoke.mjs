@@ -3,7 +3,8 @@
 // table of CPUs, the stems, the frames' times). Fails on a "[smoke] FAIL", on any error on the
 // console, or if it never says DONE. Says what was fetched and how long things took.
 //   node tests/web_smoke.mjs DIST_WEB [--part=game] [--gpu] [--size=1280x800] [--phone] [--ios]
-//        [--offline-at=SECONDS] [--shots=PREFIX@s1,s2] [--timeout=600] [--then=PART] [--json=FILE]
+//        [--worklet-fails=N] [--offline-at=SECONDS] [--shots=PREFIX@s1,s2] [--timeout=600] [--then=PART] [--json=FILE]
+// --worklet-fails=N: each of the engine's two sound worklets fails to load N times first (web/shell.html tries again).
 // --then=PART loads the page again (the same browser profile) with ?smoke=PART after the first is done.
 // Needs Node 22 (fetch, WebSocket) and Chrome or Chromium (CHROME=path, else found on the PATH).
 import { spawn, execFileSync } from "node:child_process";
@@ -85,6 +86,14 @@ for (const m of ["Runtime.enable", "Log.enable", "Page.enable", "Network.enable"
 await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: opt.phone ? 2.625 : 1, mobile: !!opt.phone });
 if (opt.phone) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 if (opt.ios || opt.phone) await send("Emulation.setUserAgentOverride", { userAgent: opt.ios ? IOS_UA : ANDROID_UA, platform: opt.ios ? "iPhone" : "Linux armv8l" });
+if (opt["worklet-fails"]) await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+	const add = AudioWorklet.prototype.addModule, seen = {};
+	AudioWorklet.prototype.addModule = function (url) {
+		const k = String(url).startsWith("blob:") ? "blob" : String(url).split("?")[0];
+		seen[k] = (seen[k] || 0) + 1;
+		return seen[k] <= ${+opt["worklet-fails"]} ? Promise.reject(new DOMException("made to fail", "AbortError")) : add.call(this, url);
+	};
+})()` });
 
 // What the smoke asks for with "[smoke] do ...": real input through the browser, at shares of the page.
 const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Escape: 27, Space: 32, KeyX: 88, KeyZ: 90, KeyP: 80 };
@@ -184,8 +193,13 @@ async function run(part) {
 	const r = { part: part || "all", marks, memoryMB: JSON.parse(mem || "{}"), fetched: Object.fromEntries(Object.keys(groups).map((g) => [g, { files: counts[g], MB: +(groups[g] / 1e6).toFixed(2) }])),
 		done: mine.some((l) => l.includes("[smoke] DONE")), fails: mine.filter((l) => l.includes("[smoke] FAIL")), frames: mine.filter((l) => l.includes("frame time")).map((l) => l.replace(/^.*\[smoke\] /, "")) };
 	summary.runs.push(r);
-	for (const l of mine) if (/\[smoke\]|EXCEPTION|\[error\]|\[log error\]|\[driver\]/.test(l)) console.log(l);
+	for (const l of mine) if (/\[smoke\]|sound worklet|EXCEPTION|\[error\]|\[log error\]|\[driver\]/.test(l)) console.log(l);
 	console.log(`web_smoke ${r.part}: engine started ${marks.engine ?? "?"} s, menu ${marks.menu ?? "?"} s; fetched ${JSON.stringify(r.fetched)}; memory ${mem}`);
+	if (opt["worklet-fails"]) {
+		const back = mine.filter((l) => /sound worklet: loaded at try/.test(l)).length;
+		console.log(`${back === 2 ? "ok  " : "FAIL"} the sound worklets came back after ${opt["worklet-fails"]} failed tries (${back} of 2)`);
+		if (back !== 2) failed++;
+	}
 	if (!r.done) { console.log(`FAIL web_smoke ${r.part}: never DONE`); failed++; }
 	failed += r.fails.length;
 }

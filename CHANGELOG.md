@@ -8,7 +8,7 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
   colour (molten metal, sand, hedges, clay), or stays one solid piece until something cuts it (a car part, a cake, a
   wrapped present), or is four squares, as before. Blocks that touch darken where they meet, what is on top catches the
   light, and a cut face shows its inside. Whatever explodes still breaks into single squares, always.
-- **Clears made of the material.** Ice cracks, sand pours away, paper burns, a screen blanks out: fifteen ways to go.
+- **Clears made of the material.** Ice cracks, sand pours away, paper burns, a screen blanks out: seventeen ways to go.
 - **The blast.** A held breath, then light that floods the place, blocks white-hot that cool to their own colour as they
   fly, dust, and a scorched wall that fades. The OVERDRIVE smash is its own thing now: a pillar of fire.
 - **The well comes first.** The scenery is drawn back behind it in all 65 themes; the ghost and the seven colours are
@@ -27,7 +27,8 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
   screen (and in `benchmark.txt` in the game's user folder). RENDER SCALE's AUTO works in finer steps.
 - The game could stand still for good when two themes were being made ready at once; fixed.
 - **In a browser** the colours are now those of the downloads: they were darker and redder than meant, and VOXEL TUBE's
-  blocks could not be seen at all.
+  blocks could not be seen at all. And a browser that fails to load the game's sound at the start is asked again:
+  before, that game had no sound.
 - Lighter to draw, in most themes by a good deal, and no more work for the processor than before.
 - The first time a theme is ever shown on a machine it could stand still for up to two seconds while the graphics driver
   got its shaders ready: the theme now comes a moment later, and the game does not stop.
