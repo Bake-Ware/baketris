@@ -11,7 +11,7 @@ void fragment() {
 	// the ball: spots of light over everything, stars on what is bright
 	c = textureLod(TEXTURE, uv, 0.0).rgb;
 	vec3 s = vec3(0.0);
-	for (int i = 1; i <= 4; i++) { float q = float(i) * 5.0, f = 1.0 / float(i); s += (max(textureLod(TEXTURE, uv + vec2(q, q * 0.4) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv - vec2(q, q * 0.4) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv + vec2(-q * 0.4, q) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv - vec2(-q * 0.4, q) / R, 0.0).rgb - 0.85, 0.0)) * f; }
+	if (w < 0.98) for (int i = 1; i <= 4; i++) { float q = float(i) * 5.0, f = 1.0 / float(i); s += (max(textureLod(TEXTURE, uv + vec2(q, q * 0.4) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv - vec2(q, q * 0.4) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv + vec2(-q * 0.4, q) / R, 0.0).rgb - 0.85, 0.0) + max(textureLod(TEXTURE, uv - vec2(-q * 0.4, q) / R, 0.0).rgb - 0.85, 0.0)) * f; }
 	c += s * 0.42 * (1.0 + 0.3 * heat) * mix(1.0, 0.07, w);
 	vec2 d = (uv - vec2(0.15, 0.16)) * vec2(1.6, 1.0);
 	float r = length(d), an = atan(d.y, d.x) + (clock + heat_t * 0.6) * 0.22;

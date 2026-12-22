@@ -227,7 +227,7 @@ static func _clockwork(root: Node3D, env: Environment, out: Dictionary) -> void:
 	Themes._sun(root, Color("ffdca8"), 1.25, Vector3(-40, -26, 0))
 	var warm := Themes._omni(root, Color("ff9a3a"), 4.0, Vector3(-10, 4, 4), 24.0)
 	var hot := Themes._omni(root, Color("ff4a1a"), 0.0, Vector3(9, 12, 2), 24.0)
-	Themes._mesh(root, Themes._quad(Vector2(80, 50)), Themes._std(Color("2a1a0e"), 0.4, 0.7), Vector3(0, 10, -11))
+	Themes._mesh(root, Themes._quad(Vector2(80, 50)), Themes._std(Color("2a1a0e"), 0.4, 0.7), Vector3(0, 10, -11)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Themes._mesh(root, Themes._quad(Vector2(80, 30)), Themes._std(Color("20140b"), 0.5, 0.5), Vector3(0, -2.0, 2), Vector3(-PI / 2, 0, 0))
 	var mats := [Themes._std(Color("a8782c"), 0.95, 0.32), Themes._std(Color("7a3f1e"), 0.9, 0.4), Themes._std(Color("5f5a52"), 0.95, 0.38)]
 	var gears := []
@@ -237,12 +237,12 @@ static func _clockwork(root: Node3D, env: Environment, out: Dictionary) -> void:
 			[-3.4, 22.8, -9.4, 4.2, 24, 1], [4.8, 23.0, -9.2, 3.8, 22, -1]]:
 		var n := Themes._mesh(root, BlockMesh.gear(d[3], d[4], 0.55, d[3] * 0.62), mats[gears.size() % 3], Vector3(d[0], d[1], d[2]))
 		for sp in 5:
-			Themes._mesh(n, BlockMesh.box(Vector3(d[3] * 1.3, d[3] * 0.11, 0.3)), mats[gears.size() % 3], Vector3.ZERO, Vector3(0, 0, sp * PI / 5))
+			Themes._mesh(n, BlockMesh.box(Vector3(d[3] * 1.3, d[3] * 0.11, 0.3)), mats[gears.size() % 3], Vector3.ZERO, Vector3(0, 0, sp * PI / 5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var hub := CylinderMesh.new()
 		hub.top_radius = d[3] * 0.17
 		hub.bottom_radius = d[3] * 0.2
 		hub.height = 0.9
-		Themes._mesh(n, hub, mats[(gears.size() + 1) % 3], Vector3.ZERO, Vector3(PI / 2, 0, 0))
+		Themes._mesh(n, hub, mats[(gears.size() + 1) % 3], Vector3.ZERO, Vector3(PI / 2, 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.set_meta("w", d[5] * 18.0 / d[4])
 		gears.append(n)
 	var pend := Node3D.new()

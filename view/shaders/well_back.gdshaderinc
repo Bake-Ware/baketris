@@ -45,7 +45,7 @@ void fragment() {
 	// the stack stands in front of it: its shadow, and its colour thrown back
 	vec2 tx = vec2(12.0, 24.0);
 	float cov = texture(field, (p + vec2(1.05, 1.42)) / tx).a;
-	vec4 near = texture(field, (p + vec2(1.0, 0.55)) / tx) * 0.6 + texture(field, (p + vec2(1.0, 1.0)) / tx) * 0.4;
+	vec4 near = texture(field, (p + vec2(1.0, 0.72)) / tx);
 	c *= 1.0 - mix(0.62, 0.30, pale) * smoothstep(0.05, 0.85, cov);
 	c += near.rgb * near.a * mix(0.055, -0.03, pale);
 	// what the last blast left on it, going as the pieces come

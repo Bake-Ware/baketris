@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, fog_disabled;
+render_mode cull_back, fog_disabled, specular_disabled;
 #include "common.gdshaderinc"
 #include "morph.gdshaderinc"
 #include "block.gdshaderinc"
@@ -23,8 +23,6 @@ void vertex() {
 void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
-	vec2 uv = face_uv(op, on);
-	float edge = block_edge(op);
 	float q = COLOR.r;
 	float band = step(0.5, fract(COLOR.g * 3.0 - (clock * 0.5 + heat_t * 0.5) + inst.a));
 	vec3 c3 = floor(col * 5.0 + 0.5) / 5.0;
@@ -36,6 +34,8 @@ void fragment() {
 	// armed: the piece burns
 	float a = armed * step(0.9, piece);
 	if (a > 0.0) {
+		vec2 uv = face_uv(op, on);
+		float edge = block_edge(op);
 		float f = fbm(uv * 3.0 + vec2(sd, -clock * 3.0));
 		vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), f) * (1.2 + 1.6 * pow(edge, 2.0)) * (0.8 + 0.3 * sin(clock * 14.0));
 		EMISSION = mix(EMISSION, fire * 0.42, a * (0.45 + 0.45 * f));

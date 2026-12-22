@@ -7,6 +7,12 @@ const AX := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.U
 	[Vector3.RIGHT, Vector3.FORWARD, Vector3.UP], [Vector3.RIGHT, Vector3.BACK, Vector3.DOWN]]   # u, v, normal
 
 
+## Corners that are the same are one: a third fewer to work out, each block, each frame.
+static func _done(st: SurfaceTool) -> ArrayMesh:
+	st.index()
+	return st.commit()
+
+
 ## A cube with rounded edges: half size h, edge radius r, seg steps round a corner.
 static func rounded(h: float, r: float, seg: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -33,7 +39,7 @@ static func rounded(h: float, r: float, seg: int) -> ArrayMesh:
 				for q in [a, a + n, a + 1, a + 1, a + n, a + n + 1]:
 					st.add_index(q)
 		base += n * n
-	return _welds(st.commit(), h, h - r, h - r)
+	return _welds(_done(st), h, h - r, h - r)
 
 
 ## A cube with chamfered edges (bev) and, on each face, a rim (rim wide) and a panel
@@ -66,7 +72,7 @@ static func paneled(h: float, bev: float, rim: float, depth: float, rivets := 0.
 			for c: Array in [[1, 1], [-1, 1], [-1, -1], [1, -1]]:
 				_dome(st, w * h + (u * c[0] + v * c[1]) * (o - rim * 0.5), u, v, w, rivets)
 	st.generate_normals()
-	return _welds(st.commit(), h, o, i2)
+	return _welds(_done(st), h, o, i2)
 
 
 static func _dome(st: SurfaceTool, at: Vector3, u: Vector3, v: Vector3, w: Vector3, r: float) -> void:
@@ -99,7 +105,7 @@ static func voxels(h: float, n: int, gap: float) -> ArrayMesh:
 						continue                            # facing the hollow middle
 					_quad(st, c + (f[2] + f[0] - f[1]) * hh, c + (f[2] + f[0] + f[1]) * hh, c + (f[2] - f[0] + f[1]) * hh, c + (f[2] - f[0] - f[1]) * hh)
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 ## A cube, chamfered (bev), each face a stack of square rings: [[inset, height], ...] from
@@ -131,7 +137,7 @@ static func profiled(h: float, bev: float, rings: Array) -> ArrayMesh:
 	var pan := o
 	for r: Array in rings:
 		pan -= r[0]
-	return _welds(st.commit(), h, o, pan)
+	return _welds(_done(st), h, o, pan)
 
 
 ## A cut stone: chamfered, each face rising in eight facets to an octagonal table.
@@ -163,7 +169,7 @@ static func gem(h: float, rise := 0.06) -> ArrayMesh:
 			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
 			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 ## Folded paper: each face a pinwheel of eight creased triangles.
@@ -184,7 +190,7 @@ static func origami(h: float, out := 0.05, fold := 0.045) -> ArrayMesh:
 			_tri(st, c1, m, mid)
 			_tri(st, m, c2, mid)
 	st.generate_normals()
-	return _welds(st.commit(), h, h - fold - 0.001, h)
+	return _welds(_done(st), h, h - fold - 0.001, h)
 
 
 ## Half a ball, flat side down the z axis, radius r: segs round, rings up, smooth.
@@ -205,7 +211,7 @@ static func cap(r: float, segs: int, rings: int) -> ArrayMesh:
 			var b := a + segs + 1
 			for q in [a, b, a + 1, a + 1, b, b + 1]:
 				st.add_index(q)
-	return st.commit()
+	return _done(st)
 
 
 ## The top half of rounded(): a soft slab to lay on a face.
@@ -260,7 +266,7 @@ static func hexcell(h: float, bev: float, r: float, depth: float) -> ArrayMesh:
 			_tri(st, w * h + a * o + b * o, w * (h + o) * 0.5 + a * (h + o) * 0.5 + b * o, (w + a + b) * (h - bev * 0.66))
 			_tri(st, w * h + a * o + b * o, (w + a + b) * (h - bev * 0.66), w * (h + o) * 0.5 + b * (h + o) * 0.5 + a * o)
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 static func _hexpt(a: float, r: float) -> Vector2:
@@ -293,7 +299,7 @@ static func mosaic(h: float, n: int, tilt: float) -> ArrayMesh:
 		var e := h - tilt * 2.2
 		_quad(st, f[2] * e + f[0] * h * 0.99 - f[1] * h * 0.99, f[2] * e + f[0] * h * 0.99 + f[1] * h * 0.99, f[2] * e - f[0] * h * 0.99 + f[1] * h * 0.99, f[2] * e - f[0] * h * 0.99 - f[1] * h * 0.99)
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := false) -> ArrayMesh:
@@ -322,7 +328,7 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := 
 			_tri(st, p + z, q + z, z)
 			_tri(st, q - z, p - z, -z)
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 ## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader.
@@ -349,7 +355,7 @@ static func merge(parts: Array) -> ArrayMesh:
 			for i in vs.size():
 				st.add_index(base + i)
 		base += vs.size()
-	var m := st.commit()
+	var m := _done(st)
 	if (parts[0][0] as Mesh).has_meta("join") and (parts[0][1] as Transform3D) == Transform3D():     # (what lies on it, a part with a colour, is moved out of the way: block_join)
 		m.set_meta("join", parts[0][0].get_meta("join"))
 	return m
@@ -380,7 +386,7 @@ static func plant(h: float, r: float, n: int) -> ArrayMesh:
 		for k: int in T:
 			st.add_index(i * L.size() + k)
 	_cube_of(st, rounded(h, r, 2), n * L.size())
-	return _welds(st.commit(), h, h - r, h - r)
+	return _welds(_done(st), h, h - r, h - r)
 
 
 ## n leaves (or petals) by themselves, for the scenery's shaders to put: UV along and across, UV2.x which.
@@ -396,7 +402,7 @@ static func tuft(n: int) -> ArrayMesh:
 			st.add_vertex(Vector3(c[0] - 0.5, c[1] * 0.1, 0))
 		for k: int in [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5]:
 			st.add_index(i * L.size() + k)
-	return st.commit()
+	return _done(st)
 
 
 ## A soft cube and, for each stream of grains that may run off its underside, n tiny ones (UV2: where across
@@ -416,7 +422,7 @@ static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> Ar
 			for q: int in [0, 2, 1, 0, 3, 2]:
 				st.add_index(base + q)
 			base += 4
-	return _welds(st.commit(), h, h - r, h - r)
+	return _welds(_done(st), h, h - r, h - r)
 
 
 ## The block itself among them, its corners numbered from `from`; gives how many there are then.
@@ -494,7 +500,7 @@ static func fracture(h: float, seeds: PackedVector3Array) -> ArrayMesh:
 				for q: Vector3 in [pts[0], pts[k + 1], pts[k]]:
 					st.set_uv(Vector2(q.x + 0.5, 0.5 - q.y))
 					st.add_vertex(q)
-	return st.commit()
+	return _done(st)
 
 
 static func box(size: Vector3) -> BoxMesh:
@@ -524,7 +530,7 @@ static func rock(seed_: int, size: Vector3, rough: float, n := 8) -> ArrayMesh:
 			var i2 := (i + 1) % (2 * n)
 			_quad(st, pts[j][i], pts[j][i2], pts[j + 1][i2], pts[j + 1][i])
 	st.generate_normals()
-	return st.commit()
+	return _done(st)
 
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:

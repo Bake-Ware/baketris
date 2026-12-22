@@ -27,7 +27,7 @@ void fragment() {
 	float tick = smoothstep(0.004, 0.001, abs(fract(an * 9.5493) - 0.5) * r * 0.1) * step(0.845, r) * step(r, 0.870);
 	c = mix(c, vec3(0.95, 0.76, 0.40), tick * 0.55 * (1.0 - w));
 	vec3 s = vec3(0.0);
-	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 6.0 : 13.0) / R, 0.0).rgb - 0.6, 0.0); }
+	if (w < 0.98) for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; s += max(textureLod(TEXTURE, uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 6.0 : 13.0) / R, 0.0).rgb - 0.6, 0.0); }
 	c += s * vec3(0.09, 0.065, 0.03);
 	COLOR = vec4(world(c, UV), 1.0);
 }

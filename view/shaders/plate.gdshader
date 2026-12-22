@@ -25,7 +25,8 @@ void fragment() {
 	float px = fwidth(p.x) * 0.8 + 0.001;
 	float r = how == 6 ? max(rad, 0.45) : how == 0 || how == 4 ? 0.12 : how == 5 || how == 7 ? 0.05 : min(rad, 0.6);
 	float d = box(p, b, r);
-	float n = vnoise(p * 3.0 + 7.0), fine = vnoise(p * vec2(23.0, 19.0));
+	float n = 0.5, fine = 0.5;
+	if (how == 0 || how == 2 || how == 4 || how == 5 || how == 7) { n = vnoise(p * 3.0 + 7.0); fine = vnoise(p * vec2(23.0, 19.0)); }
 	if (how == 5) d += (n - 0.5) * 0.10 + (fine - 0.5) * 0.05;                      // chipped
 	if (how == 2) {                                                                // torn off a roll: a row of bites down both ends
 		vec2 q = vec2(abs(p.x) - b.x, abs(fract(p.y * 2.2 + 0.5) - 0.5) / 2.2);
