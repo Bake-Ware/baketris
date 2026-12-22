@@ -61,6 +61,7 @@ func _initialize() -> void:
 	while main.state == main.BOOT:
 		await process_frame
 	s = main.settings
+	kinds_()
 	s.song = 0
 	s.mode = Rules.BAKETRIS
 	main.mode = Rules.BAKETRIS
@@ -140,6 +141,17 @@ func library() -> void:
 	TestLib.ok(not SongLibrary.right(SongLibrary.shelves[0][1][0], song("undertow")), "another file under a piece's name is not taken")
 
 ## What 1.9.0 makes of it is tried with 1.9.0 itself (.agent/ROLLBACK.md); here: what is written.
+func kinds_() -> void:
+	# they are of every kind: a tune alone, piano, two guitars, strings, choir, orchestra; the player reads each and knows its length
+	var kinds := {}
+	for i: int in SongLibrary.shelves[0][1]:
+		var id: int = main.audio.music.give(MusicPlayer.MIDI, SongLibrary.here(i))
+		TestLib.ok(id > 0 and absf(main.audio.music.text(MusicPlayer.INFO, id).get_slice("\n", 2).to_float() - SongLibrary.songs[i].n) < 1.0, "%s: read, its length known" % SongLibrary.songs[i].t)
+		main.audio.music.ask(MusicPlayer.FORGET, id)
+		kinds[SongLibrary.songs[i].i] = true
+	TestLib.ok(kinds.size() >= 6, "of many kinds (%d)" % kinds.size())
+
+
 func saves() -> void:
 	var i := Songs.add(song("undertow"), "own")
 	s.song = i

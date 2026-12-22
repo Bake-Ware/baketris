@@ -311,6 +311,8 @@ func _draw() -> void:
 		_scrim(m_oy)
 		_at(m_oy, true)
 		_menu()
+		if M.audio.music.why and M.step == M.STEP_MUSIC:
+			txt(M.audio.music.why, 84, 712, fit(M.audio.music.why, 540.0, 19), Color(1.0, 0.82, 0.45))
 	elif st == M.SETTINGS:
 		_scrim(m_oy)
 		_at(m_oy, true)
@@ -345,6 +347,11 @@ func _draw() -> void:
 		elif st == M.OVER:
 			_over()
 	_at(0.0)
+	var why: String = M.audio.music.why                  # (no player for the music here: said as the game starts, and in the MUSIC step)
+	if why and st in [M.MENU, M.SETTINGS] and tip_t > 0.0 and tip_s == why and not (st == M.MENU and M.step == M.STEP_MUSIC):
+		var w := minf(size.x - 40.0, 1000.0)
+		slab(Rect2(cx - w * 0.5, main.safe_rect().position.y + 6.0, w, 38), Color(0.02, 0.02, 0.03, 0.9), 8)
+		txt(why, cx, main.safe_rect().position.y + 32.0, fit(why, w - 40.0, 21), Color(1.0, 0.82, 0.45), 1)
 	if main.touch and main.settings.touch_pad and main.touch.playing():
 		_touch_pad()
 	for c: Array in cracks:
