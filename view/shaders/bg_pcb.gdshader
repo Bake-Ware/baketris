@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -25,4 +26,6 @@ void fragment() {
 	ROUGHNESS = 0.35;
 	float calm = smoothstep(4.0, 9.0, abs(wp.x));
 	EMISSION = pc * line * run * step(0.45, lane) * (0.8 + 0.6 * heat) * (0.25 + 0.75 * calm) + pc * 0.012 * heat * beat;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

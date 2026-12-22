@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // cards in the air: a face and a back
 varying flat vec4 inst;
@@ -44,4 +45,6 @@ void fragment() {
 	ROUGHNESS = 0.5;
 	EMISSION = k * 0.12;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

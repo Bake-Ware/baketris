@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying float h;
 varying flat float sd;
@@ -17,4 +18,6 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 0.7;
 	EMISSION = c * 0.25 + mix(vec3(0.1, 0.9, 0.6), vec3(0.9, 0.2, 0.7), heat / 3.0) * smoothstep(0.35, 0.5, abs(UV.x - 0.5) + 0.2 * h) * (0.05 + 0.12 * heat) * (0.5 + 0.5 * sin(h * 20.0 - clock * 3.0));
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

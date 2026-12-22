@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying flat vec4 inst;
 varying vec3 wn;
@@ -13,4 +14,5 @@ void fragment() {
 	gold *= 0.75 + 0.35 * smoothstep(0.03, 0.0, abs(e - 0.36));
 	float tw = pow(max(0.0, sin((clock + heat_t * 0.5) * (1.0 + inst.a) + inst.r * 60.0)), 24.0);
 	ALBEDO = gold * 1.0 + vec3(1.0, 0.95, 0.8) * tw * (0.5 + 0.5 * heat * 0.4);
+	ALBEDO = shown(ALBEDO);
 }

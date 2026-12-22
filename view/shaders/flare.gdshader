@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode skip_vertex_transform, unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "shown.gdshaderinc"
 #include "bits.gdshaderinc"
 // flat lights in the well's plane, thrown like the rest (view/bits.gd), the throw's "speed" their half
 // size: 0 along the faces that touched as a piece landed; 1 a row as it goes; 2 the air a hard drop
@@ -43,4 +44,5 @@ void fragment() {
 		ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.75, 0.35), clamp(m - 0.5, 0.0, 1.0)) * m;
 	}
 	if (kind < 3.0) ALBEDO = COLOR.rgb * m;
+	ALBEDO = shown(ALBEDO);
 }

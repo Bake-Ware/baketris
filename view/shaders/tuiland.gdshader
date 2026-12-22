@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // hills flown over, in steps
 varying float h;
@@ -16,4 +17,5 @@ void fragment() {
 	vec3 c = mix(vec3(0.02, 0.25, 0.12), vec3(0.15, 0.9, 0.35), h * 0.8) * sl;
 	c = mix(c, vec3(0.9, 0.7, 0.2) * sl, smoothstep(0.85, 1.05, h));
 	ALBEDO = c * smoothstep(-58.0, -10.0, far);
+	ALBEDO = shown(ALBEDO);
 }

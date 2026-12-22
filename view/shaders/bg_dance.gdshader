@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -13,4 +14,5 @@ void fragment() {
 	float lit = smoothstep(0.45, 0.6, h) * (0.35 + 0.22 * heat) + 0.07 + 0.25 * beat * (0.4 + 0.3 * heat) * step(0.5, h);
 	float fade = exp(-max(0.0, -wp.z) * 0.035);
 	ALBEDO = c * e * lit * fade * (0.5 + 0.7 * smoothstep(0.7, 0.0, length(f)));
+	ALBEDO = shown(ALBEDO);
 }

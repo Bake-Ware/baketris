@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a bee: from flower to flower along the hedges, hanging still a while at each. A blast sends them off.
 uniform float away = 0.0;              // 0 at work .. 1 gone
@@ -34,4 +35,5 @@ void fragment() {
 	c *= 0.7 + 0.5 * smoothstep(-0.3, 0.3, b.y);
 	ALBEDO = body > 0.0 ? vec3(0.85, 0.90, 1.0) : c;
 	ALPHA = body > 0.0 ? 0.35 : 1.0;
+	ALBEDO = shown(ALBEDO);
 }

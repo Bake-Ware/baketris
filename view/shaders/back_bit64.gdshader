@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -18,4 +19,5 @@ void fragment() {
 	float an = atan(s.y, s.x);                               // rays when it is hot
 	c += vec3(1.0, 0.95, 0.7) * smoothstep(0.4, 1.0, sin(an * 12.0 + clock * 0.5)) * exp(-length(s) * 1.1) * 0.22 * heat * 0.6;
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // the toy's plastic, for the things built of it: each part its own colour, hopping when it is hot
 varying flat vec4 inst;
@@ -17,4 +18,6 @@ void fragment() {
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.45;
 	EMISSION = inst.rgb * 0.10 + vec3(0.85, 0.92, 1.0) * fr * 0.22;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

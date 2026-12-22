@@ -6,6 +6,7 @@
 //   x: kind * 4 + how bright; y: neighbours (1 up, 2 down, 4 left, 8 right) + 16 * those it is welded to
 //   + 256 cut off above + 512 below; z: how deep it lies, 0..7, + 8 * the sides it is just melting into
 //   + how hot (or how far the melting is; or how hard a cut one is pulled), 0..0.99; w: corners filled (1 up-left, 2 up-right, 4 down-left, 8 down-right) + a seed, 0..0.98
+#include "shown.gdshaderinc"
 global uniform vec4 piece_at;      // the falling piece's middle, z how strong its light is
 global uniform vec4 piece_col;
 global uniform vec4 boom_at;       // a blast's light in the world, w how bright now
@@ -270,7 +271,7 @@ bool block_first() { return !bk_has(bk.y, 4) && !bk_has(bk.y, 2); }
 
 // last of all, over the theme's own look
 void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
-	if (raw_inst > 0.5) return;
+	if (raw_inst > 0.5) { alb = shown(alb); emi = shown(emi); return; }
 	vec3 all = alb + emi;
 	vec2 a = smoothstep(vec2(0.33), vec2(0.5), abs(p.xy));
 	bool ox = bk_has(bk.x, p.x > 0.0 ? 8 : 4), oy = bk_has(bk.x, p.y > 0.0 ? 1 : 2);
@@ -319,4 +320,6 @@ void block_end(inout vec3 alb, inout vec3 emi, vec3 p, vec3 n) {
 		float q = max(emi.r, max(emi.g, emi.b));
 		emi *= q > 1.0 ? (1.0 + 0.55 * (1.0 - exp(1.0 - q))) / q : 1.0;
 	}
+	alb = shown(alb) * LIT;
+	emi = shown(emi);
 }

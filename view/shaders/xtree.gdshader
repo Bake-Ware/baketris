@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a tree, hung with lights that go round it
 varying vec3 op;
@@ -18,4 +19,5 @@ void fragment() {
 	float on_ = 0.35 + 0.65 * step(0.5, fract(ihash(i + 3.0) + (clock * 0.8 + heat_t * 0.7)));
 	k += lc * (smoothstep(0.16, 0.08, d) * 1.5 + exp(-d * 7.0) * 0.5) * on_ * (1.0 + 0.5 * beat * heat * 0.4);
 	ALBEDO = k;
+	ALBEDO = shown(ALBEDO);
 }

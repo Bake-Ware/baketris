@@ -23,8 +23,8 @@ void vertex() {
 void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
-	float q = COLOR.r;
-	float band = step(0.5, fract(COLOR.g * 3.0 - (clock * 0.5 + heat_t * 0.5) + inst.a));
+	float q = UV2.x > 0.0 ? UV2.x : 0.86;
+	float band = step(0.5, fract(UV2.y * 3.0 - (clock * 0.5 + heat_t * 0.5) + inst.a));
 	vec3 c3 = floor(col * 5.0 + 0.5) / 5.0;
 	ALBEDO = c3 * q;
 	ROUGHNESS = 1.0;

@@ -48,6 +48,9 @@ func _process(_dt: float) -> void:
 			for t: int in main.view.built:
 				st[t] = main.view.built[t].state
 			say("a long frame, %d ms: theme %d, morphing %s, built %s, tasks %s, ask %s" % [(now - last_us) / 1000, main.theme_now, main.view.morphing(), st, main.view.tasks.keys(), Themes.next_asked()])
+		if now - last_us > 150000 and main.ses != null and main.ses.game != null:
+			var g: Rules = main.ses.game
+			say("a long frame, %d ms: %d pieces, %d lines, blast %s, theme %d, built %s, %d nodes, %d pipelines" % [(now - last_us) / 1000, g.pieces, g.lines, main.ses.busy(), main.theme_now, main.view.built.keys(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)])
 	last_us = now
 
 

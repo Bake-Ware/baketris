@@ -13,7 +13,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = COLOR.r > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
+	VERTEX = UV2.x > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	kind = bk_kind;
@@ -42,13 +42,13 @@ void fragment() {
 	ALB *= 1.0 - 0.55 * seam;
 	float scuff = smoothstep(0.80, 0.92, vnoise(vec2(uv.x * 20.0 + uv.y * 8.0, uv.y * 3.0) + sd)) * 0.10;
 	ALB += scuff;
-	if (COLOR.r < 0.5 && abs(on.z) > 0.9) {                 // the studs' shadows on the face
+	if (UV2.x < 0.5 && abs(on.z) > 0.9) {                 // the studs' shadows on the face
 		vec2 sq = abs(fp) - 0.245;
 		float r0 = length(sq);
 		vec2 so = vec2((fp.x > 0.0 ? sq.x : -sq.x) - 0.045, (fp.y > 0.0 ? sq.y : -sq.y) + 0.055);
 		ALB *= 1.0 - 0.55 * smoothstep(0.20, 0.12, length(so)) - 0.25 * smoothstep(0.17, 0.135, r0);
 	}
-	if (COLOR.r > 0.5) ALB *= 0.72 + 0.5 * smoothstep(0.5, 0.95, abs(on.z) > 0.9 ? 1.0 : 0.4 + 0.5 * n.y);
+	if (UV2.x > 0.5) ALB *= 0.72 + 0.5 * smoothstep(0.5, 0.95, abs(on.z) > 0.9 ? 1.0 : 0.4 + 0.5 * n.y);
 	vec3 sky = mix(vec3(0.25, 0.24, 0.22), vec3(0.85, 0.92, 1.0), smoothstep(-0.2, 0.5, reflect(-vd, n).y));
 	EMI = sky * (0.035 + 0.35 * fr) + col * (0.16 + 0.10 * heat * beat * 0.5);
 	// armed: the piece burns

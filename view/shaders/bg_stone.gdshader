@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform float carve = 0.0;
 varying vec3 wp;
@@ -20,4 +21,6 @@ void fragment() {
 	vec2 g = fract(p * 0.35) - 0.5;
 	float gl = carve * smoothstep(0.03, 0.02, abs(max(abs(g.x), abs(g.y)) - 0.28)) * step(0.4, hash21(floor(p * 0.35) + 2.0));
 	EMISSION = vec3(1.0, 0.62, 0.18) * gl * (0.06 + 0.35 * heat) * (0.6 + 0.4 * beat);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

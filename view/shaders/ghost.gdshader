@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "shown.gdshaderinc"
 // where the piece will land: one line round the whole of it, in its own colour made clear against the
 // wall, and hardly anything inside. One flat square a cell (it lies in the blocks' front plane).
 #include "common.gdshaderinc"
@@ -38,4 +39,5 @@ void fragment() {
 	c = mix(c, ink.rgb, ink.a) * mix(1.0, inst.a, 1.0 - light);
 	ALBEDO = c;
 	ALPHA = clamp(ln * 0.95 + in_ * in_ * 0.12 + 0.03 * step(0.02, d), 0.0, 1.0) * strength;
+	ALBEDO = shown(ALBEDO);
 }

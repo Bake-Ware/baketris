@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -54,4 +55,5 @@ void fragment() {
 	c += vec3(0.16, 0.42, 0.18) * smoothstep(0.40, 0.80, sm) * smoothstep(0.35, -0.9, q.y) * 0.55 * (1.0 + 0.3 * heat);
 	c += vec3(0.75, 0.42, 0.16) * exp(-length(q - vec2(-1.35, -0.45)) * 2.6) * 0.30 * (0.85 + 0.15 * sin(clock * 8.0)) + vec3(0.75, 0.42, 0.16) * exp(-length(q - vec2(1.35, -0.45)) * 2.6) * 0.30 * (0.85 + 0.15 * sin(clock * 7.1));
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

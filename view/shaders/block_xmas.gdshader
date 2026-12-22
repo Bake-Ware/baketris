@@ -13,7 +13,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = COLOR.r > 0.5 ? (block_first() ? block_top(VERTEX) : vec3(0.0)) : block_join(VERTEX, bn);
+	VERTEX = UV2.x > 0.5 ? (block_first() ? block_top(VERTEX) : vec3(0.0)) : block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	kind = bk_kind;
@@ -33,7 +33,7 @@ void fragment() {
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec2 p = fp * 2.0;
-	float rib = COLOR.r;
+	float rib = UV2.x;
 	vec3 paper = col * 0.80;
 	vec3 lite = mix(col, vec3(1.0, 0.97, 0.90), 0.72);
 	vec2 pq = p + bk_org.xy * 2.0;                             // (one sheet of paper round the whole of it)

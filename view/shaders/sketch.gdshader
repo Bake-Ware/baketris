@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 // a plain model, for the pass to draw
 uniform float tone = 0.85;
 uniform float rib = 0.0;
@@ -14,4 +15,5 @@ void fragment() {
 	if (rib > 0.0) v *= 0.75 + 0.25 * step(0.16, abs(fract(op.x * rib) - 0.5));
 	v *= smoothstep(0.02, 0.30, abs(e)) * 0.8 + 0.2;
 	ALBEDO = vec3(0.80, 0.64, 0.42) * v * v;
+	ALBEDO = shown(ALBEDO);
 }

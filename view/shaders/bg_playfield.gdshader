@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -29,4 +30,6 @@ void fragment() {
 	ROUGHNESS = 0.16;
 	SPECULAR = 0.6;
 	EMISSION = e * (0.3 + 0.7 * calm) * 0.75;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

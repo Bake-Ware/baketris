@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -11,4 +12,5 @@ void fragment() {
 	float sw = sin((q.y + ifbm(q * 1.7) * 0.4) * 60.0 + ifbm(q * 6.0) * 6.0);       // smeared on with a thumb
 	c *= 0.96 + 0.035 * sw;
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

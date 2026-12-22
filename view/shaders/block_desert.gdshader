@@ -15,7 +15,7 @@ void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
 	grain_ = 0.0;
-	if (COLOR.r > 0.5) {                               // a grain that falls off the underside: UV2 its place across and its number
+	if (UV2.y > 0.5) {                               // a grain that falls off the underside: UV2 its place across and its number
 		grain_ = 1.0;
 		float h = bk_h(UV2.y + inst.a * 3.0), g = bk_h(UV2.y * 1.7 + inst.a * 5.0 + 0.3);
 		float gate = smoothstep(0.35, 0.55, vnoise(vec2(clock * 0.45 + inst.a * 40.0, 0.5 + UV2.x * 3.0)));

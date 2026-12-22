@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying vec3 wp;
 void vertex() {
@@ -17,4 +18,6 @@ void fragment() {
 	float haze = smoothstep(-8.0, -60.0, wp.z);
 	ALBEDO = mix(ALBEDO, mix(vec3(0.85, 0.65, 0.45), vec3(0.9, 0.40, 0.22), heat / 3.0), haze * 0.6);
 	EMISSION = vec3(1.0, 0.4, 0.1) * heat * 0.012 * (0.5 + beat);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

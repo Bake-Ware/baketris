@@ -11,7 +11,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = COLOR.r > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
+	VERTEX = UV2.x > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
@@ -29,7 +29,7 @@ void fragment() {
 	vec2 fc = uv - round(uv / 7.3) * 0.0;
 	vec3 vd = normalize(VIEW);
 	float fres = pow(1.0 - clamp(dot(NORMAL, vd), 0.0, 1.0), 2.0);
-	float dome = COLOR.r;
+	float dome = UV2.x;
 	float swirl = fbm(op.xy * 4.0 + vec2(sin(clock * 0.5 + sd), cos(clock * 0.4 + sd)) * 0.6 + sd);
 	vec3 shell = mix(col * 0.34, col * 0.62, vnoise(uv * vec2(18.0, 5.0) + sd)) + vec3(0.0, 0.02, 0.03);
 	float bar = smoothstep(0.35, 0.9, vnoise(tq * 11.0));                     // coral crust

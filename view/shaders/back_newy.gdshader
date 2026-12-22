@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -57,4 +58,5 @@ void fragment() {
 	if (wat > 0.5) { c *= vec3(0.50, 0.55, 0.72) * (0.7 + 0.5 * inoise(vec2(q.x * 9.0, q.y * 90.0 - clock * 1.5))); }
 	c += vec3(1.0, 0.7, 0.35) * exp(-abs(q.y - hor) * 90.0) * 0.25;
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

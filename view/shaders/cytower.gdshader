@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // blocks of flats a mile high, signs on them
 varying flat vec4 inst;
@@ -42,4 +43,5 @@ void fragment() {
 	k += sc_ * ed * 0.8;
 	vec3 fog = mix(vec3(0.16, 0.02, 0.12), vec3(0.02, 0.09, 0.13), smoothstep(-8.0, 22.0, op.y));
 	ALBEDO = mix(k, fog, smoothstep(14.0, 70.0, dep) * 0.88);
+	ALBEDO = shown(ALBEDO);
 }

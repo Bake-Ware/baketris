@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a big tube: glass over a glowing figure, which changes
 uniform float id = 0.0;
@@ -46,4 +47,5 @@ void fragment() {
 	if (q.y < -0.60) k = mix(k, vec3(0.05, 0.03, 0.02), 0.7);
 	ALBEDO = k * 0.55 + vec3(0.010, 0.008, 0.010);
 	ALPHA = a;
+	ALBEDO = shown(ALBEDO);
 }

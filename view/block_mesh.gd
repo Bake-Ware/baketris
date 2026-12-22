@@ -99,7 +99,7 @@ static func voxels(h: float, n: int, gap: float) -> ArrayMesh:
 				var c := Vector3(x + 0.5, y + 0.5, z + 0.5) * s - Vector3.ONE * h
 				var g := Vector3(x, y, z)
 				var hh := s * 0.5 - gap
-				st.set_color(Color(0.72 + 0.28 * fmod(g.x * 0.37 + g.y * 0.61 + g.z * 0.23, 1.0), float(x + y + z) / (3 * n - 3), 0))
+				st.set_uv2(Vector2(0.72 + 0.28 * fmod(g.x * 0.37 + g.y * 0.61 + g.z * 0.23, 1.0), float(x + y + z) / (3 * n - 3)))
 				for f: Array in AX:
 					if (g + f[2]).clamp(Vector3.ONE, Vector3.ONE * (n - 2)) == g + f[2]:
 						continue                            # facing the hollow middle
@@ -331,7 +331,8 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := 
 	return _done(st)
 
 
-## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader.
+## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader. It is
+## carried as UV2: in the Compatibility renderer a many-times-drawn mesh's own COLOR is black.
 static func merge(parts: Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -343,7 +344,7 @@ static func merge(parts: Array) -> ArrayMesh:
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		for i in vs.size():
-			st.set_color(p[2])
+			st.set_uv2(Vector2(p[2].r, p[2].g))
 			st.set_normal((nb * ns[i]).normalized())
 			st.set_uv(Vector2(vs[i].x + 0.5, 0.5 - vs[i].y))
 			st.add_vertex(x * vs[i])
@@ -376,10 +377,9 @@ static func plant(h: float, r: float, n: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const L := [[0.0, 0.0], [0.36, -1.0], [0.36, 1.0], [0.74, -1.0], [0.74, 1.0], [1.0, 0.0]]
 	const T := [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5]
-	st.set_color(Color(1, 0, 0))
 	st.set_normal(Vector3.BACK)
 	for i in n:
-		st.set_uv2(Vector2(i, 0))
+		st.set_uv2(Vector2(i, 1))                    # (y: a petal, not the bush)
 		for c: Array in L:
 			st.set_uv(Vector2(c[0], c[1]))
 			st.add_vertex(Vector3(c[0] - 0.5, c[1] * 0.1, 0.5))
@@ -411,12 +411,11 @@ static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> Ar
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := _cube_of(st, rounded(h, r, 2), 0)
-	st.set_color(Color(1, 0, 0))
 	st.set_normal(Vector3.BACK)
 	st.set_uv(Vector2.ZERO)
 	for i in streams.size():
 		for k in n:
-			st.set_uv2(Vector2(streams[i], i * n + k))
+			st.set_uv2(Vector2(streams[i], 1 + i * n + k))
 			for c: Array in [[-1, 0], [0, -1], [1, 0], [0, 1]]:
 				st.add_vertex(Vector3(c[0], c[1], 0) * size)
 			for q: int in [0, 2, 1, 0, 3, 2]:
@@ -428,7 +427,6 @@ static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> Ar
 ## The block itself among them, its corners numbered from `from`; gives how many there are then.
 static func _cube_of(st: SurfaceTool, m: ArrayMesh, from: int) -> int:
 	var arr := m.surface_get_arrays(0)
-	st.set_color(Color(0, 0, 0))
 	st.set_uv2(Vector2.ZERO)
 	for i in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 		st.set_normal(arr[Mesh.ARRAY_NORMAL][i])

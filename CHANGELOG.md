@@ -24,6 +24,8 @@ The look and the speed of it, all through. The rules, the scoring, the timing an
 - New settings: REDUCE FLASHES, and BENCHMARK, a run of about a minute through several themes whose result stays on the
   screen (and in `benchmark.txt` in the game's user folder). RENDER SCALE's AUTO works in finer steps.
 - The game could stand still for good when two themes were being made ready at once; fixed.
+- **In a browser** the colours are now those of the downloads: they were darker and redder than meant, and VOXEL TUBE's
+  blocks could not be seen at all.
 - Lighter to draw, in most themes by a good deal.
 
 ## 1.8.1

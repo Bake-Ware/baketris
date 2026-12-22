@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform int floor_ = 0;
 varying vec3 wp;
@@ -23,4 +24,6 @@ void fragment() {
 		ROUGHNESS = mix(0.22, 0.9, grout);
 		EMISSION = vec3(1.0, 0.45, 0.12) * heat * 0.018 * (0.6 + beat);
 	}
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

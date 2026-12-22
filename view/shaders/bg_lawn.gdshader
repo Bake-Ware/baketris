@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // GARDEN's lawn, mown in stripes, with a path of stepping stones to the gate; daisies in it
 varying vec3 wp;
@@ -17,4 +18,5 @@ void fragment() {
 	c = mix(c, vec3(0.30, 0.27, 0.25) * (0.7 + 0.5 * n), smoothstep(0.05, -0.05, st));
 	c *= vec3(1.1, 0.95, 0.80) * (0.75 + 0.5 * m) + vec3(1.0, 0.5, 0.2) * 0.4 * smoothstep(-8.0, -40.0, p.y);
 	ALBEDO = mix(c, vec3(0.20, 0.070, 0.085), smoothstep(-10.0, -45.0, p.y) * 0.6);
+	ALBEDO = shown(ALBEDO);
 }

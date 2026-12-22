@@ -1,4 +1,5 @@
 shader_type sky;
+#include "shown.gdshaderinc"
 global uniform float clock;
 global uniform float heat_t;
 global uniform float heat;
@@ -12,4 +13,5 @@ void sky() {
 	vec3 col = mix(a, b, smoothstep(0.0, 1.0, u));
 	col = mix(col, vec3(1.0, 0.95, 0.85), smoothstep(0.35, 0.65, rays) * (0.10 + 0.06 * heat));
 	COLOR = col * 0.82;
+	COLOR = shown(COLOR);
 }

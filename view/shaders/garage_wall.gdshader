@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
+#include "shown.gdshaderinc"
 // The garage's back wall. Unshaded: the lamp that swings, the red beacon and a blast light it here, brick
 // by brick (each has edges that catch them), for a fraction of what real lights on the whole screen cost.
 // It keeps count: a chalk stroke for each four-line blast of this game, in fives.
@@ -75,4 +76,5 @@ void fragment() {
 	col *= lit;
 	col += vec3(1.0, 0.22, 0.04) * heat * 0.016 * (0.5 + beat) * (1.0 - br) * (0.4 + 2.0 * vnoise(vec2(w.x * 0.5, w.y * 0.35 - clock * 0.9)));   // OVERDRIVE: the joints begin to glow
 	ALBEDO = col;
+	ALBEDO = shown(ALBEDO);
 }

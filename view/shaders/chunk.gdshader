@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode skip_vertex_transform, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "bits.gdshaderinc"
 global uniform vec4 boom_at;
 global uniform vec4 boom_col;
@@ -35,4 +36,6 @@ void fragment() {
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	EMISSION = COLOR.rgb * (emis + lit);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -15,4 +16,5 @@ void fragment() {
 	float pl = step(0.86, abs(q.y)) ;                      // brass rails
 	c = mix(c, mix(vec3(0.30, 0.17, 0.05), vec3(0.62, 0.42, 0.16), 0.5 + 0.5 * sin(q.y * 70.0)), pl * smoothstep(0.98, 0.94, abs(q.y)));
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

@@ -123,7 +123,7 @@ void vertex() {
 	luv = vec2(0.0);
 	lh = 0.0;
 	lz = 0.0;
-	if (COLOR.r > 0.5) {
+	if (UV2.y > 0.5) {
 		vec3 at, root;
 		float lf, z_;
 		int i = int(UV2.x + 0.5);

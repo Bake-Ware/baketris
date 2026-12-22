@@ -1,4 +1,5 @@
 shader_type sky;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // evening over the garden: the sun just gone behind the trees, a moon already up
 void sky() {
@@ -16,4 +17,5 @@ void sky() {
 	col = mix(col, vec3(1.0, 0.95, 0.84), smoothstep(0.175, 0.167, r) * 0.9);
 	col += vec3(0.5, 0.4, 0.36) * exp(-r * 4.6) * 0.14;
 	COLOR = col;
+	COLOR = shown(COLOR);
 }

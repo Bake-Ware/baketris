@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying flat vec4 inst;
 varying vec3 on;
@@ -17,4 +18,6 @@ void fragment() {
 	ROUGHNESS = mix(0.7, 0.08, cell * lit);
 	float pulse = 0.5 + 0.5 * sin((clock * 1.2 + heat_t) + inst.y * 30.0);
 	EMISSION = mix(honey, vec3(1.0, 0.25, 0.02), heat / 5.0) * cell * lit * (0.10 + 0.14 * heat * pulse + 0.12 * beat * heat * 0.4);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

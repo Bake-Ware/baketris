@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying flat vec4 inst;
 varying flat float hgt;
@@ -21,4 +22,5 @@ void fragment() {
 	float side = on.z > 0.5 ? 1.0 : 0.45;
 	float d = floor(UV.x * 4.0) + floor(UV.y * 4.0);
 	ALBEDO = a * side * (0.8 + 0.2 * mod(d, 2.0)) * (0.55 + 0.35 * heat + 0.25 * beat);
+	ALBEDO = shown(ALBEDO);
 }

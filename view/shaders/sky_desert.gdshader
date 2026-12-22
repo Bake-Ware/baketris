@@ -1,4 +1,5 @@
 shader_type sky;
+#include "shown.gdshaderinc"
 global uniform float heat;
 void sky() {
 	vec2 p = EYEDIR.xy / (abs(EYEDIR.z) + 0.15);
@@ -11,4 +12,5 @@ void sky() {
 	col = mix(col, vec3(1.0, 0.93, 0.75), smoothstep(rad + 0.02, rad, r));
 	col += vec3(1.0, 0.65, 0.3) * exp(-r * (3.0 - 0.5 * heat)) * (0.20 + 0.10 * heat);
 	COLOR = col * 0.72;
+	COLOR = shown(COLOR);
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a black hole, seen a little from above: the disc that falls into it, and the light bent up over it
 uniform float flare = 0.0;
@@ -28,4 +29,5 @@ void fragment() {
 	float edge = smoothstep(1.0, 0.85, r);
 	ALBEDO = col * edge * (1.0 + 0.12 * heat);
 	ALPHA = a * edge;
+	ALBEDO = shown(ALBEDO);
 }

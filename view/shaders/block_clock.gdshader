@@ -11,7 +11,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	if (COLOR.r > 0.5) {                                // one wheel a case, and it goes: a tooth a tick
+	if (UV2.x > 0.5) {                                // one wheel a case, and it goes: a tooth a tick
 		float tick = (clock * 1.0 + heat_t * 0.7) + inst.a * 7.0;
 		float a = (floor(tick) + smoothstep(0.0, 0.18, fract(tick))) * 0.3927 * (bk_kind % 2 == 0 ? 1.0 : -1.0);
 		if (abs(VERTEX.z) > 0.42) {
@@ -35,7 +35,7 @@ void fragment() {
 	vec2 uv = face_uv(op, on);
 	vec2 tq = face_uv(op + bk_org, on);
 	float edge = block_edge(op);
-	float brass = COLOR.r;
+	float brass = UV2.x;
 	float sc = vnoise(uv * vec2(70.0, 6.0) + sd);
 	vec3 br = mix(vec3(0.62, 0.42, 0.13), vec3(0.86, 0.66, 0.28), sc);
 	float tarn = smoothstep(0.45, 0.75, fbm(tq * 4.0));

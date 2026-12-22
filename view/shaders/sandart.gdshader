@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a bottle with coloured sands laid in it, the way they sell them: layers, and little dunes in the layers
 uniform vec3 sands[8];
@@ -15,4 +16,6 @@ void fragment() {
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.6;
 	EMISSION = ALBEDO * 0.10;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

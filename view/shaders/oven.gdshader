@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 void fragment() {
 	vec2 p = UV - 0.5;
@@ -9,4 +10,5 @@ void fragment() {
 	c += vec3(1.0, 0.3, 0.05) * coil * (0.5 + 0.4 * heat);
 	c *= 1.0 - smoothstep(0.35, 0.5, max(abs(p.x), abs(p.y)));
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

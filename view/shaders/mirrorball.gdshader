@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 varying vec3 op;
 void vertex() { op = normalize(VERTEX); }
@@ -12,4 +13,6 @@ void fragment() {
 	METALLIC = 0.95;
 	ROUGHNESS = 0.08 + 0.15 * h;
 	EMISSION = (0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)))) * tile * (0.10 + gl * (0.9 + 0.5 * heat));
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

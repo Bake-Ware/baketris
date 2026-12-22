@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // a wall of sets: each shows something else, and changes on the beat
 varying flat vec4 inst;
@@ -32,4 +33,5 @@ void fragment() {
 	k *= 1.0 - off * 0.9;
 	vec3 shell = mix(vec3(0.035, 0.035, 0.045), vec3(0.10, 0.10, 0.12), step(0.5, inst.g)) * (0.7 + 0.5 * on.y);
 	ALBEDO = on.z > 0.5 ? mix(shell, k * (0.42 + 0.14 * heat + 0.22 * beat * heat * 0.4), scr) : shell * 0.6;
+	ALBEDO = shown(ALBEDO);
 }

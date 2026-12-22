@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform int shape = 0;     // 0 the rose, 1 a lancet
 void fragment() {
@@ -31,4 +32,5 @@ void fragment() {
 	}
 	c = mix(c, c * vec3(1.3, 0.75, 0.55), heat / 3.0);
 	ALBEDO = c * c * mask * (1.0 - clamp(lead, 0.0, 1.0)) * (0.75 + 0.28 * heat + 0.22 * beat * heat * 0.4) * (0.8 + 0.2 * sin(clock + idn * 30.0));
+	ALBEDO = shown(ALBEDO);
 }

@@ -18,7 +18,7 @@ void vertex() {
 	on = bn;
 	kind = bk_kind;
 
-	float ht = COLOR.r;
+	float ht = UV2.x;
 	VERTEX += bn * ht * (0.085 + 0.012 * heat);
 	VERTEX.x += sin((clock * 2.0 + heat_t) + inst.a * 40.0 + VERTEX.y * 3.0) * 0.022 * ht;
 	VERTEX.y += (cos(clock * 1.7 + inst.a * 20.0) * 0.014 - 0.02) * ht * ht;
@@ -36,7 +36,7 @@ void fragment() {
 	vec2 fp = face_xy(op, on);          // -0.5..0.5 on the face
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
-	float h = COLOR.r;                                       // how far up the fur this skin is
+	float h = UV2.x;                                       // how far up the fur this skin is
 	vec3 a3 = abs(on);
 	vec2 u = face_uv(op + bk_org, on);
 	vec2 comb = vec2(inoise(u * 2.0), inoise(u * 2.0 + 30.0)) - 0.5;

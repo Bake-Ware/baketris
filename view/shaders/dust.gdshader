@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode skip_vertex_transform, unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "bits.gdshaderinc"
 // a puff that swells and thins; a blast's light goes through it while it lasts. COLOR.a: how thick
 global uniform sampler2D noise_tex : repeat_enable, filter_linear;
@@ -30,4 +31,5 @@ void fragment() {
 	float up = 0.72 + 0.4 * n - 0.25 * q.y;
 	ALBEDO = COLOR.rgb * up + (COLOR.rgb + 0.15) * boom_col.rgb * lit * 0.8;
 	ALPHA = clamp(m * COLOR.a * mix(pow(1.0 - age, 1.4), 1.0, flat_), 0.0, 1.0);
+	ALBEDO = shown(ALBEDO);
 }

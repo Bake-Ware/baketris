@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, shadows_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // GARDEN's hedges, climbers and blossom: each instance a tuft of nine leaves, or a flower of nine petals
 // (BlockMesh.tuft), facing out of what it grows on. Lit at its corners by a low sun behind the trees: the
@@ -66,4 +67,5 @@ void fragment() {
 	float dew = step(0.80, leaf) * smoothstep(0.10, 0.05, length((luv - vec2(0.62, 0.3)) * vec2(1.0, 0.34)));      // dew
 	e += vec3(1.0, 0.95, 0.85) * dew * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(clock * 1.7 + leaf * 90.0 + cus.z * 40.0), 8.0)) * step(float(kind), 0.5);
 	ALBEDO = mix(e, vec3(0.20, 0.070, 0.085), cus.w);               // evening air
+	ALBEDO = shown(ALBEDO);
 }

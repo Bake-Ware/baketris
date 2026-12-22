@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform sampler2D font : filter_nearest;
 void fragment() {
@@ -43,4 +44,5 @@ void fragment() {
 		if (d.x < sz.x && d.y < sz.y) { vec2 s = floor(px / 10.0); c = 0.5 + 0.5 * cos(6.2832 * (ihash(s + floor(T * 4.0)) + vec3(0.0, 0.33, 0.67))); c *= step(0.35, ihash(s + 3.0)) * 0.55; }
 	}
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

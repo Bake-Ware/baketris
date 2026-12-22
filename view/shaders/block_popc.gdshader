@@ -36,7 +36,7 @@ void fragment() {
 	float edge = block_edge(op);
 	vec3 ALB = vec3(0.0), EMI = vec3(0.0);
 	vec3 n = normalize(NORMAL);
-	float pf = COLOR.r;                                         // how far out of its shell
+	float pf = UV2.x;                                         // how far out of its shell
 	float lump = ifbm(uv * 5.0 + sd + op.z * 3.0);
 	vec3 cream = mix(vec3(1.0, 0.96, 0.82), mix(col, vec3(1.0, 0.95, 0.8), 0.18), 0.86);
 	float ao = smoothstep(0.22, 0.52, length(op));

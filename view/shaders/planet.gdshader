@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform int ring = 0;
 varying vec3 op;
@@ -16,4 +17,6 @@ void fragment() {
 		float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		EMISSION = vec3(1.0, 0.45, 0.35) * f * (0.4 + 0.3 * heat) + vec3(1.0, 0.3, 0.1) * heat * 0.02 * beat;
 	}
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

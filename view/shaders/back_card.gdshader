@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 
 void fragment() {
@@ -19,4 +20,5 @@ void fragment() {
 	float smoke = ifbm(vec2(q.x * 1.2 + clock * 0.04, q.y * 1.6 - clock * 0.06) + ifbm(q * 2.0 - clock * 0.03));
 	c += vec3(0.30, 0.26, 0.18) * smoothstep(0.45, 0.8, smoke) * 0.20 * (0.6 + l) * (1.0 + 0.3 * heat);
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }

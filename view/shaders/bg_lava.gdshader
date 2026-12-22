@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 uniform vec2 dir = vec2(0.0, 0.35);
 uniform float scale = 0.35;
@@ -15,4 +16,5 @@ void fragment() {
 	vec3 col = mix(hot, vec3(0.035, 0.014, 0.010), crust);
 	float fade = exp(-max(0.0, -wp.z - 6.0) * 0.035);
 	ALBEDO = col * fade;
+	ALBEDO = shown(ALBEDO);
 }

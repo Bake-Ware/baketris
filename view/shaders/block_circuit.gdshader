@@ -11,7 +11,7 @@ varying vec3 on;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
 	vec3 bn = NORMAL;
-	VERTEX = COLOR.r > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
+	VERTEX = UV2.x > 0.5 ? block_top(VERTEX) : block_join(VERTEX, bn);
 	op = VERTEX;
 	on = bn;
 	turn = morph_glow(MODEL_MATRIX[3].xyz);
@@ -25,7 +25,7 @@ void fragment() {
 	float sd = inst.a * 57.0;
 	vec2 uv = face_uv(op, on);
 	float edge = block_edge(op);
-	float pin = COLOR.r;
+	float pin = UV2.x;
 	float body = 1.0 - pin;
 	vec2 p = uv;
 	bool one = block_first();              // a chip has one name and one dot, however long it is

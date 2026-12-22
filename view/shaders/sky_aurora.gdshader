@@ -1,4 +1,5 @@
 shader_type sky;
+#include "shown.gdshaderinc"
 #include "common.gdshaderinc"
 // (the noise out of its texture: four hashes a time were most of what the sky cost)
 float h21(vec2 p) { return ihash(p); }
@@ -25,4 +26,5 @@ void sky() {
 		col += ac * a * (0.30 + 0.26 * heat + 0.10 * beat * heat);
 	}
 	COLOR = col;
+	COLOR = shown(COLOR);
 }
