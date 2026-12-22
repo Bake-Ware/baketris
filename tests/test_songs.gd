@@ -61,6 +61,7 @@ func _initialize() -> void:
 	while main.state == main.BOOT:
 		await process_frame
 	s = main.settings
+	pressed()
 	kinds_()
 	s.song = 0
 	s.mode = Rules.BAKETRIS
@@ -113,6 +114,33 @@ func names() -> void:
 	for n: Array in [["/home/x/Downloads/02_fur-elise (1).mid", "FUR ELISE"], ["C:\\Music\\Take.On_Me.MIDI", "TAKE ON ME"], ["content://com.android.externalstorage.documents/document/primary%3ADownload%2FMaple%20Leaf.mid", "MAPLE LEAF"],
 			["content://media/external/123", ""], ["0123456789abcdef.mid", ""], ["../../../etc/passwd.mid", "PASSWD"], ["Žluťoučký kůň.mid", "ŽLUŤOUČKÝ KŮŇ"], ["7.mid", ""]]:
 		TestLib.eq(SongShelf.nice(n[0]), n[1], "a name for " + n[0])
+
+## Godot gives jobs that are not pressing a few of its threads only (one of 4). With all of those taken, as by themes being put together, what the
+## main thread waits for must come all the same: 2.0.0 stood still for ever here. (The jobs let go by themselves after 5 s: a failure, not a hang.)
+func pressed() -> void:
+	var t0 := Time.get_ticks_msec()
+	var go := [false]
+	var held := []
+	for k in OS.get_processor_count():
+		held.append(WorkerThreadPool.add_task(func() -> void:
+			while not go[0] and Time.get_ticks_msec() - t0 < 5000:
+				OS.delay_msec(2)))
+	OS.delay_msec(20)
+	var a: AudioDirector = main.audio
+	var t := 0
+	while a.sfx_sets.has(t):
+		t += 1
+	a.want_theme(t)
+	TestLib.ok(a.sfx_set(t).size() == AudioDirector.SFX.size() and a.sfx_set(t)[AudioDirector.SFX[0]] != null, "a theme's sounds come")
+	SongLibrary.load_all()
+	SongLibrary.ready = false
+	SongLibrary.begin()
+	SongLibrary.load_all()
+	TestLib.ok(SongLibrary.songs.size() > 300, "and the list of songs")
+	TestLib.ok(Time.get_ticks_msec() - t0 < 4000, "though every other place is taken (%d ms)" % (Time.get_ticks_msec() - t0))
+	go[0] = true
+	for h: int in held:
+		WorkerThreadPool.wait_for_task_completion(h)
 
 func library() -> void:
 	TestLib.eq(SongLibrary.plain("Für Elise (No. 25), l'été"), "fur elise no 25 lete", "plain words")

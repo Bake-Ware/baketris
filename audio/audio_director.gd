@@ -39,6 +39,7 @@ var lines := {}                          # LINES, and the table's numbered ones 
 var sfx := {}
 var sfx_sets := {}                       # theme -> its ten; a few kept
 var sfx_order: Array = []
+var sfx_tasks := {}                      # theme -> [the job reading them, what it fills]
 var sfx_waiting := -1                     # a browser: the theme whose sounds are on their way
 var voices := {}
 var players: Array[AudioStreamPlayer] = []
@@ -142,7 +143,7 @@ func _reading_from(n: String) -> bool:
 	return false
 
 
-func _load(path: String) -> AudioStream:
+static func _load(path: String) -> AudioStream:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
@@ -162,30 +163,46 @@ static func sfx_path(t: int, n: String) -> String:
 	return "res://assets/sfx/t%d_%s.wav" % [t, n]
 
 
-## A theme's sounds, read ahead of time.
+## A theme's sounds, read ahead of time: on a thread, and as a pressing job. Never ResourceLoader's own threaded loading: its jobs share the
+## few places for unpressing ones (one of a 4-core machine's threads, two of 8) with the themes being put together, and such a theme may be
+## waiting for the main thread (Themes.shader). The main thread waiting for the sounds then waited for ever.
 func want_theme(t: int) -> void:
 	if not Packs.want(Packs.theme_pack(t)):
 		return
 	if not sfx_sets.has(t):
-		for n: String in SFX:
-			ResourceLoader.load_threaded_request(sfx_path(t, n))
+		var into := {}
+		sfx_tasks[t] = [WorkerThreadPool.add_task(_read_sfx.bind(t, into), true), into]
 		sfx_sets[t] = {}                  # asked for
 		sfx_order.append(t)
+
+
+static func _read_sfx(t: int, into: Dictionary) -> void:
+	for n: String in SFX:
+		into[n] = _load(sfx_path(t, n))
+
+
+## What want_theme asked for, waited for if need be.
+func _sfx_read(t: int) -> Dictionary:
+	var a: Array = sfx_tasks[t]
+	sfx_tasks.erase(t)
+	WorkerThreadPool.wait_for_task_completion(a[0])
+	return a[1]
 
 
 func sfx_set(t: int) -> Dictionary:
 	var d: Dictionary = sfx_sets.get(t, {})
 	if d.is_empty():
-		for n: String in SFX:
-			d[n] = ResourceLoader.load_threaded_get(sfx_path(t, n)) if sfx_sets.has(t) else _load(sfx_path(t, n))
+		if sfx_tasks.has(t):
+			d = _sfx_read(t)
+		else:
+			_read_sfx(t, d)
 		sfx_sets[t] = d
 	sfx_order.erase(t)
 	sfx_order.append(t)
 	while sfx_order.size() > KEEP:
 		var old: int = sfx_order.pop_front()
-		if (sfx_sets[old] as Dictionary).is_empty():      # still being read: let it come
-			for n: String in SFX:
-				ResourceLoader.load_threaded_get(sfx_path(old, n))
+		if sfx_tasks.has(old):            # still being read: let it come
+			_sfx_read(old)
 		sfx_sets.erase(old)
 	return d
 
@@ -390,6 +407,8 @@ func stop_all() -> void:
 
 
 func _exit_tree() -> void:
+	for t: int in sfx_tasks.keys():
+		_sfx_read(t)
 	Packs.hold = Callable()
 	stop_all()
 

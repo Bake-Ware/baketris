@@ -161,7 +161,7 @@ jobs:
           cat >> notes.md <<N
 
           Downloads and how to run each the first time: https://github.com/${GITHUB_REPOSITORY}#download
-          (the Windows .exe and the macOS app are not signed). Checksums: SHA256SUMS.
+          (the Windows and macOS games are not signed). Checksums: SHA256SUMS.
           N
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Baketris $V" --notes-file notes.md
           gh release upload "$GITHUB_REF_NAME" baketris-* SHA256SUMS --clobber

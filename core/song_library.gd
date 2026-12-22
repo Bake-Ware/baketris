@@ -28,7 +28,7 @@ static var apart: RegEx
 ## Beside the game, as it starts: a tenth of a second here, half of one on a phone. (A browser has no threads: there it is read as it is opened.)
 static func begin() -> void:
 	if not ready and task < 0 and not OS.has_feature("web"):
-		task = WorkerThreadPool.add_task(_load)
+		task = WorkerThreadPool.add_task(_load, true)          # (pressing: load_all waits for it, and must not wait behind a theme: see AudioDirector.want_theme)
 
 
 static func load_all() -> void:
