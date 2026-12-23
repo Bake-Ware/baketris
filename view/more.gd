@@ -176,7 +176,7 @@ const OF := [
 	},
 	# -- 88 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "MAYAN", "file": "mayan", "join": P, "group": 3, "clear": "stone", "plate": Plates.STONE,
+		"name": "MAYAN", "file": "mayan", "join": P, "group": 3, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.30, 0.0), "in": "a0e8d0", "dust": 0.6, "extra": 0.4}, "plate": Plates.STONE,
 		"pal": ["d43c60", "2478b4", "e4ac34", "18b090", "7a54a8", "78a834", "dc5428"],
 		"ui": {"text": "f4fff0", "dim": "a0bc98", "accent": "70f0c0", "hot": "ff6a30", "rad": 0, "panel": "0c1c18dc", "line": "3aa088"},
 		"fx": {"grav": 26.0, "size": 0.24, "emis": 0.3, "metal": 0.1, "spark": "90ffd8", "sgrav": -2.0, "spower": 1.8},
