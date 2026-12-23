@@ -190,4 +190,6 @@ func _initialize() -> void:
 					await shot(name)
 		if main.has_method("go_menu"):
 			main.go_menu()
-	quit()
+	# Not quit(): Godot 4.7.1's Wayland driver (which only our own runs use; the builds take X11) now and then waits for its event thread
+	# for ever at the very end, and holds a window's place on kaiju all that time. The pictures are saved by now.
+	OS.kill(OS.get_process_id())
