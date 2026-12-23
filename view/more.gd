@@ -105,7 +105,7 @@ const OF := [
 	# -- 77 -------------------------------------------------------------------------------------------------------------
 	{
 		"name": "EARTHWORMS", "file": "worms", "join": P, "group": 6, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.85, 0.0), "in": "ffffff", "dust": 0.5, "extra": 0.4}, "plate": Plates.SOFT,
-		"pal": ["f0708c", "5a94c8", "e8b84a", "4cb49c", "a07cc4", "9cb850", "ec7c4c"],
+		"pal": ["f0708c", "5a94c8", "e8b84a", "4cb49c", "a07cc4", "9cb850", "f0600e"],
 		"ui": {"text": "fff0dc", "dim": "c8a888", "accent": "ffc070", "hot": "ff6a4a", "rad": 18, "panel": "24140cdc", "line": "8a6038"},
 		"fx": {"grav": 24.0, "size": 0.24, "emis": 0.06, "metal": 0.0, "spark": "c89060", "sgrav": 16.0, "spower": 0.8},
 	},
