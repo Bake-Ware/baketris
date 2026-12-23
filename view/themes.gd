@@ -1,11 +1,13 @@
 class_name Themes
 extends RefCounted
-## Sixty-five themes (the first twenty here, in themes_more.gd and themes_new.gd, the rest in themes_b1.gd on), each its own block shape and material, lights, sky, surroundings, motes,
+## Ninety-four themes (the first twenty here, in themes_more.gd and themes_new.gd, up to 64 in themes_b1.gd on, from 65 on a script each in
+## view/more/, with their tables in more.gd), each its own block shape and material, lights, sky, surroundings, motes,
 ## particles, well and UI. build() makes one under a Node3D; the shaders follow the
 ## global uniforms heat (the energy), beat and armed.
 
-const COUNT := 65
-const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
+const COUNT := 94
+static var NAMES: Array = OLD_NAMES + More.col("name")
+const OLD_NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"ABYSS", "PAPER", "CLOCKWORK", "CIRCUIT", "TEMPLE", "BAKERY", "COSMOS",
 	"STORM", "PINBALL", "HIVE", "GARDEN", "DISCO", "CATHEDRAL", "DESERT",
 	"8-BIT", "16-BIT", "32-BIT", "64-BIT", "DOT LCD",
@@ -19,7 +21,8 @@ const NAMES := ["GARAGE", "NEON", "FORGE", "GLACIER", "VOXEL TUBE", "TOYBOX",
 	"LUNAR NEW YEAR", "SUMMER", "WITCHCRAFT", "HOLOGRAM", "SCRIBBLES"]
 # how blocks of a colour that touch are joined (Joins): F they melt into one body, P each piece is one
 # solid thing and stays apart from its neighbours, C every block by itself
-const JOIN := [P, P, F, F, C, P,          # GARAGE NEON FORGE GLACIER VOXEL TUBE TOYBOX
+static var JOIN: Array = OLD_JOIN + More.col("join")
+const OLD_JOIN := [P, P, F, F, C, P,          # GARAGE NEON FORGE GLACIER VOXEL TUBE TOYBOX
 	F, P, P, F, P, P, P,                  # ABYSS PAPER CLOCKWORK CIRCUIT TEMPLE BAKERY COSMOS
 	P, C, C, F, C, P, F,                  # STORM PINBALL HIVE GARDEN DISCO CATHEDRAL DESERT
 	C, C, C, P, C,                        # 8-BIT 16-BIT 32-BIT 64-BIT DOT LCD
@@ -35,8 +38,10 @@ const F := Joins.FUSE
 const P := Joins.PIECE
 const C := Joins.CELLS
 # the picker's groups: new ones at the end only (settings keep the number)
-const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS"]
-const GROUP := [3, 5, 2, 2, 0, 7,
+const GROUPS := ["MACHINES", "PAGES & PAINT", "MATERIALS", "PLACES", "SCIENCE", "SCREENS", "CREATURES & NIGHT", "PLAY & PARTY", "SEASONS", "NEW IN 2.1"]
+const NEWEST := 9                  # this one is not a kind: the last to come, each in its own group as well
+static var GROUP: Array = OLD_GROUP + More.col("group")
+const OLD_GROUP := [3, 5, 2, 2, 0, 7,
 	3, 1, 2, 0, 3, 7, 4,
 	3, 7, 2, 3, 5, 3, 3,
 	0, 0, 0, 0, 0,
@@ -49,7 +54,8 @@ const GROUP := [3, 5, 2, 2, 0, 7,
 	5, 7, 8, 8, 8,
 	8, 8, 6, 5, 1]
 # I O T S Z J L
-const PALETTES := [
+static var PALETTES: Array = OLD_PALETTES + More.col("pal")
+const OLD_PALETTES := [
 	["b53560", "3f86b5", "dda21c", "2e9d88", "7550a8", "86a632", "d2501c"],
 	["ff2f9e", "2fa8ff", "ffbe24", "18ffc4", "9c4cff", "9aff2c", "ff5526"],
 	["ff3a78", "2a78ff", "ffb818", "18e0a8", "9a3cff", "a4f020", "ff4410"],
@@ -115,7 +121,8 @@ const PALETTES := [
 	["ff4a9a", "4a90ff", "ffb830", "20e890", "a050ff", "98e030", "ff6a2a"],
 	["ff4a9a", "3a9aff", "ffd048", "20ffc8", "a868ff", "a0ff48", "ff7a3a"],
 	["d83a78", "1f86d8", "e0a010", "10987a", "9a3cc0", "70a018", "e0501a"]]
-const UI := [
+static var UI: Array = OLD_UI + More.col("ui")
+const OLD_UI := [
 	{"text": "e8e0d2", "dim": "8f867a", "accent": "e8a020", "hot": "ff5a1e", "rad": 3, "panel": "14110ecc", "line": "6b5a3c"},
 	{"text": "eaf4ff", "dim": "7f8ab8", "accent": "ff3fb0", "hot": "ff4a3a", "rad": 10, "panel": "0a0820c0", "line": "3f7dff"},
 	{"text": "ffe9d0", "dim": "a07a62", "accent": "ff9a2a", "hot": "ff3a10", "rad": 0, "panel": "140806cc", "line": "7a2c10"},
@@ -182,7 +189,8 @@ const UI := [
 	{"text": "e0fbff", "dim": "78b0c0", "accent": "40e8ff", "hot": "ff6a9a", "rad": 2, "panel": "041418c8", "line": "30c8e8"},
 	{"text": "101a5a", "dim": "4a5288", "accent": "1a2a90", "hot": "d02030", "rad": 0, "panel": "eeeee8f2", "line": "1a2a90", "hud": "101a5a", "out": "f2f2ec"}]
 # what flies off: gravity, chunk size, glow, spark colour, spark gravity
-const FX := [
+static var FX: Array = OLD_FX + More.col("fx")
+const OLD_FX := [
 	{"grav": 30.0, "size": 0.24, "emis": 0.06, "metal": 0.6, "spark": "ffb44a", "sgrav": 24.0, "spower": 2.4},
 	{"grav": 14.0, "size": 0.18, "emis": 1.6, "metal": 0.0, "spark": "7fe8ff", "sgrav": 2.0, "spower": 2.6},
 	{"grav": 24.0, "size": 0.26, "emis": 0.9, "metal": 0.2, "spark": "ff7a1e", "sgrav": -7.0, "spower": 3.0},
@@ -248,7 +256,8 @@ const FX := [
 	{"grav": 8.0, "size": 0.2, "emis": 0.7, "metal": 0.0, "spark": "c0a0ff", "sgrav": -4.0, "spower": 2.4},
 	{"grav": -1.0, "size": 0.18, "emis": 1.2, "metal": 0.0, "spark": "80f0ff", "sgrav": -2.0, "spower": 2.6},
 	{"grav": 8.0, "size": 0.26, "emis": 0.6, "metal": 0.0, "spark": "1a2a90", "sgrav": 6.0, "spower": 0.6}]
-const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
+static var SHADERS: Array = OLD_SHADERS + More.col("file")
+const OLD_SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clock", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
 	"bit8", "bit16", "bit32", "bit64", "dotlcd",
 	"tui", "nixie", "comic", "clay", "brick",
@@ -260,15 +269,19 @@ const SHADERS := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abys
 	"meme", "popc", "xmas", "hallow", "newy",
 	"lunar", "summer", "witch", "holo", "scrib"]
 
-## The themes from 20 on are in scripts of five.
+## The themes from 20 on are in scripts of five, those from 65 on have one each.
 static var batches := {}                 # read once and kept (reading one again compiles it again)
+static func _batch_of(t: int) -> int:
+	return t if t >= More.FIRST else (t - 20) / 5 + 1
+
+
 static func batch(t: int) -> GDScript:
-	var k := (t - 20) / 5 + 1
+	var k := _batch_of(t)
 	ask_m.lock()
 	var g: GDScript = batches.get(k)
 	ask_m.unlock()
 	if g == null:
-		g = load("res://view/themes_b%d.gd" % k)
+		g = load("res://view/more/%s.gd" % (SHADERS[t] if More.made(t) else "stand_in") if t >= More.FIRST else "res://view/themes_b%d.gd" % k)
 		ask_m.lock()
 		batches[k] = g
 		ask_m.unlock()
@@ -277,7 +290,7 @@ static func batch(t: int) -> GDScript:
 
 static func has_batch(t: int) -> bool:
 	ask_m.lock()
-	var h := t < 20 or batches.has((t - 20) / 5 + 1)
+	var h := t < 20 or batches.has(_batch_of(t))
 	ask_m.unlock()
 	return h
 
@@ -293,7 +306,13 @@ static func palette(t: int) -> Array[Color]:
 	return out
 
 
+static func is_new(t: int) -> bool:
+	return t >= More.FIRST
+
+
 static func in_group(g: int) -> Array:
+	if g == NEWEST:
+		return range(More.FIRST, COUNT)
 	return range(COUNT).filter(func(t: int) -> bool: return GROUP[t] == g)
 
 
@@ -400,7 +419,7 @@ static func block_material(t: int, piece: float) -> ShaderMaterial:
 	for c: Color in palette(t):
 		c = c.srgb_to_linear()
 		pv.append(Vector3(c.r, c.g, c.b))
-	return shader_mat("block_" + SHADERS[t], {"piece": piece, "pals": pv})
+	return shader_mat("block_" + (SHADERS[t] if t < More.FIRST or More.made(t) else "toybox"), {"piece": piece, "pals": pv})
 
 
 static func chunk_mesh(t: int) -> Mesh:

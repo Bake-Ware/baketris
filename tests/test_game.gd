@@ -180,10 +180,14 @@ func wizard() -> void:
 		await send(R1)
 		TestLib.ok(main.tab == g + 2, "R1 goes through the groups")
 		for t: int in main.tab_list(main.tab):
+			if g == Themes.NEWEST:                          # (the newest have their own groups too)
+				TestLib.ok(Themes.is_new(t) and t >= 65, "the new ones, by themselves")
+				continue
 			all_.append(t)
 			TestLib.eq(Themes.GROUP[t], g, "a group's own")
 	all_.sort()
 	TestLib.eq(all_, range(Themes.COUNT), "every theme is in one group")
+	TestLib.eq(Themes.in_group(Themes.NEWEST), range(65, Themes.COUNT), "and NEW IN 2.1 has the new ones")
 	for k in 12:
 		await frames(1)
 	TestLib.eq([s.theme, main.theme_to], [main.tab_list(main.tab)[main.sel], main.tab_list(main.tab)[main.sel]], "each tab shows the theme its cursor lands on")

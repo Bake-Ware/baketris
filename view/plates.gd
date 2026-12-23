@@ -4,7 +4,8 @@ extends RefCounted
 ## colours (plate.gdshader draws it, GameUI writes on it and moves the numbers the way it would).
 
 enum { STAMPED, TUBES, PRINT, SCREEN, FLIP, STONE, SOFT, CHALK, GLASS, BULBS }
-const OF := [STAMPED, TUBES, STAMPED, GLASS, SCREEN, SOFT,
+static var OF: Array = OLD + More.col("plate")
+const OLD := [STAMPED, TUBES, STAMPED, GLASS, SCREEN, SOFT,
 	GLASS, PRINT, FLIP, SCREEN, STONE, PRINT, GLASS,
 	STAMPED, BULBS, SOFT, STONE, BULBS, STONE, STONE,
 	SCREEN, SCREEN, STAMPED, SOFT, SCREEN,

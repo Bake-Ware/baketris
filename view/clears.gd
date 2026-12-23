@@ -4,9 +4,10 @@ extends RefCounted
 ## tears, a tube is switched off. A handful of ways (block.gdshaderinc's block_die), each theme one of
 ## them with its own numbers.
 
-enum { BITS, SQUASH, POP, MELT, OFF, PIXELS, SLICE, TEAR, BURN, DRIFT }
+enum { BITS, SQUASH, POP, MELT, OFF, PIXELS, SLICE, TEAR, BURN, DRIFT, OWN }
 
 ## how; the pieces it comes in; a: out, up, pull, turn; b: gone from, starts put off by, seconds, flash;
+## OWN: the theme's block shader does it itself (block_die leaves the corner alone; dying and bk2.y, how far gone, are there for it).
 ## inside; dust: how much, and hard-edged or not; extra: chunks and sparks thrown with it (of the usual).
 const WAYS := {
 	"ice": {"how": BITS, "cut": "shards", "a": Vector4(5.5, 5.0, 34.0, 9.0), "b": Vector4(0.75, 0.12, 0.62, 1.1), "in": "ffffff", "dust": 0.5, "extra": 0.5},
@@ -26,9 +27,11 @@ const WAYS := {
 	"petals": {"how": DRIFT, "cut": "", "a": Vector4(3.0, 3.0, 6.0, 5.0), "b": Vector4(0.45, 0.25, 1.05, 0.25), "in": "ffffff", "dust": 0.0, "extra": 0.7},
 	"burn": {"how": BURN, "cut": "grid4", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.56, 0.3), "in": "30140a", "dust": 0.6, "extra": 0.8},
 	"drift": {"how": DRIFT, "cut": "shards", "a": Vector4(3.4, 2.0, -3.0, 5.0), "b": Vector4(0.35, 0.3, 0.85, 0.7), "in": "ffffff", "dust": 0.0, "extra": 0.6},
+	"own": {"how": OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.75, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.5},
 }
 ## by theme, in the themes' order
-const OF := ["slice", "off", "pour", "ice", "cubes", "pop",
+static var OF: Array = OLD + More.col("clear")
+const OLD := ["slice", "off", "pour", "ice", "cubes", "pop",
 	"drift", "tear", "slice", "off", "stone", "squash", "drift",
 	"stone", "pop", "melt", "petals", "glass", "glass", "sand",
 	"pixels", "cubes", "stone", "pop", "pixels",
@@ -46,7 +49,8 @@ static var lock := Mutex.new()
 
 
 static func of(t: int) -> Dictionary:
-	return WAYS[OF[t]]
+	var w: Variant = OF[t]
+	return w if w is Dictionary else WAYS[w]
 
 
 ## The pieces a block comes in (made once each); the theme's own mesh where it goes whole.

@@ -16,6 +16,9 @@ const UP := 1
 const DOWN := 2
 
 var grid := PackedByteArray()      # as last seen
+var place := PackedByteArray()     # where in its piece each block is (path below) + 16 * the piece's own number, 0..3
+var went := PackedByteArray()      # ... of the blocks of the rows that have just gone, row by row
+var placed := false                # this theme's blocks want to know (BlockBuf writes it in the seed's stead)
 var ids := PackedInt32Array()      # which piece each block came with; 0: none there
 var cut := PackedByteArray()       # 1: cut off above, 2: below (of its piece); 4, 8: of its colour
 var met := PackedByteArray()       # the sides (1 up, 2 down, 4 left, 8 right) where two of a colour have just met
@@ -33,6 +36,7 @@ func _init() -> void:
 	var n := Rules.W * Rules.H
 	grid.resize(n)
 	ids.resize(n)
+	place.resize(n)
 	cut.resize(n)
 	met.resize(n)
 	born.resize(n)
@@ -42,6 +46,7 @@ func _init() -> void:
 func reset() -> void:
 	grid.fill(0)
 	ids.fill(0)
+	place.fill(0)
 	cut.fill(0)
 	met.fill(0)
 	born.fill(-99.0)
@@ -64,6 +69,7 @@ func sync(g: PackedByteArray, rows: Array = [], cols: Array = [], singles := fal
 	if grid.size() != n:
 		grid.resize(n)
 		ids.resize(n)
+		place.resize(n)
 		cut.resize(n)
 		met.resize(n)
 		born.resize(n)
@@ -104,11 +110,15 @@ func sync(g: PackedByteArray, rows: Array = [], cols: Array = [], singles := fal
 		if not one:
 			serial += 1
 		ids[i] = serial
+		place[i] = (serial & 3) * 16
+	if one:
+		_place(fresh, w)
 	if loose:                                                # after a blast nothing is a whole piece any more
 		for i in n:
 			if full[i]:
 				serial += 1
 				ids[i] = serial
+				place[i] = (serial & 3) * 16
 		cut.fill(0)
 	# who has just met one of its colour
 	for i: int in range(n) if loose else fresh:
@@ -138,6 +148,9 @@ func sync(g: PackedByteArray, rows: Array = [], cols: Array = [], singles := fal
 		fuse_t = 0.0
 		fresh_at = now
 	loose = false
+	went = PackedByteArray()
+	for r: int in rows:
+		went.append_array(place.slice(r * w, (r + 1) * w))
 	if not rows.is_empty():
 		_close_up(full, g, rows, w, n)
 		cut_t = 0.0
@@ -188,12 +201,14 @@ func _close_up(full: PackedByteArray, g: PackedByteArray, rows: Array, w: int, n
 		if to != r:
 			for c in w:
 				ids[to * w + c] = ids[r * w + c]
+				place[to * w + c] = place[r * w + c]
 				cut[to * w + c] = cut[r * w + c]
 				met[to * w + c] = met[r * w + c]
 				born[to * w + c] = born[r * w + c]
 		to += 1
 	for i in range(to * w, n):
 		ids[i] = 0
+		place[i] = 0
 		cut[i] = 0
 		met[i] = 0
 		born[i] = -99.0
@@ -215,8 +230,68 @@ func put(g: PackedByteArray, ids_: PackedInt32Array) -> void:
 	reset()
 	grid = g.duplicate()
 	ids = ids_.duplicate()
-	for i in ids:
-		serial = maxi(serial, i)
+	var of := {}
+	for i in ids.size():
+		serial = maxi(serial, ids[i])
+		if ids[i]:
+			if not of.has(ids[i]):
+				of[ids[i]] = PackedInt32Array()
+			of[ids[i]].append(i)
+	for k: int in of:
+		_place(of[k], Rules.W)
+
+
+## These blocks are one piece: from its head on, what comes after what.
+func _place(cells: PackedInt32Array, w: int) -> void:
+	var at: Array[Vector2i] = []
+	for i in cells:
+		at.append(Vector2i(i % w, i / w))
+	var p := path(at)
+	for k in cells.size():
+		place[cells[k]] = p[k] + (ids[cells[k]] & 3) * 16
+
+
+## Four blocks as a way through them: for each its number, 0 the head's, + 4 * the side the one before it is on (the head's: the one
+## after it): 0 up, 1 down, 2 left, 3 right. The head is the end that is highest, of two as high the left one; of a T the stub (its
+## arms both come after the middle); of a square the way goes round.
+static func path(at: Array[Vector2i]) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(at.size())
+	const D: Array[Vector2i] = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)]
+	var head := -1
+	var mid := -1
+	var ends := 0
+	for k in at.size():
+		var n := 0
+		for d in D:
+			n += int(at.has(at[k] + d))
+		if n == 3:
+			mid = k
+		ends += int(n < 2)
+		if (n < 2 or at.size() == 4 and ends == 0) and (head < 0 or at[k].y > at[head].y or (at[k].y == at[head].y and at[k].x < at[head].x) or (n < 2 and ends == 1)):
+			head = k
+	if mid >= 0:                                             # the stub: the arm with none on the side across from it
+		for d in D:
+			if at.has(at[mid] + d) and not at.has(at[mid] - d):
+				head = at.find(at[mid] + d)
+	if head < 0:
+		return out
+	var seen := {head: true}
+	var line := [head]
+	var no := 0
+	while not line.is_empty():
+		var k: int = line.pop_front()
+		for s in 4:
+			var q := at.find(at[k] + D[s])
+			if q < 0 or seen.has(q) or (mid < 0 and not line.is_empty()):
+				continue
+			seen[q] = true
+			no += 1
+			if k == head:
+				out[head] = s * 4
+			out[q] = no + (s ^ 1) * 4
+			line.append(q)
+	return out
 
 
 ## Time goes by. True while something still moves in a stack joined that way: then only how far it has come is

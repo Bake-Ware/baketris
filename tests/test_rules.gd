@@ -91,4 +91,36 @@ func _init() -> void:
 				break
 	TestLib.ok(n > 10000, "commands replayed")
 	print("commands compared: ", n, " in ", fx.size() - 1, " scripts")
+	places()
 	quit(TestLib.done("rules"))
+
+
+## Where in its piece each block is (Joins.path; the themes from 65 on draw by it): one way through every piece, however it is turned,
+## and the same as it lands as while it fell.
+func places() -> void:
+	const D: Array[Vector2i] = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)]
+	for t in 7:
+		for r in 4:
+			var cl: PackedInt32Array = Rules.CELLS[t][r]
+			var at: Array[Vector2i] = []
+			for k in range(0, 8, 2):
+				at.append(Vector2i(cl[k], -cl[k + 1]))
+			var p := Joins.path(at)
+			var no := {}
+			for k in 4:
+				no[p[k] & 3] = k
+			TestLib.eq(no.size(), 4, "kind %d turn %d: each its own number" % [t, r])
+			for k in 4:
+				var q := at.find(at[k] + D[p[k] >> 2])
+				TestLib.ok(q >= 0 and ((p[k] & 3) == 0 or (p[q] & 3) < (p[k] & 3)), "kind %d turn %d: the one before it is where it says" % [t, r])
+			var j := Joins.new()
+			j.sync(PackedByteArray())
+			var g := PackedByteArray()
+			g.resize(Rules.W * Rules.H)
+			for k in 4:
+				g[(at[k].y + 6) * Rules.W + at[k].x + 3] = t + 1
+			j.sync(g)
+			var same := true
+			for k in 4:
+				same = same and (j.place[(at[k].y + 6) * Rules.W + at[k].x + 3] & 15) == p[k]
+			TestLib.ok(same, "kind %d turn %d: as it lands" % [t, r])

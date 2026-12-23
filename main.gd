@@ -109,7 +109,7 @@ func _ready() -> void:
 		settings.graphics = 1
 		settings.render_scale = Settings.SCALES.find(0.7) + 1
 	if not OS.get_cmdline_user_args().has("--fresh") and DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
-		_cold_start()                                   # (a browser readies each theme as it comes, paced: all 65 in the menus would stutter them)
+		_cold_start()                                   # (a browser readies each theme as it comes, paced: all of them in the menus would stutter them)
 	ses = Session.new(settings)
 	add_child(ses)
 	view = BoardView.new()

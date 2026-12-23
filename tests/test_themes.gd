@@ -1,5 +1,5 @@
 extends SceneTree
-## All 65 theme changes in a row, with a time limit on each: as a cycle does them (loaded while the game
+## All theme changes in a row, with a time limit on each: as a cycle does them (loaded while the game
 ## plays, then one turns into the next), and at once with others being made ready at the same time. A change
 ## that never comes, or a game that stands still, fails; a watchdog says which one it was.
 ##   godot --headless --path . -s tests/test_themes.gd

@@ -11,7 +11,8 @@ const LIST := [
 	["undertow", "UNDERTOW"],
 ]
 ## The themes' music styles, by theme (audio/styles.txt has them in this order).
-const STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clockwork", "circuit", "temple", "bakery", "cosmos",
+static var STYLES: Array = OLD_STYLES + More.col("file")
+const OLD_STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clockwork", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
 	"bit8", "bit16", "bit32", "bit64", "dotlcd",
 	"tui", "nixie", "comic", "clay", "studs",

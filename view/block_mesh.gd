@@ -13,13 +13,16 @@ static func _done(st: SurfaceTool) -> ArrayMesh:
 	return st.commit()
 
 
-## A cube with rounded edges: half size h, edge radius r, seg steps round a corner.
-static func rounded(h: float, r: float, seg: int) -> ArrayMesh:
+## A cube with rounded edges: half size h, edge radius r, seg steps round a corner; its flat part in `flat_` strips each way
+## (for a shader that bends it).
+static func rounded(h: float, r: float, seg: int, flat_ := 1) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cs := PackedFloat32Array()
 	for k in seg + 1:
 		cs.append(-h + r - r * tan((1.0 - float(k) / seg) * PI / 4))
+	for k in range(1, flat_):
+		cs.append(lerpf(-h + r, h - r, float(k) / flat_))
 	for k in seg + 1:
 		cs.append(h - r + r * tan(float(k) / seg * PI / 4))
 	var n := cs.size()
