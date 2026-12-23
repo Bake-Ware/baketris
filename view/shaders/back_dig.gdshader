@@ -51,5 +51,6 @@ void fragment() {
 	// somebody with wide wings, far off
 	float fx = mod(clock * 1.1 + heat_t * 0.3, 60.0) - 30.0; vec2 w = p - vec2(fx, 16.4 + 1.2 * sin(clock * 0.31)); float wg = abs(w.y - 0.55 * abs(w.x) * sin(clock * 3.2) * 0.8 - 0.10 * abs(w.x)) - 0.12 * (1.0 - abs(w.x) / 1.7); wg = min(max(wg, abs(w.x) - 1.7), sg(w, vec2(-0.2, 0.0), vec2(0.9, 0.16)) - 0.09); ov(c, vec3(0.34, 0.20, 0.17), wg, px);
 	c *= mix(vec3(1.0), vec3(1.15, 0.62, 0.50), mood.x * 0.45);
-	ALBEDO = shown(pow(max(c, vec3(0.0)), vec3(1.55)) * 1.12);
+	c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.88);                 // (dust in the air; the well comes first)
+	ALBEDO = shown(pow(max(c, vec3(0.0)), vec3(1.60)) * 0.80);
 }

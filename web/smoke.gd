@@ -127,6 +127,8 @@ func themes() -> void:
 			await frames(4)
 		var ms := Time.get_ticks_msec() - t0
 		check(ok, "theme %d %s in %d ms" % [t, Themes.NAMES[t], ms])
+		if not More.pictures(t).is_empty():
+			check(Kit.late.is_empty() and Packs.here(Packs.theme_pack(t)), "%s came with its painted pictures" % Themes.NAMES[t])
 		if ms > 5000:
 			slow.append(Themes.NAMES[t])
 	timing = false

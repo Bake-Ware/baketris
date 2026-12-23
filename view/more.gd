@@ -98,14 +98,14 @@ const OF := [
 	# -- 76 -------------------------------------------------------------------------------------------------------------
 	{
 		"name": "ORIGAMI", "file": "origami", "join": P, "group": 1, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.5, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.25}, "plate": Plates.PRINT,
-		"pal": ["d04a6c", "3a6ea8", "dcaa34", "3a9a88", "7a5ca4", "86a044", "d8603a"],
+		"pal": ["d04a6c", "2f74bc", "dcaa34", "2f9c86", "8c4cb0", "86a838", "e0592c"],
 		"ui": {"text": "2a2430", "dim": "6a6070", "accent": "a83248", "hot": "b82a30", "rad": 0, "panel": "f4efe4f0", "line": "b8a890", "hud": "2a2430", "out": "f8f4ea"},
 		"fx": {"grav": 1.5, "size": 0.3, "emis": 0.1, "metal": 0.0, "spark": "c8a050", "sgrav": 0.0, "spower": 0.5},
 	},
 	# -- 77 -------------------------------------------------------------------------------------------------------------
 	{
 		"name": "EARTHWORMS", "file": "worms", "join": P, "group": 6, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.85, 0.0), "in": "ffffff", "dust": 0.5, "extra": 0.4}, "plate": Plates.SOFT,
-		"pal": ["f0708c", "5a94c8", "e8b84a", "4cb49c", "a07cc4", "9cb850", "f0600e"],
+		"pal": ["f0708c", "3a88dc", "e8b84a", "40b89c", "a45cd8", "9cb850", "f0600e"],
 		"ui": {"text": "fff0dc", "dim": "c8a888", "accent": "ffc070", "hot": "ff6a4a", "rad": 18, "panel": "24140cdc", "line": "8a6038"},
 		"fx": {"grav": 24.0, "size": 0.24, "emis": 0.06, "metal": 0.0, "spark": "c89060", "sgrav": 16.0, "spower": 0.8},
 	},
@@ -126,7 +126,7 @@ const OF := [
 	# -- 80 -------------------------------------------------------------------------------------------------------------
 	{
 		"name": "LIBRARY", "file": "library", "join": P, "group": 1, "clear": {"how": 10, "cut": "strips", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.45, 0.0), "in": "ffffff", "dust": 0.3, "extra": 0.3}, "plate": Plates.STAMPED,
-		"pal": ["b83a58", "34689c", "d09a30", "2c8874", "74509c", "749434", "c4501f"],
+		"pal": ["b83a58", "2a6cb0", "d09a30", "2c8874", "8a3cb4", "749434", "c4501f"],
 		"ui": {"text": "fff0d4", "dim": "c0a078", "accent": "f0c868", "hot": "ff6a3a", "rad": 4, "panel": "1c100adc", "line": "a87838"},
 		"fx": {"grav": 9.0, "size": 0.26, "emis": 0.06, "metal": 0.0, "spark": "ffe0a0", "sgrav": -1.0, "spower": 0.8},
 	},
@@ -154,7 +154,7 @@ const OF := [
 	# -- 84 -------------------------------------------------------------------------------------------------------------
 	{
 		"name": "DINO DIG", "file": "dig", "join": P, "group": 4, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.25, 0.0), "in": "e8c890", "dust": 0.6, "extra": 0.3}, "plate": Plates.CHALK,
-		"pal": ["d0587c", "4c84b0", "e0ac3c", "3c9c88", "8466a8", "8ca044", "d86c34"],
+		"pal": ["d0587c", "3c86cc", "e0ac3c", "34a08a", "8e54c0", "8ca83c", "e06428"],
 		"ui": {"text": "fff4dc", "dim": "d0b48c", "accent": "ffd068", "hot": "ff6a3a", "rad": 8, "panel": "2c1e10e0", "line": "c8a060"},
 		"fx": {"grav": 26.0, "size": 0.24, "emis": 0.05, "metal": 0.0, "spark": "f0d8a0", "sgrav": 8.0, "spower": 1.0},
 	},

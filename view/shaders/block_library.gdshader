@@ -120,7 +120,7 @@ void fragment() {
 			if (bk_kind == 4) {                                             // Z: marbled paper between leather corners
 				float w = tq.y * 5.0 + 1.4 * sin(tq.x * 4.0 + 1.6 * sin(tq.y * 3.0)) + 2.2 * vnoise(tq * 2.6);
 				float m = fract(w * 0.8); float band = floor(w * 0.8);
-				vec3 mc = ihash(vec2(band, 2.0)) < 0.4 ? mix(col, paper, 0.55) : (ihash(vec2(band, 2.0)) < 0.7 ? col * 0.45 : col * 1.15);
+				vec3 mc = ihash(vec2(band, 2.0)) < 0.4 ? mix(col, paper, 0.40) : (ihash(vec2(band, 2.0)) < 0.7 ? col * 0.60 : col * 1.30);
 				mc = mix(mc, gold * 0.8, ln(m - 0.5, 0.06, px * 5.0));
 				lea = mix(mc, col * 0.62, step(0.62, a.x + a.y));
 			}
