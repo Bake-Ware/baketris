@@ -33,7 +33,7 @@ static func bucket(root: Node3D, r: float, w: float, body: Material, teeth: Mate
 				st.set_normal(Vector3(0, 0, signf(s)))
 				st.set_uv(Vector2.ZERO)
 				st.add_vertex(q)
-		Kit.put(n, st.commit(), body, Vector3(0, 0, s * w * 0.98))
+		Kit.put(n, BlockMesh.finish(st), body, Vector3(0, 0, s * w * 0.98))
 	var tip: Vector3 = pts[7]
 	var d := (pts[7] - pts[6] as Vector3).normalized()
 	for k in 5:

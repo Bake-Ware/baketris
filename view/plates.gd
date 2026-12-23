@@ -25,11 +25,19 @@ const TALL := [[Vector3(-3.95, 23.15, -1.0), Vector2(3.5, 2.9)], [Vector3(1.95, 
 const EDGE := 0.35                 # round each, for its shadow
 
 static var made := {}
+static var made_m := Mutex.new()            # (a theme being put together on a worker thread asks, too)
 
 
 static func colors(t: int) -> Dictionary:
-	if made.has(t):
-		return made[t]
+	made_m.lock()
+	if not made.has(t):
+		made[t] = _colors(t)
+	var c: Dictionary = made[t]
+	made_m.unlock()
+	return c
+
+
+static func _colors(t: int) -> Dictionary:
 	var how: int = OF[t]
 	var u: Dictionary = Themes.UI[t]
 	var line := Color(u.line)
@@ -84,7 +92,6 @@ static func colors(t: int) -> Dictionary:
 			c.base = base.lerp(Color(u.hot), 0.10).darkened(0.1)
 	if inked:                                              # (pieces on the light: nothing dark behind them)
 		c.slot = c.base.lerp(Color.WHITE, 0.30)
-	made[t] = c
 	return c
 
 

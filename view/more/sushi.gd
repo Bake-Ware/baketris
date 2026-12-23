@@ -29,7 +29,7 @@ static func _hull(l: float, w: float, h: float) -> ArrayMesh:
 			BlockMesh._quad(st, ribs[i][j], ribs[i][j + 1], ribs[i + 1][j + 1], ribs[i + 1][j])
 		BlockMesh._quad(st, ribs[i][0] - Vector3(0, h * 0.3, 0), ribs[i + 1][0] - Vector3(0, h * 0.3, 0), ribs[i + 1][6] - Vector3(0, h * 0.3, 0), ribs[i][6] - Vector3(0, h * 0.3, 0))      # its deck
 	st.generate_normals()
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func _x(at: Vector3, s := Vector3.ONE, ry := 0.0) -> Transform3D:

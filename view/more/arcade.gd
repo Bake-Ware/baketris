@@ -54,7 +54,7 @@ static func _cabinet() -> ArrayMesh:
 				quad.call(a, b, c, d, 13)
 			else:
 				quad.call(b, a, d, c, 13)
-	var parts := [[st.commit(), Transform3D(), Color(0, 0, 0)]]
+	var parts := [[BlockMesh.finish(st), Transform3D(), Color(0, 0, 0)]]
 	var m := SurfaceTool.new()
 	m.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := 0
@@ -81,7 +81,7 @@ static func _cabinet() -> ArrayMesh:
 	for k in 4:
 		var at := Vector3(0.02 + 0.045 * k, 0.512 + 0.006 * (k % 2), 0.255 - 0.022 * (k % 2))
 		base = add.call(Kit.cyl(0.014, 0.014, 0.016, 8), Transform3D(Basis(Vector3.RIGHT, 0.28), at), 12, Vector2((k + 0.5) / 5.0, 0.5), base)
-	return m.commit()
+	return BlockMesh.finish(m)
 
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:

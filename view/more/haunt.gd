@@ -54,7 +54,7 @@ static func _side(s: float) -> ArrayMesh:
 	var v := [Vector3(s * 6.4, 8.0, -5.42), Vector3(s * 6.4, FLOOR, -5.42), Vector3(s * 18.3, FLOOR, -5.42)]
 	for k: int in ([0, 1, 2] if s < 0 else [0, 2, 1]):
 		st.add_vertex(v[k])
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:

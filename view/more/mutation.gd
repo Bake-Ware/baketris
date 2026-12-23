@@ -31,7 +31,7 @@ static func hose(points: PackedVector3Array, r: float, no: float, steel: bool, s
 			var a := i * (sides + 1) + k
 			for q: int in [a, a + 1, a + sides + 1, a + 1, a + sides + 2, a + sides + 1]:
 				st.add_index(q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:

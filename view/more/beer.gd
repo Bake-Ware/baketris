@@ -43,6 +43,7 @@ static func _lathe(line: Array, segs: int, x := 0.0) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.set_meta("points", arr)
 	return m
 
 
@@ -77,6 +78,7 @@ static func _tube(pts: Array, thick: Callable, n: int, segs: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.set_meta("points", arr)
 	return m
 
 

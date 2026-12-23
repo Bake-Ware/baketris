@@ -12,7 +12,7 @@ static func block_mesh(_t: int) -> ArrayMesh:
 		st.set_uv(q)
 		st.add_vertex(Vector3(q.x - 0.5, q.y - 0.5, 0) * 0.1)
 	st.index()
-	var r := st.commit()
+	var r := BlockMesh.finish(st)
 	r.set_meta("join", m.get_meta("join"))
 	return r
 

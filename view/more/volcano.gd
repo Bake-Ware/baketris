@@ -38,7 +38,7 @@ static func _frond(l: float) -> ArrayMesh:
 			add.call(tip, t, 1.0)
 			add.call(mid, t, 0.6)
 	st.generate_normals()
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 ## A trunk that bends: rings going up a curve.

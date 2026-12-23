@@ -58,7 +58,7 @@ static func _arm() -> ArrayMesh:
 			var a := i * (S + 1) + k
 			for q: int in [a, a + 1, a + S + 1, a + 1, a + S + 2, a + S + 1]:
 				st.add_index(q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:

@@ -72,7 +72,7 @@ static func _ground(nz: FastNoiseLite) -> ArrayMesh:
 			var a := j * (NX + 1) + i
 			for q: int in [a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2]:
 				st.add_index(q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 ## What is under its near edge, down out of sight. UV.y: how far under.
@@ -89,7 +89,7 @@ static func _cut(nz: FastNoiseLite) -> ArrayMesh:
 	for i in NX:
 		for q: int in [0, 2, 1, 1, 2, 3]:
 			st.add_index(i * 2 + q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 ## A tube along a path that may wind: at(u) gives [middle, how thick], u 0..1. UV: along, round.
@@ -113,7 +113,7 @@ static func _tube(n: int, segs: int, at: Callable) -> ArrayMesh:
 			var a := i * (segs + 1) + k
 			for q: int in [a, a + segs + 1, a + 1, a + 1, a + segs + 1, a + segs + 2]:
 				st.add_index(q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 ## A snail's shell, half its height to 1: three turns, its middle standing out towards +z.
@@ -146,7 +146,7 @@ static func _slug() -> ArrayMesh:
 			var a := i * (S + 1) + k
 			for q: int in [a, a + S + 1, a + 1, a + 1, a + S + 1, a + S + 2]:
 				st.add_index(q)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 ## A tree frog, sitting: all of it but its eyes and its throat one mesh. [node, eyes, throat, how far up it is in a leap]

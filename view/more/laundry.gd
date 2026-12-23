@@ -45,7 +45,7 @@ static func _rope(a: Vector3, b: Vector3, sag: float) -> ArrayMesh:
 			var q := i * 6 + (k + 1) % 6
 			for v: int in ([p, p + 6, q, q, p + 6, q + 6] if b.x < a.x else [p, q, p + 6, q, q + 6, p + 6]):
 				st.add_index(v)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func _last(root: Node3D) -> MultiMeshInstance3D:

@@ -33,7 +33,7 @@ static func crane() -> ArrayMesh:
 		_tri(st, Vector3(-0.36, 0.05, 0.03 * s), Vector3(0.36, 0.05, 0.03 * s), Vector3(-0.02, 0.12, 0.62 * s), [0.0, 0.0, 1.0])
 		_tri(st, Vector3(-0.36, 0.05, 0.03 * s), Vector3(-0.02, 0.12, 0.62 * s), Vector3(-0.30, 0.02, 1.35 * s), [0.0, 1.0, 1.0], 0.6)
 		_tri(st, Vector3(0.36, 0.05, 0.03 * s), Vector3(-0.02, 0.12, 0.62 * s), Vector3(-0.30, 0.02, 1.35 * s), [0.0, 1.0, 1.0])
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func boat() -> ArrayMesh:
@@ -46,7 +46,7 @@ static func boat() -> ArrayMesh:
 		_tri(st, Vector3(1.15, 0.34, 0), Vector3(0.55, -0.12, 0) + w * 0.5, Vector3(0, 0.30, 0) + w, z)
 		_tri(st, Vector3(-0.55, -0.12, 0) + w * 0.5, Vector3(0.55, -0.12, 0) + w * 0.5, Vector3(0, 0.30, 0) + w, z)
 		_tri(st, Vector3(-0.46, 0.22, 0) + w * 0.4, Vector3(0.46, 0.22, 0) + w * 0.4, Vector3(0, 0.98, 0), z, 1.0)
-	return st.commit()
+	return BlockMesh.finish(st)
 
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:
