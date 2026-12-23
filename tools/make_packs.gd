@@ -1,5 +1,5 @@
 extends SceneTree
-## Makes the browser build's packs (web/packs.gd): each theme's ten sounds in a .pck named by
+## Makes the browser build's packs (web/packs.gd): each theme's ten sounds (and its painted pictures, if it has any) in a .pck named by
 ## what is in it; and the index the core carries
 ## (res://web/packs.json), with the patterns the core's export leaves out.
 ##   godot --headless --path . -s tools/make_packs.gd -- OUTDIR
@@ -26,6 +26,9 @@ func _initialize() -> void:
 		for n: String in AudioDirector.SFX:
 			files.append(AudioDirector.sfx_path(t, n))
 		excludes.append("assets/sfx/t%d_*" % t)
+		for p: String in More.pictures(t):
+			files.append("res://assets/tex/%s.webp" % p)
+			excludes.append("assets/tex/%s.webp" % p)
 		bad += _pack(out, Packs.theme_pack(t), files, packs)
 	var f := FileAccess.open("res://web/packs.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"packs": packs}, "\t"))

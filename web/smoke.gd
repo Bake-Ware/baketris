@@ -27,13 +27,23 @@ func frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+## Waits for it so many seconds, and as many frames as five a second would be in that time: much of the game goes by the frame (a theme is put
+## together in 200 to 700 of them), and a machine without a GPU has two a second.
 func until(f: Callable, secs: float) -> bool:
 	var t0 := Time.get_ticks_msec()
+	var n := 0
 	while not f.call():
-		if Time.get_ticks_msec() - t0 > secs * 1000.0:
+		if Time.get_ticks_msec() - t0 > secs * 1000.0 and n > secs * 5.0:
 			return false
 		await get_tree().process_frame
+		n += 1
 	return true
+
+
+func pause(secs: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < secs * 1000.0:
+		await get_tree().process_frame
 
 
 var last_us := 0
@@ -83,6 +93,8 @@ func run() -> void:
 		await styles()
 	if only == "cached":
 		await cached()
+	if only == "late":
+		await late()
 	if only == "" or only == "songs" or only == "ci":
 		await songs()
 	if only == "music":
@@ -115,6 +127,8 @@ func themes() -> void:
 			await frames(4)
 		var ms := Time.get_ticks_msec() - t0
 		check(ok, "theme %d %s in %d ms" % [t, Themes.NAMES[t], ms])
+		if not More.pictures(t).is_empty():
+			check(Kit.late.is_empty() and Packs.here(Packs.theme_pack(t)), "%s came with its painted pictures" % Themes.NAMES[t])
 		if ms > 5000:
 			slow.append(Themes.NAMES[t])
 	timing = false
@@ -265,9 +279,14 @@ func table() -> void:
 	check(await until(func() -> bool: return m.state == Multi.PLAY, 20.0), "a table of two CPUs plays")
 	dts.clear()
 	timing = true
-	await until(func() -> bool: return false, 6.0)
+	await pause(6.0)
 	var hit := [false]
 	m.table.blasted.connect(func(_o: Seat, _k: int, h: Array, _s: Dictionary, _c: int) -> void: hit[0] = not h.is_empty())
+	var g: Rules = m.seats[0].game                    # (something to throw: on a slow machine nobody has placed a piece yet)
+	for i in 40:
+		if i % 10 != 9 and g.grid[i] == 0:
+			g.grid[i] = 1 + i % 7
+	say("the wells have %s blocks" % [m.seats.map(func(o: Seat) -> int: return o.game.blocks())])
 	m.table.blast_from(m.seats[0], Blast.BAKETRIS, Vector2(0, 3), PackedInt32Array(), 1)
 	var t1 := Time.get_ticks_msec()
 	check(await until(func() -> bool: return not m.table.blast.done, 5.0), "a blast at the table")
@@ -337,6 +356,68 @@ func cycle() -> void:
 	main.go_menu()
 
 
+## What a theme that is to come on (main.next_theme) waited for: its pack, its picture put together, then the bar line.
+var waits := {}
+func wait_look(t: int) -> void:
+	var now := Time.get_ticks_msec()
+	if waits.get("t", -1) != t:
+		waits = {"t": t, "from": now, "last": now, "frames": 0, "worst": 0, "asks": [], "off": 0}
+	waits.frames += 1
+	waits.worst = maxi(waits.worst, now - waits.last)
+	waits.last = now
+	if not waits.has("pack") and main.packs_in(t):
+		waits.pack = now - waits.from
+	if not waits.has("built") and main.view.ready_to_show(t):
+		waits.built = now - waits.from
+	if main.state != main.PLAY or main.ses.busy() or main.view.morphing():
+		waits.off += 1
+	elif waits.has("pack") and waits.has("built"):
+		waits.asks.append(snappedf(main.audio.to_bar(), 0.01))
+
+
+func wait_say(what: String) -> void:
+	var a: Array = waits.asks
+	say("%s: pack after %s ms, put together after %s, on after %d; %d frames (longest %d ms, %d not in play); a bar is %.2f s; asked %d times how far the bar line is: %s" % [what, waits.get("pack", "-"), waits.get("built", "-"), Time.get_ticks_msec() - waits.from, waits.frames, waits.worst, waits.off, main.audio.bar_len(), a.size(), a.slice(-60)])
+
+
+## How long a theme that is ready waits for the music's bar line, at frames of ?ms= each (a machine that slow): never much more than a bar.
+func late() -> void:
+	var q := str(JavaScriptBridge.eval("location.search", true)) if OS.has_feature("web") else ""
+	var ms := q.get_slice("ms=", 1).to_int() if q.contains("ms=") else 200
+	main.settings.song = 0
+	main.settings.theme_cycle = ThemeCycle.OFF         # (a cycle has a third theme put together, and one of these two would go for it)
+	main.start_game(Rules.ZEN)
+	main.ready_t = 10
+	await until(func() -> bool: return main.state == main.PLAY and main.audio.playing(), 20.0)
+	var took := []
+	var worst := 0
+	var made := 0
+	for k in 14:
+		var to: int = 26 if main.theme_now != 26 else 0
+		main.view.want(to)
+		main.audio.want_theme(to)
+		var ready: bool = await until(func() -> bool:
+			main.ses.game.py = 20
+			return main.view.ready_to_show(to) and main.packs_in(to) and not main.view.morphing(), 60.0)
+		if not ready:
+			break
+		made += 1
+		await pause(0.1 + randf())
+		main.next_theme = to
+		var t0 := Time.get_ticks_msec()
+		while main.next_theme >= 0 and Time.get_ticks_msec() - t0 < 60000:
+			main.ses.game.py = 20
+			var u := Time.get_ticks_msec()
+			OS.delay_msec(maxi(0, ms - 8))
+			await get_tree().process_frame
+			worst = maxi(worst, Time.get_ticks_msec() - u)
+		took.append(snappedf((Time.get_ticks_msec() - t0) / 1000.0, 0.1))
+	var bar: float = main.audio.bar_len()
+	say("not in play %s, busy %s" % [main.state != main.PLAY, main.ses.busy()])
+	check(made == 14 and took.max() < bar + 2.0 * worst / 1000.0 + 0.2, "frames of %d ms (the longest %d), a bar of %.2f s: the change waited %s s" % [ms, worst, bar, took])
+	main.go_menu()
+
+
 ## The packs: the cycle's next theme fetched ahead, a theme waited for while its sounds come, and
 ## when the server fails, a theme that is here instead (tests/web_serve.py's /__packs?fail=1).
 func packs() -> void:
@@ -345,6 +426,8 @@ func packs() -> void:
 		return
 	check(Packs.here(Packs.theme_pack(0)), "the first theme is in the core")
 	main.settings.theme_cycle = ThemeCycle.EVERY_10
+	main.settings.cycle_from = 1                       # one theme to go to, always the same: any of them, 150 to 700 frames of work, made it a lottery
+	main.settings.favs = [0, 26]
 	main.settings.song = 0
 	main.start_game(Rules.ZEN)
 	main.ready_t = 10
@@ -365,15 +448,17 @@ func packs() -> void:
 	var ok: bool = await until(func() -> bool:
 		if said[0] == "" and main.loading_text() != "":
 			said[0] = main.loading_text()
+		wait_look(t2)
 		return main.theme_now == t2, 240.0)              # (without a GPU, at a few frames a second, it takes a while)
 	check(ok, "a theme not fetched yet comes on once it has been, in %d ms" % (Time.get_ticks_msec() - t1))
+	wait_say("theme %d" % t2)
 	check(said[0].begins_with("LOADING"), "and the corner said so (%s)" % said[0])
 	check(await until(func() -> bool: return main.audio.style == t2, 15.0), "its style of the song plays")
 	check(main.audio.sfx.get("lock") != null, "and its sounds")
 	# the server fails
 	say("outage on (pack errors expected)")
 	JavaScriptBridge.eval("fetch('/__packs?fail=1')", true)
-	await until(func() -> bool: return false, 0.5)
+	await pause(0.5)
 	await act("offline 1")                            # (and the browser off the network too)
 	check(await until(func() -> bool: return not bool(JavaScriptBridge.eval("navigator.onLine", true)), 5.0), "the browser offline")
 	var t3 := -1
@@ -383,14 +468,17 @@ func packs() -> void:
 			break
 	main.next_theme = t3
 	var t4 := Time.get_ticks_msec()
-	ok = await until(func() -> bool: return main.theme_now != t2, 180.0)
+	ok = await until(func() -> bool:
+		wait_look(main.next_theme if main.next_theme >= 0 else main.theme_now)
+		return main.theme_now != t2, 180.0)
+	wait_say("the one instead")
 	check(ok and main.theme_now != t3 and Packs.here(Packs.theme_pack(main.theme_now)), "the server down: the cycle goes to one that is here instead (%s, not %s), in %d ms" % [Themes.NAMES[main.theme_now], Themes.NAMES[t3], Time.get_ticks_msec() - t4])
 	check(Packs.failed(Packs.theme_pack(t3)), "and the one that could not be fetched is marked so")
 	check(main.audio.playing(), "the music goes on")
 	await act("offline 0")
 	await until(func() -> bool: return bool(JavaScriptBridge.eval("navigator.onLine", true)), 5.0)
 	JavaScriptBridge.eval("fetch('/__packs?fail=0')", true)
-	await until(func() -> bool: return false, 2.0)      # (a retry made between the two may still come back failed: CI saw one land 0.9 s on)
+	await pause(2.0)      # (a retry made between the two may still come back failed: CI saw one land 0.9 s on)
 	say("outage off")
 	var fetched := []
 	for n: String in Packs.state:
@@ -424,7 +512,7 @@ func saves1() -> void:
 	var own := Songs.add(FileAccess.get_file_as_bytes("res://audio/songs/undertow.mid"), "kept here")
 	main.settings.song = own
 	check(main.settings.save(), "the settings saved")
-	await until(func() -> bool: return false, 3.0)     # (the engine copies user:// to IndexedDB after a write)
+	await pause(3.0)     # (the engine copies user:// to IndexedDB after a write)
 	check(FileAccess.file_exists(Settings.PATH), "and there (user:// persistent %s, holds %s)" % [OS.is_userfs_persistent(), DirAccess.get_files_at("user://")])
 
 

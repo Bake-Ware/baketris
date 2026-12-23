@@ -190,7 +190,7 @@ func grid(g: PackedByteArray, at: Vector3, dim: float, fall: PackedFloat32Array,
 		buf[o + 12] = (v - 1) * 4.0 + dim
 		buf[o + 13] = nb
 		buf[o + 14] = z
-		buf[o + 15] = cn + fmod(i * 0.377, 1.0) * 0.98
+		buf[o + 15] = cn + (((j.place[i] & 63) + 0.5) / 64.0 if j.placed else fmod(i * 0.377, 1.0)) * 0.98
 		if falls:
 			falls_at.append(r)
 		o += S

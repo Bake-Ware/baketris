@@ -133,6 +133,10 @@ func _initialize() -> void:
 								p.layers = 0
 						await frames(1)
 					cells(name)
+					if s == "bare" and main.view.seen:                           # (no plates: nor the light that is kept where they are)
+						RenderingServer.frame_pre_draw.connect(func() -> void:
+							for k in BoardView.RECTS:
+								main.view.seen.set_shader_parameter(k, Vector4.ZERO), CONNECT_ONE_SHOT)
 					await shot(name)
 					main.ui.visible = true
 					main.view.mini_mm.layers = 1
@@ -190,4 +194,6 @@ func _initialize() -> void:
 					await shot(name)
 		if main.has_method("go_menu"):
 			main.go_menu()
-	quit()
+	# Not quit(): Godot 4.7.1's Wayland driver (which only our own runs use; the builds take X11) now and then waits for its event thread
+	# for ever at the very end, and holds a window's place on kaiju all that time. The pictures are saved by now.
+	OS.kill(OS.get_process_id())

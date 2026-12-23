@@ -891,6 +891,9 @@ func _card(i: int, th: int, at: Vector2, k: float) -> void:
 	if seen > 0.0:
 		var sz := fit(Themes.NAMES[th], r.size.x - 14.0, 21 + int(3.0 * pop_), HEAVY)
 		txt(Themes.NAMES[th], r.get_center().x, r.end.y - 7.0, sz, Color(1, 1, 1, seen), 1, HEAVY)
+	if Themes.is_new(th) and r.position.y > WALL.position.y - 7.0 and r.position.y + 28.0 < WALL.end.y + 7.0:
+		slab(Rect2(r.position + Vector2(6, 6), Vector2(50, 22)), Color("ff3a2a"), 4)
+		txt("NEW", r.position.x + 31.0, r.position.y + 23.0, 16, Color.WHITE, 1, HEAVY)
 	var fav: bool = M.settings.favs.has(th)
 	if fav or M.by_touch():
 		var s_at := Vector2(r.end.x - 19.0, r.position.y + 19.0)

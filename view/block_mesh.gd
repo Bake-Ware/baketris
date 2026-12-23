@@ -10,16 +10,32 @@ const AX := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.U
 ## Corners that are the same are one: a third fewer to work out, each block, each frame.
 static func _done(st: SurfaceTool) -> ArrayMesh:
 	st.index()
-	return st.commit()
+	return finish(st)
 
 
-## A cube with rounded edges: half size h, edge radius r, seg steps round a corner.
-static func rounded(h: float, r: float, seg: int) -> ArrayMesh:
+## What a SurfaceTool has made, as a mesh that knows its points (points()).
+static func finish(st: SurfaceTool) -> ArrayMesh:
+	var arr := st.commit_to_arrays()
+	var how := 0
+	for k in 4:                                             # (each of the CUSTOMs in the format it was given)
+		if st.get_custom_format(k) != SurfaceTool.CUSTOM_MAX:
+			how |= st.get_custom_format(k) << (Mesh.ARRAY_FORMAT_CUSTOM_BASE + k * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(st.get_primitive_type(), arr, [], {}, how)
+	m.set_meta("points", arr)
+	return m
+
+
+## A cube with rounded edges: half size h, edge radius r, seg steps round a corner; its flat part in `flat_` strips each way
+## (for a shader that bends it).
+static func rounded(h: float, r: float, seg: int, flat_ := 1) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cs := PackedFloat32Array()
 	for k in seg + 1:
 		cs.append(-h + r - r * tan((1.0 - float(k) / seg) * PI / 4))
+	for k in range(1, flat_):
+		cs.append(lerpf(-h + r, h - r, float(k) / flat_))
 	for k in seg + 1:
 		cs.append(h - r + r * tan(float(k) / seg * PI / 4))
 	var n := cs.size()
@@ -216,7 +232,7 @@ static func cap(r: float, segs: int, rings: int) -> ArrayMesh:
 
 ## The top half of rounded(): a soft slab to lay on a face.
 static func pillow(h: float, r: float, seg: int) -> ArrayMesh:
-	var arr := rounded(h, r, seg).surface_get_arrays(0)
+	var arr := points(rounded(h, r, seg)).duplicate()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var keep := PackedInt32Array()
@@ -228,6 +244,7 @@ static func pillow(h: float, r: float, seg: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = keep
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.set_meta("points", arr)
 	return m
 
 
@@ -331,6 +348,21 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := 
 	return _done(st)
 
 
+## A mesh's points and all that goes with them: what finish() made has them with it. The engine reads a box's, a ball's and their like's back through
+## the renderer; the headless one (the tests') now and then loses a mesh when two threads make one at a time, and the theme was left half made:
+## then a fresh copy is asked.
+static func points(m: Mesh) -> Array:
+	if m.has_meta("points"):
+		return m.get_meta("points")
+	var arr := m.surface_get_arrays(0)
+	for k in 20:
+		if arr.size() == Mesh.ARRAY_MAX and arr[Mesh.ARRAY_VERTEX] != null:
+			break
+		m = m.duplicate()
+		arr = m.surface_get_arrays(0)
+	return arr
+
+
 ## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader. It is
 ## carried as UV2: in the Compatibility renderer a many-times-drawn mesh's own COLOR is black.
 static func merge(parts: Array) -> ArrayMesh:
@@ -338,7 +370,7 @@ static func merge(parts: Array) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := 0
 	for p: Array in parts:
-		var arr: Array = p[0].surface_get_arrays(0)
+		var arr := points(p[0])
 		var x: Transform3D = p[1]
 		var nb := x.basis.inverse().transposed()
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -426,7 +458,7 @@ static func sandy(h: float, r: float, streams: Array, n: int, size: float) -> Ar
 
 ## The block itself among them, its corners numbered from `from`; gives how many there are then.
 static func _cube_of(st: SurfaceTool, m: ArrayMesh, from: int) -> int:
-	var arr := m.surface_get_arrays(0)
+	var arr := points(m)
 	st.set_uv2(Vector2.ZERO)
 	for i in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 		st.set_normal(arr[Mesh.ARRAY_NORMAL][i])
@@ -435,6 +467,74 @@ static func _cube_of(st: SurfaceTool, m: ArrayMesh, from: int) -> int:
 	for i: int in arr[Mesh.ARRAY_INDEX]:
 		st.add_index(from + i)
 	return from + arr[Mesh.ARRAY_VERTEX].size()
+
+
+## A plate (a flat box, its front at z0) and over it a sheet of n x n squares (UV2.x 1, at z 0) that a shader raises: pipes, bodies, whatever
+## runs from side to side. The shader pulls the plate out to its welded sides itself.
+static func sheet(n: int, h := 0.488, z0 := -0.2, z1 := -0.48) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
+	var c := [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]
+	st.set_normal(Vector3.BACK)
+	for k: int in [0, 2, 1, 0, 3, 2]:
+		st.set_uv(Vector2(c[k].x + 0.5, 0.5 - c[k].y))
+		st.add_vertex(Vector3(c[k].x, c[k].y, z0))
+	for i in 4:
+		var a: Vector2 = c[i]
+		var b: Vector2 = c[(i + 1) % 4]
+		var m := (a + b).normalized()
+		st.set_normal(Vector3(m.x, m.y, 0))
+		var q := [Vector3(a.x, a.y, z0), Vector3(b.x, b.y, z0), Vector3(b.x, b.y, z1), Vector3(a.x, a.y, z1)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(Vector2(q[k].x + 0.5, 0.5 - q[k].y))
+			st.add_vertex(q[k])
+	st.set_uv2(Vector2.RIGHT)
+	st.set_normal(Vector3.BACK)
+	for j in n:
+		for i in n:
+			var x := (float(i) / n - 0.5)
+			var y := (float(j) / n - 0.5)
+			var d := 1.0 / n
+			for k: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]:
+				st.set_uv(Vector2(x + k.x * d + 0.5, 0.5 - y - k.y * d))
+				st.add_vertex(Vector3(x + k.x * d, y + k.y * d, 0.0))
+	st.index()
+	return _welds(finish(st), 0.5, 0.5, 0.5)
+
+
+## A cube as a heap of balls (foam, lumps, clods), each corner with the middle and the number of its ball as in fracture: what a clear that is a
+## theme's own is made of when what comes loose is round.
+static func balls(r: float, seeds: PackedVector3Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom_format(1, SurfaceTool.CUSTOM_R_FLOAT)
+	const N := 8
+	const M := 5
+	for i in seeds.size():
+		var c := seeds[i]
+		for j in M + 1:
+			for k in N + 1:
+				var a := TAU * k / N
+				var b := PI * j / M
+				var d := Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a))
+				st.set_custom(0, Color(c.x, c.y, c.z, float(i)))
+				st.set_custom(1, Color(0, 0, 0, 0))
+				st.set_normal(d)
+				st.set_color(Color(0, 0, 0))
+				st.set_uv(Vector2(float(k) / N, float(j) / M))
+				st.add_vertex(c + d * r)
+		for j in M:
+			for k in N:
+				var a := (i * (M + 1) + j) * (N + 1) + k
+				if j > 0:
+					for q: int in [a, a + 1, a + N + 2]:
+						st.add_index(q)
+				if j < M - 1:
+					for q: int in [a, a + N + 2, a + N + 1]:
+						st.add_index(q)
+	return finish(st)
 
 
 ## A cube in pieces: cut by the planes half way between the seeds (in -0.5..0.5). Each corner carries

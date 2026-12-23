@@ -1,17 +1,19 @@
 class_name Songs
 extends RefCounted
-## The songs, as MIDI files: the three that come with the game (audio/songs, made by tools/make_songs.py), and the player's own,
+## The songs, as MIDI files: the four that come with the game (audio/songs, made by tools/make_songs.py), and the player's own,
 ## kept in user://songs with what is known of each in songs.json. A song's number: 0, 1, 2... for the game's, OWN + n for a player's
 ## (n is its own for good, whatever else is added or taken away).
-## KOROBEINIKI (folk); VICTORY LAP and UNDERTOW were written for the game (1.5).
+## KOROBEINIKI (folk); VICTORY LAP and UNDERTOW were written for the game (1.5), TAKE TWO for its PILLS (2.1).
 
 const LIST := [
 	["korobeiniki", "KOROBEINIKI"],
 	["victory_lap", "VICTORY LAP"],
 	["undertow", "UNDERTOW"],
+	["take_two", "TAKE TWO"],
 ]
 ## The themes' music styles, by theme (audio/styles.txt has them in this order).
-const STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clockwork", "circuit", "temple", "bakery", "cosmos",
+static var STYLES: Array = OLD_STYLES + More.col("file")
+const OLD_STYLES := ["garage", "neon", "forge", "glacier", "voxel", "toybox", "abyss", "paper", "clockwork", "circuit", "temple", "bakery", "cosmos",
 	"storm", "pinball", "hive", "garden", "disco", "cathedral", "desert",
 	"bit8", "bit16", "bit32", "bit64", "dotlcd",
 	"tui", "nixie", "comic", "clay", "studs",

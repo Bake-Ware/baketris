@@ -10,9 +10,9 @@
 A falling-block game in 3D, made with Godot 4.7.1, for the Steam Deck, Windows, macOS, Linux and Android phones
 (and iPhones, built from source). A 4-line clear blows what is left of the stack apart and the blocks tumble down
 into a new one. Playing fast charges a meter to OVERDRIVE, whose next hard drop smashes straight through to the floor.
-There are 65 themes, each with its own blocks, world, sounds and style of music, and up to eight players at one table,
+There are 94 themes, each with its own blocks, world, sounds and style of music, and up to eight players at one table,
 people and CPUs, whose blasts land in each other's wells. The music is played live from notes: bring any MIDI file, or find
-one in the game, and all 65 themes play it in their own style.
+one in the game, and all 94 themes play it in their own style.
 
 ## Download
 
@@ -77,7 +77,9 @@ dull, or did not read, was left out. The full list with licences and links is
 
 ## Pictures
 
-![Six of the 65 themes: FORGE, GARDEN, DESERT, COSMOS, BAKERY, PAPER](docs/themes.jpg)
+![Six of the 94 themes: FORGE, GARDEN, DESERT, COSMOS, BAKERY, PAPER](docs/themes.jpg)
+
+![Six of the new ones: MUTATION, EXCAVATOR, DEEP SEA, ANCIENT EGYPT, SNAKES, CAMPFIRE](docs/themes_new.jpg)
 
 ![A 4-line clear in GARAGE: the stack blown apart](docs/blast.jpg)
 
@@ -199,19 +201,21 @@ place on the join screen: TOUCH, each on their own well) or each on a controller
 
 ## Themes
 
-Sixty-five, each with its own blocks, surroundings, full-screen pass, sounds and style of music, in nine groups:
+Ninety-four, each with its own blocks, surroundings, full-screen pass, sounds and style of music, in nine groups:
 
 | Group | |
 |---|---|
-| MACHINES | VOXEL TUBE, CIRCUIT, 8-BIT, 16-BIT, 32-BIT, 64-BIT, DOT LCD, TERMINAL, NIXIE, DESKTOP |
-| PAGES & PAINT | PAPER, COMIC, CLAY, TOON, INVENTOR, OILS, E-INK, SCRIBBLES |
+| MACHINES | VOXEL TUBE, CIRCUIT, 8-BIT, 16-BIT, 32-BIT, 64-BIT, DOT LCD, TERMINAL, NIXIE, DESKTOP, TRAFFIC JAM, PIPES, EXCAVATOR |
+| PAGES & PAINT | PAPER, COMIC, CLAY, TOON, INVENTOR, OILS, E-INK, SCRIBBLES, ORIGAMI, STREET ART, LIBRARY |
 | MATERIALS | FORGE, GLACIER, CLOCKWORK, HIVE, FUZZY, MARBLES, JEWELS |
-| PLACES | GARAGE, ABYSS, TEMPLE, STORM, GARDEN, CATHEDRAL, DESERT, ALIEN WORLD, METROPOLIS |
-| SCIENCE | COSMOS, FRACTAL, PLANCK, AMOEBA, QUANTUM |
-| SCREENS | NEON, DISCO, RETROWAVE, SQUIGGLE, VIDEO HOUR, CYBERPUNK, GLITCH, CHAT, MEMES, HOLOGRAM |
-| CREATURES & NIGHT | KAIJU, BLACK SUN, ZOMBIES, PREHISTORY, WITCHCRAFT |
-| PLAY & PARTY | TOYBOX, BAKERY, PINBALL, STUDS, CARDS, POPCORN |
-| SEASONS | CHRISTMAS, HALLOWEEN, NEW YEAR, LUNAR NEW YEAR, SUMMER |
+| PLACES | GARAGE, ABYSS, TEMPLE, STORM, GARDEN, CATHEDRAL, DESERT, ALIEN WORLD, METROPOLIS, NEON ARCADE, LAUNDROMAT, DEEP SEA, VOLCANO ISLAND, JUKEBOX, ANCIENT EGYPT, MAYAN |
+| SCIENCE | COSMOS, FRACTAL, PLANCK, AMOEBA, QUANTUM, SPACE STATION, DINO DIG, X-RAY |
+| SCREENS | NEON, DISCO, RETROWAVE, SQUIGGLE, VIDEO HOUR, CYBERPUNK, GLITCH, CHAT, MEMES, HOLOGRAM, WIREFRAME |
+| CREATURES & NIGHT | KAIJU, BLACK SUN, ZOMBIES, PREHISTORY, WITCHCRAFT, TERRARIUM, HAUNTED MANSION, EARTHWORMS, CAMPFIRE, SNAKES, MUTATION |
+| PLAY & PARTY | TOYBOX, BAKERY, PINBALL, STUDS, CARDS, POPCORN, PILLS, SUSHI BAR, TRAIN SET, CANDY SHOP |
+| SEASONS | CHRISTMAS, HALLOWEEN, NEW YEAR, LUNAR NEW YEAR, SUMMER, SNOW GLOBE, OKTOBERFEST |
+
+The twenty-nine from PILLS on came in 2.1: they are marked NEW in the THEME step, and are a group of their own there as well, NEW IN 2.1.
 
 All original: eras, materials and genres, not anybody's brands, characters or pictures. In the THEME step L1 and R1 change
 the group (favourites, all, the groups, the cycle), X marks a favourite (by touch: the star on its picture).
@@ -264,7 +268,7 @@ Tests (headless, no display):
     godot --headless --path . --import                                   # once
     godot --headless --path . -s tests/test_rules.gd                     # against Game.java's traces
     godot --headless --path . -s tests/test_modes.gd                     # energy, smash, blast, ZEN
-    godot --headless --path . -s tests/test_themes.gd                    # all 65 theme changes in a row, a limit on each
+    godot --headless --path . -s tests/test_themes.gd                    # all 94 theme changes in a row, a limit on each
     godot --headless --path . -s tests/test_bank.gd                      # holding banks the OVERDRIVE
     godot --headless --fixed-fps 60 --path . -s tests/test_game.gd       # pad, menus, audio logic, soak
     godot --headless --path . -s tests/test_stems.gd                     # every song in every style: stems, layers, loops, levels
@@ -306,7 +310,7 @@ Everything is synthesised here; nothing is taken from any game.
   key and each bar's chords; `style.c` gives them to a theme's band; `voice.c` and `dsp.c` are the instruments (plucked and bowed strings,
   FM, pulse waves, organs, amplified guitars, drums, rooms); `engine.c` plays four stems: `base` always, CHARGED adds a bass or a low part,
   SURGING a second guitar or its like, OVERDRIVE the lead, on bar lines with a 120 ms fade. A change of theme crosses into the new style at
-  the same place in the song. The instruments and the 65 styles are text: `audio/voices.txt`, `audio/styles.txt`, a few lines each,
+  the same place in the song. The instruments and the 94 styles are text: `audio/voices.txt`, `audio/styles.txt`, a few lines each,
   explained at their top. `audio/levels.bin` (`tools/make_levels.sh`) is how loud every part must be, measured beforehand; for a song of
   yours the game measures it as it first plays.
   A worker thread renders about a second ahead and the audio thread only mixes, so nothing there waits, allocates or reads files. The
@@ -318,13 +322,14 @@ Everything is synthesised here; nothing is taken from any game.
 
 ### The songs
 
-Three, each in all sixty-five styles (the MUSIC step and the SONG setting: the three, your own, CYCLE, OFF):
+Four, each in all ninety-four styles (the MUSIC step and the SONG setting: the four, your own, CYCLE, OFF):
 
 | Song | | Key, metre, tempo | Form (one loop) |
 |---|---|---|---|
 | KOROBEINIKI | Russian folk song, 19th century (words: N. Nekrasov, 1861); public domain | A minor, 4/4, 138 | 8 bars, twice: 28 s |
 | VICTORY LAP | an original composition written for this game (2026) | D major, 6/8, dotted crotchet 64 | verse 8 bars, chorus 8, chorus again higher 8: 45 s |
 | UNDERTOW | an original composition written for this game (2026) | D minor, 4/4, 72 | verse 8 bars, chorus 8: 53 s |
+| TAKE TWO | an original composition written for this game (2026), for its PILLS | F major, 4/4, 132 | verse 16 bars, chorus 16: 58 s |
 
 VICTORY LAP is a slow stadium anthem: a verse on keys that climbs, then a big plain chorus in long notes, its harmony
 line (the OVERDRIVE layer) the stacked guitars. UNDERTOW is slow and heavy: drowsy verses on a wobbling clean guitar over
@@ -343,7 +348,10 @@ Made by [Bake](https://github.com/Bake-Ware), written with Claude Code.
 - The song library: the [Mutopia Project](https://www.mutopiaproject.org) and its typesetters, the [Open Hymnal](http://openhymnal.org),
   and the makers named with each piece on [Wikimedia Commons](https://commons.wikimedia.org).
 - KOROBEINIKI: a Russian folk song of the 19th century, public domain, arranged here.
-- Everything else (code, the 65 themes, the music, the sounds, the art) was made for this game.
+- MUTATION's city: two painted layers (`assets/tex/mutation_city.webp`, `mutation_near.webp`), made for this game with an image model on
+  our own computer (Qwen-Image-Edit-2511, Apache 2.0) from descriptions of a scene, then cut into layers (`tools/paint/cut.py`); everything that
+  moves or shines in them is the game's own drawing. No other picture in the game was made that way.
+- Everything else (code, the 94 themes, the music, the sounds, the art) was made for this game.
 
 ## Licence
 

@@ -417,8 +417,13 @@ func want(t: int) -> void:
 func _begin() -> void:
 	for k in range(wanted.size() - 1, -1, -1):
 		var t := wanted[k]
-		if tasks.size() < 2 and not built.has(t) and not tasks.has(t) and _shaders_in(t):
+		if tasks.size() < 2 and not built.has(t) and not tasks.has(t) and _shaders_in(t) and _pictures_in(t):
 			tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
+
+
+## (a browser) A theme with painted pictures waits for its pack, or goes without them if it cannot be fetched.
+func _pictures_in(t: int) -> bool:
+	return More.pictures(t).is_empty() or Packs.want(Packs.theme_pack(t)) or Packs.failed(Packs.theme_pack(t))
 
 
 func _shaders_in(t: int) -> bool:
@@ -640,6 +645,8 @@ func _pump(dt: float) -> void:
 	if paced:
 		_read_a_shader()
 	_begin()
+	if not Kit.late.is_empty():
+		Kit.paint_late()
 	for t: int in built:
 		var b: Dictionary = built[t]
 		match b.state:
@@ -866,6 +873,7 @@ func _wear(t: int) -> void:
 		pal.append(c.srgb_to_linear())
 	tdata = b.data
 	way = Themes.JOIN[t]
+	joins.placed = t >= More.FIRST and way == Joins.PIECE
 	if tdata.get("hist", 0.0) > 0.0:
 		(tdata.pass as ShaderMaterial).set_shader_parameter("hist", hist.get_texture())
 	we.environment = tdata.env
@@ -1375,13 +1383,15 @@ static func _square(b: Basis) -> Quaternion:
 	return Basis(nx, ny, nx.cross(ny)).get_rotation_quaternion()
 
 
-func _cells(bb: BlockBuf, t: int, r: int, at: Vector3, scl: float, dim := 1.0, basis := Basis()) -> void:
+## num: the piece's number (Joins: the next to land gets serial + 1).
+func _cells(bb: BlockBuf, t: int, r: int, at: Vector3, scl: float, dim := 1.0, basis := Basis(), num := -1) -> void:
 	var cl: PackedInt32Array = Rules.CELLS[t][r]
 	var w: Array = WELD[t][r]
 	var bits := 15 if way == Joins.CELLS else 255
 	var b := basis if scl == 1.0 else basis.scaled(Vector3.ONE * scl)
+	var own := (num if num >= 0 else joins.serial + 1) & 3
 	for k in range(0, 8, 2):
-		bb.add(Transform3D(b, at + b * Vector3(cl[k], -cl[k + 1], 0)), t, dim, fmod(t * 0.31 + k * 0.17, 1.0), w[0][k >> 1] & bits, 0.0, w[1][k >> 1])
+		bb.add(Transform3D(b, at + b * Vector3(cl[k], -cl[k + 1], 0)), t, dim, ((PATHS[t][r][k >> 1] + own * 16 + 0.5) / 64.0) if joins.placed else fmod(t * 0.31 + k * 0.17, 1.0), w[0][k >> 1] & bits, 0.0, w[1][k >> 1])
 
 
 ## A held piece's outline: the ghost's (the theme's own), the whole piece a size bigger, behind the
@@ -1412,7 +1422,7 @@ func _mini(bb: BlockBuf, t: int, at: Vector3, scl: float, dim := 1.0, charged :=
 		lo = lo.min(Vector2(cl[k], -cl[k + 1]))
 		hi = hi.max(Vector2(cl[k], -cl[k + 1]))
 	var mid := (lo + hi) * 0.5
-	_cells(bb, t, 0, at - b * (Vector3(mid.x, mid.y, 0) * scl), scl, dim, b)
+	_cells(bb, t, 0, at - b * (Vector3(mid.x, mid.y, 0) * scl), scl, dim, b, t)
 
 
 ## The arcs over a charged hold slot's piece (at its centre), and sparks off it.
@@ -1904,7 +1914,7 @@ func _on_locked(i: Dictionary) -> void:
 		var cols: PackedByteArray = i.colors[k]
 		for c in Rules.W:
 			var at := Vector3(c + 0.5 - 5.0, r + 0.5, 0)
-			_go(at, cols[c] - 1, fmod((r * 10 + c) * 0.377, 1.0), hold_ + absf(c - from) * 0.010, 7 if big else 0)
+			_go(at, cols[c] - 1, ((joins.went[k * Rules.W + c] + 0.5) / 64.0) if joins.placed and joins.went.size() > k * Rules.W + c else fmod((r * 10 + c) * 0.377, 1.0), hold_ + absf(c - from) * 0.010, 7 if big else 0)
 			if not big:
 				_shatter(at, cols[c] - 1, per, 1, 11.0, Vector3((c - 4.5) * 1.2, (r + 0.5 - mid) * 3.0 + 3.5, 3.0))
 				if goes.dust > 0.0 and c % 2 == k % 2:
@@ -1914,6 +1924,8 @@ func _on_locked(i: Dictionary) -> void:
 	var at := Vector3(0, mid, 0)
 	World.clear = minf(1.0, World.clear + 0.25 * cleared)
 	World.clear_t = 0.0
+	World.clear_y = mid
+	World.clear_n = cleared if table_draw == null else 0
 	if big:
 		# everything holds its breath, the rows white hot; and then
 		boom_in = BREATH
@@ -2092,6 +2104,8 @@ func _on_landing_row(i: Dictionary) -> void:
 	_boom(Vector3(0, r + 0.5, 0), 0.5 + 0.12 * minf(i.n, 6), Color(fx_now.spark), false)
 	World.clear = minf(1.0, World.clear + 0.2)
 	World.clear_t = 0.0
+	World.clear_y = r + 0.5
+	World.clear_n = 1
 
 
 ## A block hit the glass.
@@ -2222,6 +2236,18 @@ func _heights(g: PackedByteArray) -> void:
 
 ## Which sides of a piece's cells touch another of its own (block.gdshaderinc's bits, welded), and
 ## which corners between them are filled. By piece and turn, four of each.
+static var PATHS := _paths()        # [kind][turn]: Joins.path of its four
+
+static func _paths() -> Array:
+	return range(7).map(func(t: int) -> Array:
+		return range(4).map(func(r: int) -> PackedInt32Array:
+			var cl: PackedInt32Array = Rules.CELLS[t][r]
+			var at: Array[Vector2i] = []
+			for k in range(0, 8, 2):
+				at.append(Vector2i(cl[k], -cl[k + 1]))
+			return Joins.path(at)))
+
+
 static func _welds() -> Array:
 	var out := []
 	for t in 7:
@@ -2405,6 +2431,7 @@ func _mood(dt: float) -> void:
 	World.drive = clampf(heat_s - 2.0, 0.0, 1.0)
 	World.over = move_toward(World.over, 1.0 if g.over and not g.won and World.playing else 0.0, dt * 0.8)
 	World.score = g.score
+	World.lines = g.lines
 	World.tall = portrait
 
 

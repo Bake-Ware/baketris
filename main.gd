@@ -56,6 +56,9 @@ var upcoming := -1                    # a cycle's next one
 var theme_now := 0                    # the theme that is on (settings.theme is the picked one)
 var cycle := ThemeCycle.new(Themes.COUNT)
 var next_theme := -1                  # a switch waiting for the blast to be over
+var looked_us := 0                    # when the themes were last looked after
+var bar_wait := 0.0                   # how long a ready one has waited for the music, and the frame it was last asked in
+var bar_look := -9
 var back_to := MENU                   # where SETTINGS returns
 var sel := 0
 var step := STEP_MODE
@@ -106,7 +109,7 @@ func _ready() -> void:
 		settings.graphics = 1
 		settings.render_scale = Settings.SCALES.find(0.7) + 1
 	if not OS.get_cmdline_user_args().has("--fresh") and DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
-		_cold_start()                                   # (a browser readies each theme as it comes, paced: all 65 in the menus would stutter them)
+		_cold_start()                                   # (a browser readies each theme as it comes, paced: all of them in the menus would stutter them)
 	ses = Session.new(settings)
 	add_child(ses)
 	view = BoardView.new()
@@ -287,6 +290,9 @@ func _cold_tick(dt: float) -> void:
 
 
 func _themes_tick(dt: float) -> void:
+	var now := Time.get_ticks_usec()
+	var frame := (now - looked_us) / 1e6             # real time since the last look (dt has its limit)
+	looked_us = now
 	_cold_tick(dt)
 	tab_t += dt
 	if rest_on >= 0:
@@ -303,7 +309,7 @@ func _themes_tick(dt: float) -> void:
 		if not view.ready_to_show(next_theme) or not packs_in(next_theme):
 			view.want(next_theme)
 			audio.want_theme(next_theme)
-		elif _on_time():
+		elif _on_time(frame):
 			var t := next_theme
 			next_theme = -1
 			set_theme_now(t, GENTLY)
@@ -338,10 +344,18 @@ func loading_text() -> String:
 	return "OFFLINE" if not bool(JavaScriptBridge.eval("navigator.onLine", true)) else ""
 
 
-## The middle of the change is to be on a bar line of the music, where the style crosses.
-func _on_time() -> bool:
+## The middle of the change is to be on a bar line of the music, where the style crosses. A slow machine's frames
+## can step over that moment bar after bar: then it is the first frame after it, and after a whole bar in any case
+## (a browser's sound clock can jump by more than the frame took).
+func _on_time(frame: float) -> bool:
+	var n := Engine.get_process_frames()
+	bar_wait = bar_wait + frame if n == bar_look + 1 else 0.0
+	bar_look = n
 	var left := audio.to_bar()
-	return left <= 0.0 or absf(left - BoardView.MORPH_T * 0.5) < 0.05 or audio.bar_len() < 0.8
+	var bar := audio.bar_len()
+	if left <= 0.0 or bar < 0.8 or absf(left - BoardView.MORPH_T * 0.5) < 0.05:
+		return true
+	return fposmod(BoardView.MORPH_T * 0.5 - left, bar) <= frame or bar_wait > bar + 0.1
 
 
 # -- states ----------------------------------------------------------------------------------

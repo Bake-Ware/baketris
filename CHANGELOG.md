@@ -1,5 +1,22 @@
 # Changes
 
+## 2.1.0
+
+Twenty-nine new themes: there are 94 now.
+
+- **The new ones**: PILLS, TERRARIUM, NEON ARCADE, LAUNDROMAT, DEEP SEA, HAUNTED MANSION, SUSHI BAR, VOLCANO ISLAND, TRAIN SET, CANDY SHOP,
+  SPACE STATION, ORIGAMI, EARTHWORMS, JUKEBOX, STREET ART, LIBRARY, CAMPFIRE, SNOW GLOBE, ANCIENT EGYPT, DINO DIG, TRAFFIC JAM, SNAKES, PIPES,
+  MAYAN, OKTOBERFEST, MUTATION, EXCAVATOR, X-RAY and WIREFRAME. Each has pieces that look like what they are made of, a world with something
+  alive in it, a way of its own to clear a line, something of its own for four lines and for OVERDRIVE, ten sounds, and a band.
+- **They are easy to find**: marked NEW in the THEME step, in their usual group and in one of their own, NEW IN 2.1. THEME CYCLE can go from
+  that group alone. Everybody's bests, favourites, picked theme and settings stay as they were.
+- **A fourth song**, TAKE TWO, written for PILLS; every theme plays it.
+- **More instruments**: every song, your own and the library's too, can be played by the new bands.
+- **In a browser, a theme could fail to come** when the line went silent while its sounds were being fetched: the corner said LOADING and the
+  themes stood still until the page was loaded again. After 15 seconds without a sign the game now goes on, and asks again later.
+- On a very slow machine (under ten frames a second) the next theme could miss its moment in the music again and again, and come much too
+  late. It can't any more.
+
 ## 2.0.1
 
 - **The game could freeze for good** on devices with few processor cores, when the theme changed quickly just after it had started. It can't any more.

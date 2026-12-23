@@ -180,10 +180,14 @@ func wizard() -> void:
 		await send(R1)
 		TestLib.ok(main.tab == g + 2, "R1 goes through the groups")
 		for t: int in main.tab_list(main.tab):
+			if g == Themes.NEWEST:                          # (the newest have their own groups too)
+				TestLib.ok(Themes.is_new(t) and t >= 65, "the new ones, by themselves")
+				continue
 			all_.append(t)
 			TestLib.eq(Themes.GROUP[t], g, "a group's own")
 	all_.sort()
 	TestLib.eq(all_, range(Themes.COUNT), "every theme is in one group")
+	TestLib.eq(Themes.in_group(Themes.NEWEST), range(65, Themes.COUNT), "and NEW IN 2.1 has the new ones")
 	for k in 12:
 		await frames(1)
 	TestLib.eq([s.theme, main.theme_to], [main.tab_list(main.tab)[main.sel], main.tab_list(main.tab)[main.sel]], "each tab shows the theme its cursor lands on")
@@ -793,6 +797,37 @@ func morphs() -> void:
 			var l: float = lefts[i]
 			var e := l - 0.65
 			TestLib.ok(l <= lags[i] or (e > -0.09 and e < 0.09 + lags[i]), "the middle of it is on the bar line")
+		# a slow machine: a frame of 0.4 s steps over the moment (2.0.1 then waited for a bar it would hit: minutes, at two frames a second)
+		await play(Rules.ZEN)                            # (a new game: nobody plays, and these frames are much faster than the time they stand for)
+		var to: int = 9 if main.theme_now != 9 else 3
+		for slow in [false, true]:
+			var till := Time.get_ticks_msec() + 20000
+			while Time.get_ticks_msec() < till and (v.morphing() or not v.ready_to_show(to) or main.audio.to_bar() < (0.75 if slow else 0.3) or main.audio.to_bar() > (0.95 if slow else 0.5)):
+				v.want(to)
+				main.ses.game.py = 20
+				main.ses.game.grav_acc = 0.0
+				await frames(1)
+			TestLib.ok(main.state == main.PLAY and not main.ses.busy() and v.ready_to_show(to), "in play, the next theme ready")
+			main.next_theme = to
+			if slow:
+				OS.delay_msec(400)
+			var left: float = main.audio.to_bar()
+			await frames(1)
+			if slow:
+				TestLib.ok(main.next_theme < 0 and main.theme_now == to, "a frame that steps over the moment (%.2f s to the bar line after it) starts the change all the same" % left)
+			else:
+				TestLib.eq(main.next_theme, to, "asked for after the moment, it waits for the next bar")
+				main.next_theme = -1
+				# and if the sound's clock jumps over it each time: a bar at most (here by frames that say they took 0.05 s)
+				while main.audio.to_bar() < 0.4 or main.audio.to_bar() > 0.5:
+					main.ses.game.py = 20
+					await frames(1)
+				var n := 0
+				while n < 200 and not main._on_time(0.05):
+					n += 1
+					await frames(1)
+				var most := ceili((main.audio.bar_len() + 0.1) / 0.05) + 1
+				TestLib.ok(n > 5 and n <= most, "never longer than a bar (%d looks of 0.05 s, %d at most)" % [n, most])
 	main.go_menu()
 	main.set_theme_now(0)
 	await frames(3)

@@ -53,19 +53,32 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 		while (running < MAX_AT_ONCE && queue.length) {
 			const [id, url] = queue.shift();
 			running++;
-			load(id, url).then((b) => { bytes[id] = b; st[id] = 'ok'; }, (e) => { st[id] = 'fail ' + (e && e.message || e); })
+			timed(id, url).then((b) => { bytes[id] = b; st[id] = 'ok'; }, (e) => { st[id] = 'fail ' + (e && e.message || e); })
 				.finally(() => { running--; pump(); });
 		}
 	}
-	async function load(id, url) {
+	// one from which nothing has come for STALL is given up: a line that is there but silent has no end of its own, and the
+	// game would wait for it for good (its next theme never came). Failed, it goes on with another and asks again later.
+	const STALL = 15000;
+	function timed(id, url) {
+		return new Promise((ok, no) => {
+			const stop = new AbortController();
+			let t = 0;
+			const heard = () => { clearTimeout(t); t = setTimeout(() => { no(new Error('nothing came for ' + STALL / 1000 + ' s')); stop.abort(); }, STALL); };
+			heard();
+			load(id, url, stop.signal, heard).then(ok, no).finally(() => clearTimeout(t));
+		});
+	}
+	async function load(id, url, signal, heard) {
 		let cache = null;
 		try { cache = 'caches' in window ? await caches.open(CACHE) : null; } catch (e) { cache = null; }
 		if (cache) {
 			const hit = await cache.match(url);
 			if (hit) { st[id] = 'p 1 1'; return new Uint8Array(await hit.arrayBuffer()); }
 		}
-		const r = await fetch(url);
+		const r = await fetch(url, { signal });
 		if (!r.ok) throw new Error('HTTP ' + r.status);
+		heard();
 		const total = +(r.headers.get('content-length') || 0);
 		const parts = []; let got = 0;
 		const rd = r.body ? r.body.getReader() : null;
@@ -74,6 +87,8 @@ body { color: #e8e2d4; overflow: hidden; touch-action: none; overscroll-behavior
 				const { done, value } = await rd.read();
 				if (done) break;
 				parts.push(value); got += value.length;
+				heard();
+				if (signal.aborted) throw new Error('given up');
 				st[id] = 'p ' + got + ' ' + total;
 			}
 		} else {

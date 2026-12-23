@@ -144,7 +144,7 @@ float bk_h(float x) { return fract(sin(x * 91.7) * 4375.85); }
 //   tube: to a line, to a dot; 5 goes a bit at a time, where it is; 6 slides apart along the cut;
 //   7 torn: its strips curl away; 8 burns away from below; 9 drifts off
 vec3 block_die(vec3 v, inout vec3 n, vec4 bit, float sd, vec3 at) {
-	if (dying < 0.5) return v;
+	if (dying < 0.5 || die_how >= 10) return v;      // (10: the theme's own way, in its own shader)
 	float T = max(die_b.z, 0.05);
 	float r1 = bk_h(bit.w + sd * 7.0 + 0.13), r2 = bk_h(bit.w * 1.7 + sd * 3.0 + 0.71), r3 = bk_h(bit.w * 2.3 + sd * 5.0 + 0.37);
 	float k = clamp((bk2.y - r1 * die_b.y) / max(1.0 - die_b.y, 0.05), 0.0, 1.0);
@@ -266,6 +266,13 @@ float block_spine(vec2 p) {
 }
 // its own number, where a pattern starts from: one of a body starts where the rest do
 float block_own(float sd) { return bk.y > 0.5 ? 0.0 : sd; }
+// Where in its piece a block is, out of its seed (inst.a): only in the themes from 65 on that join by PIECE. x its number from the head on,
+// 0..3; y the side the one before it is on, as a neighbour's bit (1 up, 2 down, 4 left, 8 right), the head's: where the one after it is;
+// z one of four, the piece's own. The one before may be gone (a clear): then bk.y has not got that bit. See Joins.path.
+ivec3 block_place(float a) {
+	int k = int(a * 64.0);
+	return ivec3(k & 3, 1 << ((k >> 2) & 3), (k >> 4) & 3);
+}
 // one block of a body (nearly always just one): where a thing is drawn that a piece has one of
 bool block_first() { return !bk_has(bk.y, 4) && !bk_has(bk.y, 2); }
 

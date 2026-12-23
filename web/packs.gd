@@ -1,7 +1,7 @@
 class_name Packs
 extends Node
 ## The browser build's packs. Its first download (the core) has the code, the pictures, the common
-## sounds, the announcer and the music (which is notes, and small); each theme's own sounds are a pack
+## sounds, the announcer and the music (which is notes, and small); each theme's own sounds (and painted pictures) are a pack
 ## of their own (tools/make_packs.gd), fetched when the game first wants them and kept in the
 ## browser's cache (web/shell.html: bkPacks). Elsewhere, and in a web export made without them,
 ## everything is in the one pck and every pack is "here".

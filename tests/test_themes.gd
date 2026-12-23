@@ -1,5 +1,5 @@
 extends SceneTree
-## All 65 theme changes in a row, with a time limit on each: as a cycle does them (loaded while the game
+## All theme changes in a row, with a time limit on each: as a cycle does them (loaded while the game
 ## plays, then one turns into the next), and at once with others being made ready at the same time. A change
 ## that never comes, or a game that stands still, fails; a watchdog says which one it was.
 ##   godot --headless --path . -s tests/test_themes.gd
@@ -27,7 +27,27 @@ func frame() -> void:
 	beat = Time.get_ticks_msec()
 
 
+## Nothing borrowed: each of the new ones has its own script, shaders, sounds, style and pictures.
+func whole() -> void:
+	var seen := {}
+	for t in range(More.FIRST, Themes.COUNT):
+		var n: String = Themes.NAMES[t]
+		var file: String = More.OF[t - More.FIRST].file
+		TestLib.ok(ResourceLoader.exists("res://view/more/%s.gd" % file), "%s has a script" % n)
+		TestLib.ok(ResourceLoader.exists("res://view/shaders/block_%s.gdshader" % file), "%s has its block" % n)
+		for p: String in More.pictures(t):
+			TestLib.ok(ResourceLoader.exists("res://assets/tex/%s.webp" % p), "%s has its picture %s" % [n, p])
+		for s: String in AudioDirector.SFX:
+			var w: AudioStreamWAV = load(AudioDirector.sfx_path(t, s)) as AudioStreamWAV
+			TestLib.ok(w != null and w.get_length() > 0.01, "%s has a sound for %s" % [n, s])
+			if w:
+				var h := hash(w.data)
+				TestLib.ok(not seen.has(h), "%s's %s is its own (%s)" % [n, s, seen.get(h, "")])
+				seen[h] = "%s %s" % [n, s]
+
+
 func _initialize() -> void:
+	whole()
 	beat = Time.get_ticks_msec()
 	doing = "starting"
 	var dog := Thread.new()

@@ -14,6 +14,27 @@ static func backdrop(root: Node3D, shader: String, p := {}, z := -34.0) -> MeshI
 	return mi
 
 
+## One of the few painted pictures (assets/tex) into a material. A browser has them in the theme's pack (More's "tex",
+## tools/make_packs.gd): one that is not here yet is put in when it has come (paint_late, once a frame).
+static var late: Array = []                # [material, parameter, picture's name]
+
+static func paint(mat: ShaderMaterial, k: String, name: String) -> void:
+	var p := "res://assets/tex/%s.webp" % name
+	if ResourceLoader.exists(p):
+		mat.set_shader_parameter(k, load(p))
+	else:
+		late.append([weakref(mat), k, name])
+
+
+static func paint_late() -> void:
+	var l := late
+	late = []
+	for a: Array in l:
+		var mat: ShaderMaterial = a[0].get_ref()
+		if mat:
+			paint(mat, a[1], a[2])
+
+
 static func cyl(r0: float, r1: float, h: float, segs := 20) -> CylinderMesh:
 	var c := CylinderMesh.new()
 	c.top_radius = r0
@@ -65,6 +86,15 @@ static func flat(env: Environment, bg := Color.BLACK) -> void:
 	env.glow_enabled = false
 	env.ambient_light_color = Color.WHITE
 	env.ambient_light_energy = 0.6
+
+
+## What floats about in a place (Themes._motes, Act.weather, glows) goes behind the plates and what is written on them.
+static func behind(root: Node3D) -> void:
+	for n: Node in root.get_children():
+		if n is MultiMeshInstance3D:
+			var mat := n.material_override as ShaderMaterial
+			if mat and mat.shader == Themes.shader_mat("ambient").shader:
+				mat.render_priority = -3
 
 
 ## A column of parts up both sides of the well.

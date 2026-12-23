@@ -3,7 +3,7 @@ extends SceneTree
 ## engine's own sound in sync). The CPU (BRUTAL) plays; the board and the queue are set up so a
 ## short loop holds the things worth showing. It prints the frame of every event (EVENT lines) so
 ## the right stretch can be cut out. Run it on a headless compositor at a phone's size:
-##   RES=1080x2400 tools/record.sh SCENE            (SCENE: hero, clip:THEME, tour:THEME,THEME,..., table)
+##   RES=1080x2400 tools/record.sh SCENE            (SCENE: hero, clip:THEME, play:THEME (as clip, from a cool meter), tour:THEME,THEME,..., table)
 ##   godot --path . --write-movie OUT.avi --fixed-fps 60 -s tools/record_gameplay.gd -- --fresh --nofocus SCENE SECONDS
 
 var main: Node
@@ -44,6 +44,10 @@ func _initialize() -> void:
 			themes = [Themes.NAMES.find(scene.substr(5).replace("_", " "))]
 	if scene.begins_with("tour:"):
 		themes = Array(scene.substr(5).replace("_", " ").split(",")).map(func(n: String) -> int: return Themes.NAMES.find(n))
+	if themes.has(-1):
+		printerr("no theme of that name: ", scene)
+		quit(1)
+		return
 	for t: int in themes:                                   # everything warm first (the start is cut off)
 		main.set_theme_now(t)
 		await frames(90)
@@ -54,7 +58,7 @@ func _initialize() -> void:
 	if scene.begins_with("table"):
 		await table(secs)
 	else:
-		await single(themes, secs, scene == "hero" or themes.size() > 1)
+		await single(themes, secs, scene == "hero" or themes.size() > 1, 0.30 if scene.begins_with("play:") else -1.0)
 	quit()
 
 func fill(st: Rules, ready_rows: int, more: int, seed_: int) -> void:
@@ -67,7 +71,7 @@ func fill(st: Rules, ready_rows: int, more: int, seed_: int) -> void:
 	if st == main.ses.game and main.view.table_draw == null:
 		main.view.joins.put(g, packer.ids[[ready_rows + more, seed_, 9]])
 
-func single(themes: Array, secs: float, hero: bool) -> void:
+func single(themes: Array, secs: float, hero: bool, from := -1.0) -> void:
 	main.start_game(Rules.BAKETRIS)
 	main.ready_t = 0
 	main.view.menu_k = 0.0
@@ -79,7 +83,7 @@ func single(themes: Array, secs: float, hero: bool) -> void:
 	var g := ses.game
 	fill(g, 4, 3, 7)
 	g.queue[1] = Rules.I
-	ses.energy.e = 0.55 if hero else 0.9
+	ses.energy.e = from if from >= 0.0 else (0.55 if hero else 0.9)
 	main.view.dirty = true
 	cpu = Cpu.new(Cpu.BRUTAL, 11)
 	ses.blast_started.connect(func(k: int, ch: int, _c: Vector2) -> void: event("blast kind %d chain %d" % [k, ch]))

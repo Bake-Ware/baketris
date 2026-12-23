@@ -243,6 +243,7 @@ func _draw(dt: float) -> void:
 		var g := s.game.grid
 		var was: Array = lasts[i]
 		j.ember = v.tdata.get("ember", 0.0)
+		j.placed = v.joins.placed
 		var moves := j.step(dt, v.way) and not thrown[i]
 		if moves and not (all or g != was[0] or s.out != was[1] or thrown[i] != was[2]) and parts[i].again(j):
 			same = false
@@ -357,7 +358,7 @@ func _pieces(dt: float) -> void:
 				pvis[s.index] = want
 			var pv := pvis[s.index]
 			var lift := BoardView.LIFT if s.grabbed else 0.0          # a finger holds it
-			v._cells(pm, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, lift), 1.0, 1.3 if s.grabbed else 1.0)
+			v._cells(pm, g.cur, g.rot, o + Vector3(pv.x + 0.5 - 5.0, pv.y + 0.5, lift), 1.0, 1.3 if s.grabbed else 1.0, Basis(), joins[s.index].serial + 1)
 			if v.show_ghost:
 				var gy := g.floor_y() if s.armed() else g.ghost_y()
 				if gy != g.py:

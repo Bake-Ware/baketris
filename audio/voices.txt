@@ -396,3 +396,268 @@ drum biro len=.03 fin=3 : .6*sin(2700)*dec(260)+.5*noise(2500,9000,171)*dec(320)
 drum desk len=.16 : sweep(170,110,30)*dec(24)+.4*noise(300,2500,172)*dec(70)
 drum deskhi len=.09 fin=5 : .7*sin(380)*dec(50)+.5*noise(800,5000,173)*dec(110)
 drum scratch len=.14 : .5*noise(1800,8000,174)*abs(sin(21))*sin(0,3.1416*t/.14)
+
+# == for the twenty-nine of 2.1 =================================================================================================================
+# PILLS: glass vials struck, a lozenge of an organ, a rubber stopper, somebody blowing over the bottles
+voice vial tail=.3 : mallet([1,2.03,5.2,8.7],[1,.34,.16,.05],[7,14,24,36],.12) + .28*sin(.5*f)*dec(15)*fade(.02)
+voice capsule tail=.05 : fr = vib(f,.004,5.6,.2) ; .62*(sin(fr,1.15*dec(5)*sin(2*fr)) + .28*sin(3*fr)*dec(6) + .16*sin(4*fr))*adsr(.005,.3,.62)
+voice stopper tail=.06 : fr = f*(1+.55*dec(48)) ; .85*tanh(1.5*(sin(fr)+.3*sin(2*fr)*dec(9)))*adsr(.003,.17,.42)
+voice bottleblow tail=.08 : fr = f*(1-.03*dec(24)) ; (sin(fr)+.12*sin(2*fr)+.05*sin(3*fr)+.34*noise(.7*f,3*f,m)*(.55+2*dec(22)))*adsr(.035,.2,.82)
+drum blister len=.1 fin=5 : .6*noise(1400,8500,201)*(dec(190)+.55*hits(260,[.013]))+.7*sweep(760,410,60)*dec(48)
+drum tablets len=.13 fin=6 : .5*noise(2600,9000,202)*hits(210,[.004,.019,.031,.052,.07,.088],[.7,1,.5,.9,.4,.6])
+drum fizztab len=.55 fin=60 : (hp(24*grit(60,203),2600,3)+.18*noise(4200,11500,204))*pow(sin(0,3.1416*min(t/.55,1)),.6)*dec(2.4)
+# PIPES: a pipe knocked, a pipe blown, something thick going through, a whistle on the boiler
+voice pipeknock tail=.35 : mallet([1,2.76,5.4,8.93,13.3],[1,.5,.42,.25,.12],[5.5,8,12,17,24],.18) + .3*tones(f,[.5,1.51],[.7,.5],[9,14])*fade(.03)
+voice blowpipe tail=.07 : fr = vib(f,.005,4.6,.2)*(1-.06*dec(15)) ; (tanh(1.6*(sin(fr)+.42*sin(3*fr)+.2*sin(5*fr)+.14*sin(2*fr)))+.09*noise(700,4200,m)*(1+3*dec(18)))*adsr(.028,.25,.85)*.5
+voice sludge tail=.05 : fr = f*(1+.28*dec(22)+.018*sin(8.6)) ; .7*tanh(2.1*(sin(fr)+.45*sin(2*fr,1.6*sin(10.3))))*(.74+.26*sin(9.1,2*sin(2.3)))*adsr(.006,.3,.66)
+voice boilerwh tail=.09 : fr = f*(1-.05*dec(17))*(1+.005*sin(6.2)) ; (sin(fr)+.42*sin(1.4983*fr)+.22*sin(2*fr)+.2*noise(1.5*f,5*f,m)*(.7+1.6*dec(12)))*adsr(.05,.3,.88)*.6
+drum pipeclang len=.42 : tones(392,[1,1.46,2.37,3.71,5.3],[.55,.45,.45,.3,.25],[9,10,12,15,20])+.45*noise(900,8000,205)*dec(48)
+drum drainkick len=.34 : tanh(1.7*sweep(168,49,30)*dec(11))+.28*sin(210+1500*t)*dec(17)*clip((t-.05)*60,0,1)
+drum valvewheel len=.26 fin=12 : .42*noise(1300,6500,206)*pow(abs(sin(13)),3)*sin(0,3.1416*t/.26)+.12*sin(1150+500*t)*pow(abs(sin(13)),5)
+drum steamjet len=.36 fin=40 : .5*noise(2800,12000,207)*dec(8)*min(t/.012,1)
+drum pipedrip len=.14 : sin(720+70000*t*t)*dec(26)*min(t/.002,1)
+# EXCAVATOR: the engine for a bass, the beeper, the arm, a horn that slides like it
+voice diesel tail=.04 eq=20:-14,45:0,260:1,700:0,1500:-8,4000:-28,24000:-70 : .55*tanh(2.5*(saw(f)+.55*saw(.5*f,.3)+.6*sin(f)))*(.74+.26*sin(.25*f))*adsr(.008,.2,.85)
+voice revbeep tail=.012 : .7*(sin(f)+.22*sin(2*f)+.10*sin(3*f))*adsr(.003,1,.97)
+voice hydraul tail=.12 : fr = f*(1-.15*dec(14))*(1+.004*sin(26)) ; (.5*tanh(1.5*(sin(fr)+.45*saw(fr)))+.16*noise(900,4200,m)*(.4+dec(5)))*adsr(.06,.3,.86)*.7
+voice armhorn tail=.07 : fr = f*(1-.10*dec(14))*(1+.006*sin(5.2)*clip(t*3-.6,0,1)) ; .42*bank(1,13,fr,pow(adsr(.028,.2,.82),1+.3*k)/pow(k,.78),0,9000)
+drum loadthud len=.6 fin=40 : tanh(1.7*sweep(104,41,15)*dec(6.5))+.32*noise(120,1500,208)*dec(20)
+drum bucketclang len=.38 : tones(248,[1,1.58,2.24,3.31,4.7],[.5,.5,.4,.3,.2],[11,11,13,17,22])+.6*noise(500,6500,209)*dec(30)
+drum gravel len=.24 fin=12 : .5*noise(900,6000,210)*(.25+.75*(rnd(160,211)>.45))*sin(0,3.1416*min(t/.24,1))
+drum airbrake len=.4 fin=50 : .42*noise(2200,11000,212)*dec(7)*min(t/.008,1)+.2*noise(300,1600,213)*dec(22)
+# SNAKES: the charmer's double reed over its drone, wires struck with little hammers, a bowed box, hand drums
+voice pungi tail=.05 eq=20:-30,240:-9,650:2,1150:5,2300:2,3400:-3,5600:-17,12000:-40,24000:-70 : fr = f*(1-.055*dec(16))*(1+.012*sin(5.7)*clip(t*5-.5,0,1)) ; (.6*pulse(fr,.14)+.36*pulse(1.005*fr,.22,.3)+.03*noise(1500,6000,m))*adsr(.02,.2,.92)*.5
+voice jivala tail=.9 : pluck(m,1,.75,.1,.045,.00002,28,.45)
+voice santoor tail=.5 : .8*pluck(m,.9,2,.25,.07,.0001,30) + .5*late(pluck(m+.06,.85,2.3,.25,.09,.0001,24),720)
+voice sarangi tail=.1 eq=20:-30,250:-4,600:4,1100:1,1800:4,3200:-3,6000:-18,24000:-60 : (saw(f*(1-.045*dec(11))*(1+.009*sin(5.3)*clip(t*4-.4,0,1)))+.04*noise(2000,6000,m))*adsr(.05,.2,.9)*.5
+drum tablana len=.24 : tones(346,[1,2.01,3.02],[.7,.35,.2],[17,22,28])+.45*noise(900,6000,214)*dec(120)
+drum tablage len=.5 fin=30 : tanh(1.3*sin(74+62*(1-dec(11)))*dec(6.5))+.22*noise(200,1500,215)*dec(75)
+drum hiss len=.42 fin=20 : .42*noise(4200,12500,216)*pow(sin(0,3.1416*min(t/.42,1)),1.3)
+drum basketlid len=.1 fin=5 : .55*noise(700,4500,217)*dec(55)+.35*sin(300)*dec(60)
+drum zills len=.6 soft : tones(3650,[1,1.013,1.52,2.31],[.3,.28,.2,.14],[6,6.4,9,12])+.12*noise(6000,14000,218)*dec(30)
+# MUTATION: great slabs of wood, metal that beats against itself, men chanting, women above them, something under the skin that swells
+voice slab tail=.16 : mallet([1,2.52,4.9,7.6],[1,.32,.18,.08],[6,13,24,36],.24) + .55*sin(f)*dec(4.6)*fade(.03)
+voice gamelan tail=1.1 : .72*mallet([1,2.76,5.2,8.6],[1,.32,.24,.11],[2.5,5,8,13],.05) + .32*tones(1.0062*f,[1,2.74,5.17],[1,.3,.18],[2.3,5,8])*fade(.05)
+voice gamlow tail=1.2 : .72*mallet([1,2.4,3.9,6.1],[1,.4,.24,.1],[1.7,3.4,5.5,9],.06) + .34*tones(1.0085*f,[1,2.41],[1,.35],[1.6,3.4])*fade(.05)
+voice chant tail=.14 eq=20:-26,110:-3,300:2,480:7,700:4,1000:5,1350:-4,2350:-5,2800:-2,3500:-14,8000:-40,24000:-70 : .19*sum(0,4,saw(vib(f*(1+(k-2)*.0058),.007,4.9+.3*k,.12,1.9*k),.21*k))*adsr(.032,.18,.74) + .07*puff(1400,5200,.035,520)
+voice chanthit tail=.09 cut=.15 eq=20:-26,110:-3,300:2,560:7,800:5,1150:5,1500:-4,2500:-4,2900:-2,3700:-13,8000:-40,24000:-70 : .22*sum(0,4,saw(f*(1+(k-2)*.0065)*(1+.05*dec(26)),.21*k))*adsr(.012,.12,.55) + .13*puff(1200,6000,.045,700)
+voice highchant tail=.2 eq=20:-40,250:-12,520:0,760:7,1050:4,1300:1,2000:-7,2800:-1,3300:-3,4200:-16,9000:-42,24000:-70 : .17*sum(0,3,saw(vib(f*(1+(k-1.5)*.005),.008,5.2+.3*k,.12,2.1*k),.29*k))*adsr(.06,.3,.88) + .03*noise(1500,5000,m)*adsr(.05,.2,.5)
+voice flesh tail=.3 eq=20:-20,50:0,300:1,700:-3,1600:-12,4000:-34,24000:-80 : .45*tanh(2.4*(saw(.9955*f)+saw(1.0057*f,.4)+.7*sin(.5*f)))*pow(sin(0,3.1416*min(t/(h+.3),1)),.8)*(.82+.18*sin(5.6))
+voice sinew tail=.4 : pluck(m,1.05,1.7,.12,.055,.0007,28)
+voice tendon tail=.03 eq=20:-14,45:0,400:1,1400:0,3200:-12,8000:-40,24000:-70 : .6*tanh(2.8*(sin(f,2.3*dec(8)*sin(1.5*f))+.45*saw(.5*f)))*adsr(.004,.22,.62)
+drum greatwood len=.55 fin=30 : tanh(1.7*(sweep(152,69,20)*dec(8)+.6*sin(233)*dec(19)+.22*sin(571)*dec(34)+.3*noise(250,3200,219)*dec(70)))
+drum greatwoodhi len=.4 fin=20 : tanh(1.5*(sweep(256,163,24)*dec(12)+.5*sin(401)*dec(24)+.3*noise(500,5000,220)*dec(85)))
+drum woodcrack len=.2 fin=10 : tanh(1.5*(.8*sin(905)*dec(40)+.6*sin(1490)*dec(52)+.35*sin(2620)*dec(80)+.7*noise(900,9000,221)*(dec(130)+.45*hits(150,[.012]))))
+drum slat len=.09 fin=5 : sin(1240)*dec(62)+.5*sin(2210)*dec(85)+.3*noise(2000,8000,222)*dec(240)
+drum irongong len=2.4 fin=300 soft : tones(82,[1,1.012,1.71,2.43,3.02,4.27,5.6],[.6,.55,.45,.4,.3,.22,.15],[1.3,1.3,1.7,2,2.4,3,3.8])*min(t/.02,1)
+drum piston len=.34 fin=20 : .4*noise(700,5200,223)*dec(16)*min(t/.006,1)+.5*sweep(96,52,18)*dec(14)
+# TERRARIUM: a fern unrolling, moss for a bass, a snail's flute that gets there in the end, dew
+voice fern tail=.5 : pluck(m,.22,2.5,.9,.34) + .3*sin(2*f)*dec(6)*fade(.03)
+voice moss tail=.12 : .75*sin(f)*adsr(.014,.4,.55) + .5*pluck(m,.1,3,1.1,.3)
+voice snailflute tail=.1 : fr = f*(1-.06*dec(11))*(1+.007*sin(4.2)*clip(t*3-.6,0,1)) ; (sin(fr)+.3*sin(2*fr)+.05*sin(3*fr)+.13*noise(f,3*f,m)*(.5+1.4*dec(14)))*adsr(.05,.3,.9)*.8
+voice dewpad tail=.6 : .4*(sin(.9985*f)+sin(1.0016*f)+.4*sin(2.002*f)+.2*sin(3.001*f)+.1*sin(5.01*f))*(.8+.2*sin(.9))*adsr(.28,.6,.9)
+drum raindrop len=.13 : sin(980+4600*t)*dec(34)*min(t/.001,1)
+drum rainhi len=.09 : sin(2050+9000*t)*dec(52)*min(t/.001,1)
+drum leaf len=.24 : .4*noise(1400,6500,231)*pow(sin(0,3.1416*min(t/.24,1)),1.6)
+drum rainpane len=1.1 fin=200 : .3*noise(2600,9500,232)*(.35+.65*(rnd(75,233)>.72))*pow(sin(0,3.1416*min(t/1.1,1)),.7)
+# NEON ARCADE: a cabinet's own speaker, another machine across the room running its show, the bar's bass, a win somewhere
+voice cabinet tail=.02 eq=20:-40,260:-8,480:0,1400:3,3600:0,5200:-10,9000:-36,24000:-70 : fr = vib(f,.005,6,.15) ; (.5*pulse(fr,.5)+.3*pulse(1.004*fr,.25,.4)+.4*sin(fr,1.8*dec(6)*sin(3*fr)))*adsr(.003,.25,.72)*.7
+voice attract tail=.01 : .6*crush(pulse(seq(26,[0,12,7,12]),.25)*adsr(.001,.2,.55),12)
+voice barbass tail=.05 : tanh(1.4*(pluck(m,.5,1.5,.5,.16)+.5*sin(f)*adsr(.004,.35,.55)))
+voice jackpot tail=.14 : fr = seq(14,[0,12]) ; .6*(sin(fr)+.3*sin(3*fr)+.12*sin(5*fr))*adsr(.003,.5,.6)
+drum coindrop len=.42 fin=20 : tones(3120,[1,1.39,2.21],[.35,.3,.2],[1,1,1])*hits(15,[0,.085,.15],[1,.7,.4])+.6*noise(300,2500,234)*hits(90,[.2])
+drum joystick len=.09 fin=5 : .7*noise(900,6000,235)*(dec(260)+.7*hits(260,[.035]))+.5*sin(330)*dec(80)
+drum barkick len=.3 : tanh(1.8*sweep(190,52,38)*dec(11.5)+.25*noise(1500,6000,236)*dec(200))
+# LAUNDROMAT: keys with suds on them, a guitar that says wow, elastic, and what goes round in the drum
+voice soapkeys tail=.2 : ((sin(f,1.5*v*dec(3)*sin(f))+.3*sin(2*f,.5*sin(f))*dec(3.5))*(1-.3*(.5+.5*sin(3.1)))+.3*sin(f*(3+26*t))*dec(55))*adsr(.004,.8,.6)*.7
+voice sudslead tail=.06 : fr = vib(f,.008,5.2,.2) ; .5*bank(1,15,fr,(.3+1.5*bell((k*f-560-1250*sin(0,3.1416*min(t/.55,1)))/430))/pow(k,.55),.4*k,9000)*adsr(.02,.3,.85)
+voice elastic tail=.06 : fr = f*(1+.035*sin(9)*dec(6)+.3*dec(42)) ; .8*tanh(1.3*(sin(fr)+.42*sin(2*fr)*dec(5)+.2*sin(3*fr)*dec(8)))*adsr(.004,.3,.6)
+drum tumble len=.52 fin=30 : .45*noise(130,950,237)*pow(sin(0,3.1416*min(t/.52,1)),1.4)+.5*sin(104)*hits(24,[.3])
+drum sneaker len=.24 : tanh(1.5*sweep(186,88,30)*dec(17))+.35*noise(200,1500,238)*dec(48)
+drum zipclick len=.13 fin=5 : tones(3700,[1,1.43,2.3],[.4,.3,.2],[2,2,2])*hits(190,[0,.027,.05,.082],[.7,1,.6,.8])
+drum slosh len=.4 fin=30 : .42*noise(350,3200,239)*(.6+.4*sin(7,-1))*pow(sin(0,3.1416*min(t/.4,1)),1.2)
+# DEEP SEA: the ping, the whale, a bell inside the hull, the hull itself
+voice pingv tail=1.3 : sin(f*(1+.002*sin(3)))*(.85*dec(2.7)+.15*dec(.9))*min(t/.004,1)*fade(.1)
+voice whale tail=.32 : fr = f*(1-.10*dec(15))*(1+.008*sin(2.6)) ; .55*bank(1,11,fr,(.42+1.2*bell((k*f-265-150*sin(1.3,m))/175))/pow(k,.8),0,3000)*adsr(.09,.5,.92)
+voice bathyal tail=.35 : fr = f*(1+.0035*sin(3.3)) ; .75*(sin(fr,1.5*dec(1.9)*sin(2*fr))+.28*sin(.5*fr))*adsr(.014,.7,.72)
+voice hullbow tail=.3 : fr = f*(1-.02*dec(9)) ; .5*(sin(fr)+.36*sin(2.004*fr)+.2*sin(2.94*fr)+.1*sin(5.1*fr))*(.85+.15*sin(5.7))*adsr(.1,.4,.9)
+drum hullknock len=.7 fin=40 : tones(131,[1,1.71,2.63,4.1],[.7,.45,.3,.15],[6,8,11,16])+.3*noise(150,1200,240)*dec(40)
+drum bubrise len=.5 fin=20 : .5*sin(260+900*t+90*sin(13))*pow(abs(sin(6.5)),2)*sin(0,3.1416*min(t/.5,1))
+drum ballast len=1.2 fin=200 : .4*noise(180,1800,241)*pow(sin(0,3.1416*min(t/1.2,1)),1.3)
+drum scopeping len=.8 fin=60 soft : .7*sin(1175)*dec(5.5)+.15*sin(2350)*dec(9)
+# HAUNTED MANSION: an organ that leaks, a parlour piano nobody has tuned, something that sings on the stairs
+voice creakorg tail=.16 eq=20:-20,180:0,700:1,1500:-3,2600:-8,6000:-26,24000:-60 : fr = f*(1+.008*sin(1.3,m)+.004*sin(5.9)) ; (.5*saw(fr)+.45*saw(.9945*fr,.3)+.3*pulse(.5*fr,.4)+.05*noise(500,3000,m))*(.86+.14*sin(3.4))*adsr(.06,.3,.92)*.45
+voice wraith tail=.16 : fr = f*(1-.13*dec(13))*(1+.017*sin(5.2)*clip(3*t,0,1)) ; (sin(fr)+.3*sin(2*fr)+.12*sin(3*fr)+.05*sin(4*fr))*(.9+.1*sin(5.2,1.2))*adsr(.075,.3,.92)*.8
+voice parlour tail=.2 : .5*adsr(.002,1.2,.7)*(bank(1,15,f*k*sqrt(1+.0006*k*k),dec(1.1+.4*k)*pow(k,-1.25),.7*k)+.75*bank(1,15,1.0072*f*k,dec(1.3+.45*k)*pow(k,-1.3),.9*k))
+drum doorslam len=.7 fin=60 : tanh(1.6*(sweep(140,52,22)*dec(9)+.5*noise(120,1600,242)*dec(24)+.25*noise(300,3500,243)*hits(60,[.05,.11])))
+drum hallclock len=.3 : .8*sin(505)*dec(26)+.4*sin(1190)*dec(38)+.4*noise(800,5000,244)*dec(260)
+drum footstep len=.18 : sweep(150,92,30)*dec(24)+.35*noise(250,2200,245)*(dec(80)+.4*hits(120,[.05]))
+drum floorboard len=.5 fin=30 : fr = 240+130*sin(0,3.1416*min(t/.5,1)) ; .38*sgn(sin(.11*fr)+.3)*sin(2.5*fr)*pow(sin(0,3.1416*min(t/.5,1)),1.5)
+# SUSHI BAR: a bamboo fife, a banjo of cat and silk struck with a plectrum like a spade, bowls, a knife on the board
+voice shinobue tail=.06 : fr = f*(1-.03*dec(32))*(1+.008*sin(5.6)*clip(t*4-.6,0,1)) ; (sin(fr)+.22*sin(2*fr)+.16*sin(3*fr)+.15*noise(1.2*f,6*f,m)*(.5+2*dec(22)))*adsr(.018,.2,.86)
+voice bachi tail=.12 : pluck(m,1,3.2,.2,.06,.0002,30,.22) + .26*puff(300,2600,.02,190)
+voice ricebowl tail=.35 : mallet([1,2.93,5.2,8.1],[1,.3,.13,.05],[5.5,12,22,34],.08)
+drum knifechop len=.1 fin=5 : tanh(1.4*(.8*noise(700,8000,246)*dec(130)+.8*sin(415)*dec(55)+.4*sin(830)*dec(75)))
+drum hashi len=.08 fin=4 : sin(1870)*dec(75)+.6*sin(2790)*dec(90)*(t>.012)+.2*noise(2500,9000,247)*dec(300)
+drum shime len=.18 : .8*sweep(520,455,40)*dec(24)+.45*noise(900,6000,248)*dec(65)
+drum belt len=.3 fin=20 : .22*noise(400,2600,249)*(.5+.5*sin(21))*sin(0,3.1416*min(t/.3,1))
+# VOLCANO ISLAND: steel that swells into the note, bamboo, somebody going ooh in the palms, birds, the mountain
+voice tikisteel tail=.3 : fr = f*(1-.045*dec(9))*(1+.009*sin(5.4)*clip(t*3-.4,0,1)) ; .6*bank(1,9,fr,dec(.45+.3*k)/pow(k,1.2),0,7000)*adsr(.045,.9,.86)
+voice bamboo tail=.16 : mallet([1,2.08,4.35],[1,.32,.12],[8,16,28],.22) + .4*sin(f)*dec(6)*fade(.03)
+voice oohs tail=.3 eq=20:-30,150:-6,330:8,500:0,720:1,1000:-10,1500:-18,2600:-22,8000:-50,24000:-70 : .16*sum(0,3,saw(vib(f*(1+(k-1.5)*.0045),.007,4.7+.3*k,.1,2.1*k),.29*k))*adsr(.13,.4,.92)
+drum toere len=.13 : tanh(1.3*(sin(655)*dec(34)+.45*sin(1420)*dec(50)+.3*noise(900,5000,250)*dec(160)))
+drum pahu len=.5 fin=30 : tanh(1.5*sweep(112,64,20)*dec(8.5))+.3*noise(200,1800,251)*dec(60)
+drum junglebird len=.42 fin=20 : .5*sin(1750+620*sin(15)*sin(0,3.1416*min(t/.42,1)))*pow(abs(sin(4.8)),1.5)*sin(0,3.1416*min(t/.42,1))
+drum lavarumble len=1.6 fin=250 : tanh(1.4*noise(28,170,252)*(.6+.4*sin(3.1)))*pow(sin(0,3.1416*min(t/1.6,1)),.8)
+# TRAIN SET: the engine's whistle, a guitar with a tin plate in it, a mandolin, the wheels over the joints
+voice trainwhis tail=.12 : fr = f*(1-.05*dec(16))*(1+.004*sin(6)) ; .6*(sin(fr)+.32*sin(2*fr)+.16*sin(3*fr)+.34*noise(.9*f,3*f,m)*(.4+1.2*dec(12)))*adsr(.045,.3,.93)
+voice tinplate tail=.25 eq=20:-30,170:-4,650:3,1500:4,3400:0,7000:-10,24000:-40 : .8*pluck(m,.95,1.7,.28,.11)+.5*pluck(m+.05,.8,2,.35,.19)+.05*puff(1500,6000,.012,150)
+voice mandolin tail=.1 : pluck(m,.9,4,.3,.12)+.8*pluck(m+.06,.88,4.2,.3,.14)
+drum chuff len=.17 fin=12 : .55*noise(420,4600,253)*dec(19)*min(t/.012,1)
+drum chuffbig len=.26 fin=20 : .6*noise(160,2300,254)*dec(13)*min(t/.014,1)+.7*sweep(105,58,22)*dec(18)
+drum railjoint len=.16 fin=8 : .5*noise(700,5000,255)*hits(150,[0,.062],[1,.75])+.45*sin(870)*hits(70,[0,.062],[1,.75])
+drum crossbell len=.7 fin=40 soft : tones(1240,[1,1.506,2.62,4.1],[.5,.35,.2,.12],[5,6,9,13])
+# CANDY SHOP: jelly for a bass, sugar bells, somebody going ba ba ba
+voice jelly tail=.06 : fr = f*(1+.5*dec(42)+.035*sin(11)*dec(7)) ; .8*tanh(1.4*(sin(fr)+.32*sin(2*fr)))*(1-.2*sin(11)*dec(5))*adsr(.004,.2,.55)
+voice sugarbell tail=.4 : .62*mallet([1,2,4.02,6.1],[1,.4,.18,.07],[4.6,8,14,24],.06) + .36*sin(f,.9*dec(9)*sin(3*f))*adsr(.002,.3,.4)
+voice babap tail=.05 : fr = f*(1-.05*dec(28))*(1+.008*sin(5.5)*clip(t*4-.8,0,1)) ; .5*bank(1,14,fr,(.18+1.3*bell((k*f-850+500*dec(24))/240)+.7*bell((k*f-1300+400*dec(24))/280)+.15*bell((k*f-2700)/400))/pow(k,.25),.4*k,7000)*adsr(.008,.2,.82)
+drum gumpop len=.18 : tanh(1.5*sweep(250,62,38)*dec(15))+.2*noise(500,4000,261)*dec(160)
+drum rockcandy len=.17 fin=8 : .6*noise(1300,9500,262)*hits(150,[0,.011,.026,.047],[1,.6,.8,.4])+tones(2150,[1,1.62],[.35,.2],[34,46])
+drum wrapper len=.24 fin=12 : .42*noise(3000,11000,263)*(rnd(190,264)>.62)*pow(sin(0,3.1416*min(t/.24,1)),.8)
+drum jarclink len=.36 : tones(2060,[1,2.32,4.25],[.5,.3,.18],[11,15,24])+.2*noise(3000,11000,265)*dec(220)
+# SPACE STATION: servos, a guitar held by a magnet, the hum of the hull, thrusters
+voice servo tail=.05 : .7*(sin(f,1.3*dec(10)*sin(2.01*f))+.2*sin(7*f)*dec(40))*adsr(.002,.13,.32)
+voice ebow tail=.35 eq=20:-34,220:-2,500:1,1000:2,1900:-4,3600:-14,7000:-36,24000:-80 : fr = vib(f,.006,4.8,.35) ; .5*tanh(1.6*(saw(fr)+.5*sin(fr)))*adsr(.085,.5,.95)
+voice orbitpad tail=.7 eq=20:-24,140:-3,420:0,1100:-7,2600:-18,6000:-40,24000:-80 : .3*sum(0,3,pulse(f*at([.9962,1.0031,1.4992,2.004],k),.5+.2*sin(.31,k),.2*k))*adsr(.35,.6,.9)
+voice thruster tail=.08 : tanh(1.7*sin(f)+.4*sin(2*f))*(.86+.14*sin(4))*adsr(.02,.4,.85)*.8 + .05*noise(80,700,m)*adsr(.03,.4,.8)
+drum airlock len=.7 fin=80 : .4*noise(1500,9500,266)*dec(4.5)*min(t/.03,1)+.4*sweep(90,60,10)*dec(20)
+drum latch len=.14 fin=6 : tones(690,[1,1.53,2.61],[.4,.35,.25],[1,1,1])*hits(85,[0,.052],[.7,1])+.5*noise(900,6000,267)*hits(260,[0,.052],[.7,1])
+drum magkick len=.4 : tanh(1.5*sweep(118,45,24)*dec(9))
+drum telemetry len=.26 fin=8 : .34*sin(900+1500*rnd(46,268))*(.4+.6*(rnd(46,269)>.35))*sin(0,3.1416*min(t/.26,1))
+# ORIGAMI: bamboo with the breath in it, a bowl, the low strings, paper
+voice shakubr tail=.12 : fr = f*(1-.05*dec(15))*(1+.012*sin(4.1)*clip((t-.35)*3,0,1)) ; (sin(fr)+.34*sin(2*fr)+.07*sin(3*fr)+.46*noise(.9*f,4*f,m)*(.3+2.2*dec(10)))*adsr(.055,.3,.86)*.8
+voice rin tail=1.7 : .55*(sin(f)+.8*sin(1.0032*f))*dec(1)*fade(.2)+.3*sin(2.71*f)*dec(1.8)*fade(.2)+.12*sin(5.1*f)*dec(4)*fade(.2)
+voice kotolow tail=.7 : pluck(m,.6,1.1,.4,.14,.0002,30)
+drum crease len=.12 fin=6 : .5*noise(1700,9000,271)*(dec(70)+.7*hits(130,[.034]))*min(t/.002,1)
+drum flutter len=.5 fin=30 : .36*noise(900,5200,272)*pow(abs(sin(6.2)),2.5)*sin(0,3.1416*min(t/.5,1))
+drum bokugyo len=.2 : sweep(452,398,40)*dec(24)+.25*sin(1130)*dec(50)
+drum suikin len=.9 fin=80 soft : tones(1318,[1,1.004,2.42],[.5,.3,.15],[4,4,9])*min(t/.002,1)
+# EARTHWORMS: one that squirms for a bass, a trombone with a plunger, mud, a slide whistle
+voice squirm tail=.06 : fr = f*(1-.18*dec(20))*(1+.010*sin(6)) ; .8*tanh(1.7*(sin(fr)+.4*sin(2*fr)+.15*sin(3*fr)))*(.82+.18*sin(14,3*sin(2)))*adsr(.018,.3,.75)
+voice plunger tail=.06 : fr = f*(1-.07*dec(13))*(1+.009*sin(5.4)*clip(t*3-.6,0,1)) ; .45*bank(1,15,fr,(.22+1.5*bell((k*f-430-900*abs(sin(1.75,.25)))/360))/pow(k,.45),0,8000)*adsr(.022,.2,.86)
+voice mudpluck tail=.12 : pluck(m,.15,4.6,1.2,.4)+.45*sin(f*(1+.2*dec(32)))*dec(6)*fade(.02)
+voice slidewhis tail=.08 : fr = f*(1+.12*dec(12))*(1+.013*sin(6.4)) ; (sin(fr)+.08*sin(2*fr)+.05*noise(f,4*f,m))*adsr(.03,.2,.88)
+drum squelch len=.2 : lp(noise(180,3000,273)*(.45+.55*sin(38+140*t)),2300,2)*dec(13)*min(t/.006,1)+.3*sin(190+900*t)*dec(20)
+drum mudstep len=.26 : tanh(1.4*sweep(122,54,24)*dec(13))+.45*lp(noise(120,1500,274),1100,2)*dec(26)
+drum pebble len=.07 fin=4 : .6*sin(1480)*dec(85)+.4*sin(2390)*dec(120)+.35*noise(1200,6000,275)*dec(200)
+drum moledig len=.36 fin=14 : .5*noise(350,3600,276)*hits(28,[0,.105,.205],[.7,.85,1])*min(t/.004,1)
+# JUKEBOX: a doghouse bass with the slap behind the note, a tenor with a growl, the boys going ooh-wah
+voice doghouse tail=.06 : pluck(m,.24,2.2,.8,.22)+.36*sin(f)*dec(3)*fade(.02)+.6*late(puff(1100,6500,.016,120),2700)
+voice honksax tail=.05 eq=20:-20,200:-3,550:3,1000:4,2000:2,3400:-3,6500:-16,12000:-36,24000:-70 : fr = vib(f,.012,5.6,.18)*(1-.04*dec(24)) ; (tanh(2.2*(.6*saw(fr)+.45*pulse(fr,.3))+.12)*(.85+.15*sin(29))+.05*noise(1200,6000,m))*adsr(.018,.18,.86)*.5
+voice doowop tail=.1 : fr = vib(f,.007,5,.2) ; .5*bank(1,16,fr,(.2+1.2*bell((k*f-350-370*clip(t*6,0,1))/170)+.6*bell((k*f-780-370*clip(t*6,0,1))/220))/pow(k,.3),.3*k,5000)*adsr(.035,.3,.9)
+drum slapback len=.34 fin=12 : tanh(1.4*(.45*noise(700,9500,277)*(dec(24)+.32*hits(24,[.115]))+.75*sweep(270,186,50)*dec(26)))
+# STREET ART: the box, the needle, a low boom, strings off a dusty record, a whine on top
+voice whine tail=.07 eq=20:-34,250:-4,700:1,1800:2,3400:-4,6000:-20,12000:-46,24000:-80 : fr = f*(1+.05*dec(16))*(1+.007*sin(5.6)*clip(t*4-.8,0,1)) ; .42*(saw(fr)+.6*pulse(1.003*fr,.5))*adsr(.012,.3,.88)
+voice needle tail=.02 cut=.24 : fr = f*(1+.4*sin(8.5,-1.2)*dec(6)) ; (.5*tanh(2*(saw(fr)+.7*saw(1.4983*fr,.3)))+.32*noise(1300,6500,m))*pow(abs(sin(8.5)),.7)*adsr(.004,.2,.7)*.7
+voice boom808 tail=.08 : tanh(1.8*sin(f*(1+.7*dec(40))))*adsr(.003,.7,.5)
+voice dustystr tail=.12 eq=20:-34,200:-4,520:2,1700:0,3600:-14,8000:-50,24000:-80 : fr = f*(1+.006*sin(.55,m)) ; crush(.4*(saw(fr)+saw(1.0055*fr,.4)+.5*saw(2.004*fr,.7)),26)*adsr(.02,.3,.85)
+drum bbkick len=.22 : tanh(1.7*(sweep(182,58,34)*dec(15)+.3*noise(90,900,278)*dec(34)))
+drum bbsnare len=.17 : tanh(1.5*(.75*noise(850,5200,279)*dec(27)*min(t/.003,1)+.4*sweep(290,190,50)*dec(40)))
+drum bbhat len=.07 fin=5 : .6*noise(5200,12500,280)*dec(52)*min(t/.004,1)
+drum bbtss len=.24 fin=20 : .5*noise(4600,12000,281)*dec(13)*min(t/.006,1)
+drum spraycan len=.55 fin=60 : .36*noise(2900,11500,282)*min(t/.02,1)*(1-.35*t)*(.92+.08*sin(17))
+drum canball len=.26 fin=8 : tones(2380,[1,1.52,2.7],[.4,.35,.22],[1,1,1])*hits(75,[0,.055,.102,.17],[.8,1,.6,.8])
+# LIBRARY: a fiddle, a viola and a cello who have been asked to keep it down, a clavichord, the clock
+voice chamvln tail=.12 eq=20:-34,270:-3,450:3,800:-1,1300:2,2600:2,3700:-4,6500:-17,12000:-40,24000:-70 : (saw(vib(f*(1-.02*dec(20)),.006,5.5,.2))+.05*noise(1800,6500,m))*adsr(.045,.25,.9)*.5
+voice chamvla tail=.14 eq=20:-30,150:-3,300:3,700:1,1100:1,2100:-1,3200:-8,6000:-24,12000:-46,24000:-70 : (saw(vib(f*(1-.02*dec(18)),.0055,5.1,.2))+.045*noise(1200,5000,m))*adsr(.055,.25,.9)*.5
+voice pizzcello tail=.12 : pluck(m,.17,3.2,.8,.2)+.32*sin(f)*dec(4)*fade(.03)
+voice clavichord tail=.07 : .9*pluck(m,.74,2.3,.35,.07,.0001,30)+.05*puff(200,1500,.012,150)
+drum pendulum len=.09 fin=6 : .8*sin(1320)*dec(75)+.4*sin(2410)*dec(100)+.4*noise(1200,7000,283)*dec(420)
+drum pendulo len=.1 fin=6 : .8*sin(960)*dec(65)+.4*sin(1770)*dec(90)+.4*noise(900,5000,284)*dec(420)
+drum shush len=.6 fin=60 : .4*noise(1900,7200,285)*pow(sin(0,3.1416*min(t/.6,1)),.9)*min(t/.04,1)
+drum bookthud len=.24 : tanh(1.3*sweep(116,66,26)*dec(17))+.35*noise(140,1300,286)*dec(46)
+# CAMPFIRE: a steel guitar's fingers, the mouth organ in two hands, humming, a jug
+voice campgtr tail=.35 eq=20:-24,90:0,210:2,420:-1,1200:0,3200:0,7000:-7,24000:-30 : .9*pluck(m,.7,1.2,.34,.16,.0001)+.22*sin(f)*dec(2.6)*fade(.03)
+voice mouthorgan tail=.06 eq=20:-28,250:-3,700:1,1700:5,3000:-1,5200:-14,10000:-34,24000:-70 : fr = f*(1-.045*dec(14)) ; (saw(.9972*fr)+saw(1.0034*fr,.3)+.35*saw(2*fr,.1))*(1-.3*(.5+.5*sin(4.6)))*adsr(.03,.2,.9)*.32
+voice hums tail=.25 eq=20:-30,110:-3,270:6,480:0,900:-11,1700:-18,2600:-18,6000:-48,24000:-80 : .17*sum(0,3,saw(vib(f*(1+(k-1.5)*.005),.007,4.8+.3*k,.1,2.1*k),.29*k))*adsr(.09,.4,.92)
+voice jug tail=.06 : fr = f*(1-.06*dec(16)) ; (sin(fr)+.26*sin(2*fr)+.32*noise(90,900,m)*(.3+1.5*dec(10)))*adsr(.03,.25,.72)
+drum embers len=1.1 fin=150 : lp(hp(7000*grit(.24,287),700,2),6500,2)*(.4+.6*rnd(9,288))+.05*noise(300,3000,289)*sin(0,3.1416*min(t/1.1,1))
+drum logknock len=.22 : tanh(1.4*(sweep(158,102,30)*dec(18)+.5*sin(412)*dec(34)+.3*noise(300,3000,290)*dec(90)))
+drum kneeslap len=.12 : .7*noise(500,4200,291)*dec(48)+.4*sin(230)*dec(50)
+drum cricket len=.34 fin=12 : .3*sin(4180)*pow(abs(sin(17)),3)*(sin(4.6)>-.3)*min(t/.01,1)
+# SNOW GLOBE: a music box whose spring runs down, frost on the glass, strings under a blanket, the gear that turns it
+voice windbox tail=1 : fr = f*(1+.0035*sin(.9)+.0022*sin(2.3)) ; .8*(sin(fr)*dec(2.1)+.3*sin(2.005*fr)*dec(3.6)+.2*sin(4.02*fr)*dec(6)+.13*sin(6.27*fr)*dec(11)+.05*sin(9.4*fr)*dec(19)+.10*puff(2200,7000,.007,300))*fade(.22)
+voice frost tail=.9 : (sin(f)+.42*sin(1.003*f)+.26*sin(2.001*f)*(.7+.3*sin(.43,1))+.13*sin(3.003*f)*(.6+.4*sin(.31))+.05*sin(5.01*f)*(.5+.5*sin(.57)))*adsr(.3,.6,.88)*.55
+voice snowstr tail=.22 : fr = f*(1+.004*sin(4.7)) ; .5*(bank(1,9,fr,1/pow(k,1.6),0,2600)+.6*bank(1,9,1.004*fr,1/pow(k,1.7),1,2600))*adsr(.09,.3,.86)
+drum geartick len=.05 fin=3 : .55*noise(1900,7000,292)*dec(240)+.4*sin(1730)*dec(120)+.3*sin(2690)*dec(150)
+drum glitter len=.75 fin=80 : (.5*tones(3136,[1,1.335,1.682,2.119],[.5,.5,.4,.3],[7,7,8,9])+.35*noise(4500,11000,293))*pow(rnd(34,294),2)*min(t/.03,1)*dec(3)*1.6
+drum snowpat len=.26 : sweep(118,58,24)*dec(17)+.42*lp(noise(150,1800,295),1500,1)*dec(26)
+# EGYPT: a double pipe with two reeds, priests far down the passage, a bronze trumpet, a lyre with a cow's head on it
+voice arghul tail=.05 eq=20:-20,250:-4,600:2,1300:3,2600:-1,5000:-12,9000:-30,24000:-70 : fr = vib(f,.008,5.1,.25)*(1-.05*dec(30)) ; .5*(pulse(fr,.3)+.62*pulse(1.0045*fr,.24)+.07*noise(900,5000,m))*adsr(.016,.2,.9)*(1-.08*sin(11))
+voice priests tail=.25 : fr = f*(1+.005*sin(4.4)) ; .5*(bank(1,18,fr,(.10+bell((k*f-430)/170)+.5*bell((k*f-800)/210)+.12*bell((k*f-2500)/500))/pow(k,.35),0,3600)+.6*bank(1,18,1.006*fr,(.10+bell((k*f-400)/170)+.5*bell((k*f-780)/210))/pow(k,.35),1.3,3000))*adsr(.10,.3,.9)
+voice sheneb tail=.06 : fr = f*(1-.05*dec(26))*(1+.003*sin(5)) ; .6*tanh(1.3*bank(1,16,fr,bell((k-1)/(3.2+3.5*dec(9))),0,6000))*adsr(.022,.16,.78)
+voice lyre tail=.35 : pluck(m,.55,2.3,.45,.27)+.45*pluck(m+.07,.5,2.6,.5,.31)
+drum sistrum len=.2 fin=10 : (.5*noise(3300,9500,296)+.22*tones(3470,[1,1.29,1.77],[.5,.5,.4],[6,7,9]))*hits(38,[0,.045,.09],[1,.6,.35])
+drum duff len=.4 : sweep(150,94,26)*dec(9)+.32*noise(260,2400,297)*dec(38)+.14*sin(231)*dec(15)
+drum duffrim len=.12 : .6*noise(800,5200,298)*dec(60)+.55*sin(430)*dec(42)+.3*sin(910)*dec(55)
+drum torch len=.7 fin=90 : .3*noise(140,900,299)*(.6+.4*rnd(17,300))*min(t/.08,1)+lp(hp(3500*grit(.3,301),900,2),5200,1)*.8
+drum stonedrag len=.8 fin=120 : .7*noise(70,620,302)*(.45+.55*rnd(26,303))*sin(0,3.1416*min(t/.8,1))
+# DINO DIG: ribs for a xylophone, a thigh bone hit, a clarinet as deep as its owner was long, a whistle for the smallest one
+voice ribs tail=.18 : mallet([1,2.71,5.15,8.6],[1,.32,.17,.06],[8.5,17,28,40],.17) + .25*sin(.5*f)*dec(13)*fade(.02)
+voice femur tail=.07 : fr = f*(1+.5*dec(55)) ; tanh(1.3*(sin(fr)*adsr(.002,.28,.38)+.35*sin(2.71*f)*dec(20)+.22*puff(200,1600,.02,240)))
+voice bigreed tail=.06 : fr = f*(1-.03*dec(24)) ; (sin(fr)+.5*sin(3*fr)+.27*sin(5*fr)+.15*sin(7*fr)*dec(2)+.10*sin(2*fr)+.10*noise(500,3000,m)*(.6+2*dec(20)))*adsr(.022,.2,.85)*.55
+voice pipsqueak tail=.05 : fr = vib(f,.006,6.2,.18)*(1+.05*dec(40)) ; (sin(fr)+.17*sin(2*fr)+.05*sin(3*fr)+.13*noise(1.6*f,5*f,m)*(.5+2.5*dec(26)))*adsr(.016,.15,.85)*.7
+drum dustbrush len=.24 fin=20 : .5*noise(1500,8000,304)*pow(sin(0,3.1416*min(t/.24,1)),1.4)*(.75+.25*sin(62))
+drum chisel len=.14 : .45*tones(2280,[1,1.51,2.43],[.6,.5,.35],[34,42,55])+.35*noise(1500,8000,305)*dec(130)
+drum pickhit len=.26 : tanh(1.4*sweep(148,62,30)*dec(15))+.45*noise(300,3600,306)*dec(46)+.16*sin(1180)*dec(38)
+drum jawclack len=.16 fin=8 : (.6*noise(500,4200,307)+.5*sin(760)+.3*sin(1390))*hits(75,[0,.05,.085],[1,.7,.5])
+# TRAFFIC JAM: horns in tune for once, trumpets out of the sunroof, rubber, the indicator that never agrees with the one in front
+voice carhorn tail=.035 eq=20:-24,240:-6,480:2,900:3,2200:1,3600:-8,7000:-26,24000:-70 : fr = f*(1-.02*dec(40)) ; .5*(tanh(2.4*(saw(fr)+.6*pulse(1.003*fr,.38)))+.06*noise(700,3500,m))*adsr(.010,.1,.92)
+voice roadtpt tail=.05 : fr = vib(f,.007,5.7,.22)*(1-.06*dec(28)) ; .62*bank(1,18,fr,bell((k-1)/(4.2+4*dec(11))),0,7500)*adsr(.014,.13,.76)
+voice skank tail=.03 cut=.13 : pluck(m,.85,6,.3,.11)+.25*pluck(m+12.03,.7,8,.3,.12)
+voice rubberb tail=.05 : fr = f*(1-.05*dec(28)) ; tanh(1.3*(sin(fr)*adsr(.004,.35,.55)+.42*sin(2*fr)*dec(5)*fade(.015)+.18*sin(3*fr)*dec(9)*fade(.015)))+.14*puff(300,1900,.014,200)
+drum indicator len=.05 fin=3 : .7*noise(1100,6200,308)*dec(210)+.6*sin(1240)*dec(95)
+drum indicatr len=.05 fin=3 : .6*noise(800,4800,309)*dec(210)+.6*sin(890)*dec(95)
+drum cardoor len=.3 : tanh(1.5*sweep(126,56,26)*dec(15))+.5*noise(180,2300,310)*(dec(55)+.4*hits(85,[.022]))
+drum tyresq len=.24 fin=25 : .26*tanh(2*(sin(1080+260*dec(9))+.6*sin(1430+300*dec(9))))*(.6+.4*sin(43))*sin(0,3.1416*min(t/.24,1))
+drum rimshot2 len=.17 : .6*noise(900,7500,311)*dec(36)+.6*sin(405)*dec(38)+.4*sin(720)*dec(46)
+# MAYAN: two clay flutes in one, a marimba with a membrane that buzzes, a hollow trunk, jade
+voice twinflute tail=.09 : fr = f*(1-.04*dec(22)) ; (sin(fr)+.36*sin(1.0052*fr)+.13*sin(2*fr)+.07*sin(3*fr)+.2*noise(.8*f,3.5*f,m)*(.6+2.6*dec(20)))*adsr(.032,.2,.86)*.62
+voice hormigo tail=.22 : mallet([1,3.95,9.1],[1,.26,.07],[6,15,30],.08)+.13*tanh(5*sin(f,.4))*dec(8)*fade(.004)
+voice tunkul tail=.10 : fr = f*(1+.25*dec(60)) ; tanh(1.35*(sin(fr)*dec(4.5)+.30*sin(2.41*f)*dec(15)+.14*sin(4.7*f)*dec(28)))*fade(.025)+.14*puff(260,1700,.014,220)
+voice jade tail=.7 : mallet([1,2.57,4.9,7.7],[1,.33,.24,.1],[4.2,6,9,14],.05)
+drum teponhi len=.22 : tanh(1.4*(sin(466)*dec(20)+.4*sin(1190)*dec(38)))+.2*noise(500,3800,312)*dec(85)
+drum teponlo len=.28 : tanh(1.4*(sin(349)*dec(16)+.4*sin(905)*dec(34)))+.2*noise(400,3200,313)*dec(80)
+drum turtle len=.09 : .8*sin(1020)*dec(62)+.4*sin(2210)*dec(85)+.3*noise(1200,6500,314)*dec(150)
+drum rainstick len=1.1 fin=160 : lp(hp(9000*grit(.5,315),1400,2),8000,1)*.5*sin(0,3.1416*min(t/1.1,1))+.03*noise(2500,8000,316)*sin(0,3.1416*min(t/1.1,1))
+drum huehue len=.55 : tanh(1.4*sweep(122,64,20)*dec(7.5))+.36*noise(160,1400,317)*dec(34)
+# OKTOBERFEST: the tuba, a squeezebox with three reeds a note, a flugelhorn warm from the tent; the steins
+voice festtuba tail=.05 : fr = f*(1-.07*dec(30)) ; .66*(bank(1,10,fr,bell((k-1)/(2.1+1.8*dec(12))),0,2400)+.2*noise(120,900,m)*dec(20))*adsr(.018,.16,.68)
+voice musette tail=.05 eq=20:-16,220:-3,600:1,1500:2,3000:-2,6000:-14,12000:-36,24000:-70 : .36*(pulse(f,.28)+.75*pulse(1.0075*f,.28)+.6*pulse(.9935*f,.31)+.3*pulse(2*f,.35))*adsr(.022,.1,.93)
+voice flugel tail=.07 : fr = vib(f,.007,5.2,.3)*(1-.035*dec(22)) ; .7*(bank(1,12,fr,bell((k-1)/(2.3+1.6*dec(8))),0,4500)+.05*noise(700,3500,m))*adsr(.028,.18,.84)
+drum stein len=.4 : .5*tones(1420,[1,1.46,2.31,3.27,4.4],[.5,.6,.45,.3,.2],[11,12,15,20,26])+.4*noise(900,6500,318)*dec(95)+.35*sin(330)*dec(38)
+drum festdrum len=.42 : tanh(1.6*sweep(124,54,24)*dec(9.5))+.3*noise(200,2200,319)*dec(38)
+drum festsnare len=.2 : .7*noise(1300,8500,320)*dec(25)+.5*sin(236)*dec(32)
+drum foam len=.6 fin=70 : .33*noise(2600,9000,321)*sin(0,3.1416*min(t/.6,1))*(.8+.2*rnd(40,322))
+drum benchthump len=.2 : tanh(1.4*(sweep(172,98,34)*dec(20)+.45*sin(385)*dec(36)+.4*noise(200,2600,323)*dec(70)))
+# X-RAY: a glow that lags behind, the tube's own hum, bones with nothing in them, the ring going round
+voice phosphor tail=.3 : fr = f*(1-.02*dec(18))*(1+.0035*sin(4.8)) ; (sin(fr,.55*sin(2*fr)*dec(2.5))+.20*sin(3*fr)*dec(4)+.07*sin(5*fr))*adsr(.02,.4,.72)*.62
+voice tubehum tail=.07 : .55*tanh(1.5*(sin(f)+.42*sin(2*f)+.30*sin(3*f)+.12*sin(5*f)))*(.86+.14*sin(12.5))*adsr(.014,.3,.8)
+voice hollow tail=.45 : mallet([1,2.02,3.41,6.8],[1,.12,.42,.2],[4.8,8,14,26],.13)*(.85+.15*sin(4.1))
+voice gantry tail=.5 : .45*(bank(1,14,f,(.05+bell((k*f-900-600*sin(.33,m))/420))/pow(k,.4),0,5000)+.55*sin(1.002*f))*adsr(.2,.4,.9)
+drum geigroll len=.32 fin=14 : lp(hp(7000*grit(.62,324),1000,2),7500,1)*.6
+drum geigclick len=.03 fin=2 : .8*noise(1500,7000,325)*dec(260)+.5*sin(2350)*dec(170)
+drum shutter len=.2 : .6*noise(1000,7000,326)*hits(110,[0,.075],[1,.8])+.5*sin(310)*hits(48,[0,.075],[.7,1])
+drum lubdub len=.42 : tanh(1.5*(sweep(96,48,26)*hits(17,[0,.19],[1,.62])))+.10*noise(100,700,327)*hits(30,[0,.19])
+drum platerattle len=.4 fin=50 : .4*tones(196,[1,1.71,2.6,3.9],[.6,.5,.4,.3],[6,7,8,10])*(.5+.5*rnd(21,328))+.10*noise(300,2400,329)*dec(8)
+# WIREFRAME: a beam that draws the tune, steps for a motor, the pen up and down, a square and nothing else
+voice vector tail=.05 : fr = vib(f,.005,5.5,.2) ; .5*(pulse(fr,.5+.22*sin(.8))+.5*sin(2*fr,2.2*sin(3*fr)*dec(4)))*adsr(.004,.25,.78)
+voice stepmotor tail=.02 : fr = f*(1-.5*(t<.012)-.25*(t<.024)*(t>.012)) ; .5*crush(pulse(fr,.25)*.8+.3*sin(2*fr),7)*(.78+.22*sgn(sin(29)))*adsr(.002,.09,.5)
+voice squareb tail=.03 : .5*lp(pulse(f,.5),1500,2)*adsr(.003,.18,.62)-.35*sin(f)*adsr(.003,.2,.6)
+voice gridpad tail=.25 : .42*(pulse(f,.5+.3*sin(.37))+.8*pulse(1.004*f,.5+.3*sin(.29,1.5)))*adsr(.03,.3,.8)
+drum pendown len=.07 fin=4 : .8*noise(900,5200,330)*dec(120)+.6*sweep(520,240,90)*dec(60)
+drum penlift len=.07 fin=4 : .6*noise(1600,7500,331)*dec(130)+.4*sweep(480,900,60)*dec(55)
+drum plotrun len=.3 fin=35 : .32*pulse(196+98*(t*20-mod(t*20,1)),.3)*(.6+.4*sgn(sin(58)))*min(t/.006,1)+.12*noise(1800,7000,332)
+drum beamkick len=.26 : tanh(2*sweep(230,46,38)*dec(14))
+drum crtclick len=.16 : .8*noise(700,6500,333)*hits(90,[0,.018],[1,.6])+.32*sin(1760)*dec(26)
+drum shellcall len=1.5 fin=300 : .6*(sin(196*(1-.08*dec(9)))+.4*sin(392*(1-.08*dec(9)))+.22*sin(588)+.25*noise(180,900,334)*dec(5))*min(t/.07,1)*dec(1.4)*(1+.1*sin(5))

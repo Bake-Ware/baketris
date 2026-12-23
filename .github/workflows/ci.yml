@@ -46,12 +46,15 @@ jobs:
       - name: Build the browser version
         run: packaging/build_web.sh
       - name: Play it in Chromium
-        # (a part a load: each then plays in the first theme. In one load the game went on in whatever theme the
+        # (the second: the first two packs go silent half way. The third: how long a ready theme waits for its bar line.
+        # A part a load: each then plays in the first theme. In one load the game went on in whatever theme the
         # packs' part came to, and the dearest of them are too slow for the checks' limits without a GPU.
         # The songs' part is not here: the library's files, dist/midi, are not in the repository. RELEASING.md has it)
         run: |
           bad=0
-          node tests/web_smoke.mjs dist/web --part=packs --then=cached --size=800x500 --timeout=900 || bad=1
+          node tests/web_smoke.mjs dist/web --part=packs --then=cached --size=800x500 --timeout=1500 || bad=1
+          node tests/web_smoke.mjs dist/web --part=packs --packs=hang:2 --size=480x300 --timeout=1200 || bad=1
+          node tests/web_smoke.mjs dist/web --part=late --ms=300 --size=480x300 --timeout=900 || bad=1
           node tests/web_smoke.mjs dist/web --part=game --size=800x500 --timeout=900 --json=web_smoke.json || bad=1
           node tests/web_smoke.mjs dist/web --part=table --size=800x500 --timeout=900 || bad=1
           node tests/web_smoke.mjs dist/web --part=input --size=800x500 --timeout=900 || bad=1

@@ -23,7 +23,8 @@ def save(im, name, q):
     total += os.path.getsize(p)
 
 
-for t in range(65):
+N = len([f for f in os.listdir(SRC) if f.endswith("_bare.jpg")])
+for t in range(N):
     im = Image.open("%s/%02d_bare.jpg" % (SRC, t)).convert("RGB")
     w, h = im.size
     x0 = round((w - h) / 2)
@@ -35,4 +36,11 @@ for name, t in (("melt", 2), ("piece", 11), ("four", 44)):
     ch = round(cw * 0.75)
     x0 = round((w - cw) / 2)
     save(im.crop((x0, h - ch - round(h * 0.01), x0 + cw, h - round(h * 0.01))).resize((600, 450), Image.LANCZOS), "join-%s.webp" % name, 80)
+sys.path.insert(0, os.path.join(os.path.dirname(OUT), "..", "site"))
+import build  # noqa: E402  (which of the new ones the page shows)
+for t in build.EIGHT:
+    im = Image.open("%s/%02d_half.jpg" % (SRC, t)).convert("RGB")
+    w, h = im.size
+    cw = round(h * 4 / 3)
+    save(im.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h)).resize((600, 450), Image.LANCZOS), "new-%d.webp" % t, 78)
 print("stills: %.2f MB" % (total / 1e6))

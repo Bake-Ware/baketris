@@ -231,6 +231,8 @@ main { position: relative; }
   width: 100%; height: auto; border-radius: 14px; background: #000;
   box-shadow: 0 0 0 2px #000, 0 10px 30px rgba(0,0,0,.6);
 }
+.joins.eight { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+.joins.eight li { grid-template-columns: 1fr; gap: 8px; align-items: start; align-content: start; }
 .joins b { display: block; font: 900 italic 1.45rem/1.1 var(--heavy); text-transform: uppercase; color: var(--orange); }
 .news { max-width: 60ch; margin: 0 auto; text-align: center; font-size: 1.1rem; }
 
@@ -342,6 +344,7 @@ footer p { margin: 4px 0; }
 
 @media (min-width: 560px) {
   .joins { grid-template-columns: repeat(3, 1fr); }
+  .joins.eight { grid-template-columns: repeat(4, 1fr); }
   .joins li { grid-template-columns: 1fr; gap: 10px; align-items: start; align-content: start; }
   .tiles { --n: 5; }
   .moves { grid-template-columns: repeat(4, 1fr); }

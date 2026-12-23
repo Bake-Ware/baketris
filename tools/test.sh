@@ -2,13 +2,28 @@
 # Runs the headless test set (no display needed); exits non-zero if any suite fails.
 #   GODOT=/path/to/godot tools/test.sh            # all of them, about a quarter of an hour
 #   GODOT=... tools/test.sh rules bank game       # some
+#   JOBS=6 GODOT=... tools/test.sh                # so many side by side, each with a user folder of its own (a few minutes)
 # A suite that fails is run once more: test_game and test_music wait for the music's bar lines in real
 # time, and a busy machine can miss one; a failure that comes back is a failure.
 cd "$(dirname "$0")/.." || exit 1
 GODOT=${GODOT:-godot}
 ALL="rules modes scale clock themes bank table stems music songs menus game multi layout touch cpu"
 [ $# -gt 0 ] && ALL="$*"
-"$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+[ -n "$IMPORTED" ] || "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+if [ "${JOBS:-1}" -gt 1 ]; then
+    D=$(mktemp -d)
+    trap 'rm -rf "${D:?}"' EXIT
+    # shellcheck disable=SC2086
+    printf '%s\n' $ALL | xargs -P "$JOBS" -I{} sh -c 'mkdir -p "$1/{}.home"; XDG_DATA_HOME="$1/{}.home" JOBS=1 IMPORTED=1 "$0" {} > "$1/{}" 2>&1 || touch "$1/{}.bad"' "$0" "$D"
+    bad=""
+    for t in $ALL; do
+        grep -v "^all passed\|^failed:" "$D/$t"
+        [ -e "$D/$t.bad" ] && bad="$bad $t"
+    done
+    [ -z "$bad" ] || { echo "failed:$bad"; exit 1; }
+    echo "all passed"
+    exit 0
+fi
 args() {
     case "$1" in
     rules | modes | scale | clock | themes | bank | table | stems | music) echo "-s tests/test_$1.gd" ;;
