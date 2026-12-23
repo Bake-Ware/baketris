@@ -133,6 +133,10 @@ func _initialize() -> void:
 								p.layers = 0
 						await frames(1)
 					cells(name)
+					if s == "bare":                           # (no plates: nor the light that is kept where they are)
+						RenderingServer.frame_pre_draw.connect(func() -> void:
+							for k in BoardView.RECTS:
+								main.view.post.set_shader_parameter(k, Vector4.ZERO), CONNECT_ONE_SHOT)
 					await shot(name)
 					main.ui.visible = true
 					main.view.mini_mm.layers = 1
