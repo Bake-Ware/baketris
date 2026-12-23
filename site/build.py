@@ -178,7 +178,7 @@ def fill(html):
 def stamp(html, css):
     """?v=VERSION on the page's own files, so that a new version's are asked for at once (pictures and films keep their names)."""
     own = r"(style\.css|page\.js|fonts/[a-z]+\.woff)"
-    return re.sub(r'((?:href|src)=")%s"' % own, r"\1\2?v=%s\"" % VERSION, html), re.sub(r'(url\("?)%s("?\))' % own, r"\1\2?v=%s\3" % VERSION, css)
+    return re.sub(r'((?:href|src)=")%s"' % own, r'\1\2?v=%s"' % VERSION, html), re.sub(r'(url\("?)%s("?\))' % own, r"\1\2?v=%s\3" % VERSION, css)
 
 
 def main():
