@@ -52,7 +52,8 @@ const OF := [
 	},
 	# -- 70 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "HAUNTED MANSION", "file": "haunt", "join": P, "group": 6, "clear": "drift", "plate": Plates.STONE,
+		"name": "HAUNTED MANSION", "file": "haunt", "join": P, "group": 6, "plate": Plates.STONE,
+		"clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.8},
 		"pal": ["e8508a", "4a90e8", "e8c040", "38d0a8", "a068e8", "98cc48", "ec6838"],
 		"ui": {"text": "f0ecff", "dim": "9a90b8", "accent": "b0ffd8", "hot": "ff6a4a", "rad": 4, "panel": "100a18dc", "line": "8a6a48"},
 		"fx": {"grav": -3.0, "size": 0.2, "emis": 0.7, "metal": 0.0, "spark": "c8fff0", "sgrav": -3.0, "spower": 1.6},
