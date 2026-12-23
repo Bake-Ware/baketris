@@ -91,14 +91,14 @@ const OF := [
 	},
 	# -- 76 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "ORIGAMI", "file": "origami", "join": P, "group": 1, "clear": "tear", "plate": Plates.PRINT,
+		"name": "ORIGAMI", "file": "origami", "join": P, "group": 1, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.5, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.25}, "plate": Plates.PRINT,
 		"pal": ["d04a6c", "3a6ea8", "dcaa34", "3a9a88", "7a5ca4", "86a044", "d8603a"],
 		"ui": {"text": "2a2430", "dim": "6a6070", "accent": "a83248", "hot": "b82a30", "rad": 0, "panel": "f4efe4f0", "line": "b8a890", "hud": "2a2430", "out": "f8f4ea"},
 		"fx": {"grav": 1.5, "size": 0.3, "emis": 0.1, "metal": 0.0, "spark": "c8a050", "sgrav": 0.0, "spower": 0.5},
 	},
 	# -- 77 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "EARTHWORMS", "file": "worms", "join": P, "group": 6, "clear": "squash", "plate": Plates.SOFT,
+		"name": "EARTHWORMS", "file": "worms", "join": P, "group": 6, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.85, 0.0), "in": "ffffff", "dust": 0.5, "extra": 0.4}, "plate": Plates.SOFT,
 		"pal": ["f0708c", "5a94c8", "e8b84a", "4cb49c", "a07cc4", "9cb850", "ec7c4c"],
 		"ui": {"text": "fff0dc", "dim": "c8a888", "accent": "ffc070", "hot": "ff6a4a", "rad": 18, "panel": "24140cdc", "line": "8a6038"},
 		"fx": {"grav": 24.0, "size": 0.24, "emis": 0.06, "metal": 0.0, "spark": "c89060", "sgrav": 16.0, "spower": 0.8},
