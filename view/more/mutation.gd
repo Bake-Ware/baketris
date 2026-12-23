@@ -40,8 +40,18 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 	var mid := Themes._mesh(root, Themes._quad(Vector2(41.0, 25.6) * 2.4), city, Vector3(0, 10.5, -34))
 	mid.set_meta("back", true)
 	var near := Kit.m("mutation_near", {"sheet": Kit.picture("mutation_near")})
-	near.render_priority = 5
+	near.render_priority = -6
 	Themes._mesh(root, Themes._quad(Vector2(41.0 * 1.24, 25.6 * 1.08) * 1.45), near, Vector3(0, 10.5, -11.0))
+	# the high road that sweeps past, and signs on the towers
+	var road := Kit.m("mutation_road")
+	road.render_priority = -4
+	Themes._mesh(root, Themes._quad(Vector2(41.0, 25.6) * 1.435), road, Vector3(0, 10.5, -10.6))
+	var lit := [city, near, road]
+	for n: Array in [[0, -16.4, 16.4, 4.6], [1, 14.6, 16.3, 3.6], [2, -13.6, 11.2, 2.7], [3, 17.4, 11.6, 3.0]]:
+		var nm := Kit.m("mutation_neon", {"kind": n[0]})
+		nm.render_priority = -5
+		Themes._mesh(root, Themes._quad(Vector2(n[3], n[3]) * 1.44), nm, Vector3(n[1] * 1.44, 10.5 + (n[2] - 10.5) * 1.44, -10.8))
+		lit.append(nm)
 	# hoses up both sides of the well, wound round each other
 	var hm := Kit.m("mutation_flesh", {"kind": 0, "along": 21.0})
 	var parts := []
@@ -93,16 +103,18 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 			var u := k / 33.0
 			pts.append(Vector3(x + b * sin(u * 4.2 + i) * u * 1.3 - s * 1.2 * u * u, -2.4 + h * u - 2.6 * maxf(u - 0.75, 0.0) * 4.0 * maxf(u - 0.75, 0.0), -4.6 + 1.2 * sin(u * 3.0 + i * 1.7)))
 		Kit.put(root, hose(pts, rng.randf_range(0.16, 0.30), rng.randf(), i % 3 == 0, 9), tm)
-	var st := {"g": 0.15}
+	var st := {"g": 0.15, "p": 0.0}
 	out.tick.append(func(_time: float, heat: float, _beat: float) -> void:
 		var to := clampf(0.14 + heat * 0.17 + World.drive * 0.40 + World.danger * 0.12, 0.0, 1.0)
 		st.g = lerpf(st.g, to, 1.0 - exp(-World.dt * 1.4))
 		fm.set_shader_parameter("grown", st.g)
 		tm.set_shader_parameter("grown", clampf(st.g * 1.5 - 0.28, 0.0, 1.05))
-		for m: ShaderMaterial in [city, near, fm]:
+		st.p = lerpf(st.p, clampf(World.energy, 0.0, 1.0), 1.0 - exp(-World.dt * 0.9))
+		fm.set_shader_parameter("blast", World.boom_t)
+		for m: ShaderMaterial in lit:
 			m.set_shader_parameter("blast", World.boom_t)
-		city.set_shader_parameter("drive", World.drive)
-		near.set_shader_parameter("drive", World.drive))
+			m.set_shader_parameter("power", st.p)
+			m.set_shader_parameter("drive", World.drive))
 	Themes._motes(root, 130, {"col": Color("ff5a40"), "col2": Color("c8e8e8"), "size": 0.06, "power": 0.8, "drift": Vector3(0.4, 0.9, 0.2), "sway": 0.8})
 	out.pass = Kit.m("pass_mutation")
 	out.pass_well = true

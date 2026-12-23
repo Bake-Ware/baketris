@@ -147,7 +147,7 @@ const OF := [
 	},
 	# -- 84 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "DINO DIG", "file": "dig", "join": P, "group": 4, "clear": "sand", "plate": Plates.CHALK,
+		"name": "DINO DIG", "file": "dig", "join": P, "group": 4, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.25, 0.0), "in": "e8c890", "dust": 0.6, "extra": 0.3}, "plate": Plates.CHALK,
 		"pal": ["d0587c", "4c84b0", "e0ac3c", "3c9c88", "8466a8", "8ca044", "d86c34"],
 		"ui": {"text": "fff4dc", "dim": "d0b48c", "accent": "ffd068", "hot": "ff6a3a", "rad": 8, "panel": "2c1e10e0", "line": "c8a060"},
 		"fx": {"grav": 26.0, "size": 0.24, "emis": 0.05, "metal": 0.0, "spark": "f0d8a0", "sgrav": 8.0, "spower": 1.0},
@@ -204,14 +204,14 @@ const OF := [
 	},
 	# -- 92 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "X-RAY", "file": "xray", "join": P, "group": 4, "clear": "glass", "plate": Plates.GLASS,
+		"name": "X-RAY", "file": "xray", "join": P, "group": 4, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.20, 0.0), "in": "d8f4ff", "dust": 0.0, "extra": 0.4}, "plate": Plates.GLASS,
 		"pal": ["ff6aa0", "5aa8ff", "ffd060", "40f0cc", "b484ff", "b0f060", "ff8850"],
 		"ui": {"text": "e8f8ff", "dim": "80a8c0", "accent": "a0e8ff", "hot": "ff7a7a", "rad": 4, "panel": "040c14d8", "line": "6ab8e0"},
 		"fx": {"grav": 16.0, "size": 0.2, "emis": 1.0, "metal": 0.0, "spark": "d0f4ff", "sgrav": 0.0, "spower": 1.8},
 	},
 	# -- 93 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "WIREFRAME", "file": "wire", "join": P, "group": 5, "clear": "own", "plate": Plates.SCREEN,
+		"name": "WIREFRAME", "file": "wire", "join": P, "group": 5, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.15, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.5}, "plate": Plates.SCREEN,
 		"pal": ["ff4a90", "4aa0ff", "ffc030", "30f0b0", "b070ff", "a0f040", "ff7830"],
 		"ui": {"text": "c8ffd0", "dim": "58a070", "accent": "ffb830", "hot": "ff6a30", "rad": 0, "panel": "020a06e4", "line": "38e070"},
 		"fx": {"grav": 0.0, "size": 0.16, "emis": 1.6, "metal": 0.0, "spark": "80ffa0", "sgrav": 0.0, "spower": 2.2},

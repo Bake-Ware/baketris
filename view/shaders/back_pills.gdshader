@@ -59,7 +59,7 @@ void fragment() {
 	float up = boom_t < 4.0 ? smoothstep(0.0, 0.75, boom_t) * (1.0 - smoothstep(2.4, 4.0, boom_t)) : 0.0;
 	up = max(up, 0.0);
 	if (up > 0.0 || drive > 0.01) {
-		float lvl = -2.6 + 27.0 * up + 3.2 * drive * (1.0 - up);
+		float lvl = -2.6 + 27.0 * up + 1.3 * drive * (1.0 - up);
 		float wav = 0.35 * sin(p.x * 0.9 + clock * 3.0) + 0.2 * sin(p.x * 2.1 - clock * 4.0);
 		float in_ = smoothstep(0.12, -0.12, p.y - lvl - wav);
 		vec3 wa = c * vec3(0.35, 0.95, 0.85) + vec3(0.02, 0.20, 0.17);

@@ -2424,6 +2424,7 @@ func _mood(dt: float) -> void:
 	World.drive = clampf(heat_s - 2.0, 0.0, 1.0)
 	World.over = move_toward(World.over, 1.0 if g.over and not g.won and World.playing else 0.0, dt * 0.8)
 	World.score = g.score
+	World.lines = g.lines
 	World.tall = portrait
 
 

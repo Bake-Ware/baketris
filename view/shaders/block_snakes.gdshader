@@ -43,34 +43,34 @@ vec4 body(vec2 p, out vec2 dir) {
 			float th = acos(clamp(dot(q / max(l, 0.001), e1), -1.0, 1.0)) / 1.5708;
 			float o = l - 0.5 - wr * sin(3.1416 * clamp(th, 0.0, 1.0)) * sin(t * 2.0 + float(no) * 2.0);
 			dir = q / max(l, 0.001) * sign(o);
-			return vec4(abs(o), 0.405 * br, th, sign(o));
+			return vec4(abs(o), 0.365 * br, th, sign(o));
 		}
 		if (n == 3) {
 			vec2 b = abs(a.x) > 0.5 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
 			float s = dot(p, b), x = dot(p, a);
-			if (x > abs(s)) { dir = b * sign(s); return vec4(abs(s), 0.405 * br, 0.5 - x, sign(s)); }
+			if (x > abs(s)) { dir = b * sign(s); return vec4(abs(s), 0.365 * br, 0.5 - x, sign(s)); }
 			dir = a * sign(x);
-			return vec4(abs(x), 0.405 * br, 0.5 + abs(s), sign(x));
+			return vec4(abs(x), 0.365 * br, 0.5 + abs(s), sign(x));
 		}
 		float s = dot(p, a);
 		vec2 b = vec2(-a.y, a.x);
 		float o = dot(p, b) - wr * cos(3.1416 * s) * sin(t * 2.0 + float(no) * 2.0);
 		dir = b * sign(o);
-		return vec4(abs(o), 0.405 * br, 0.5 - s, sign(o));
+		return vec4(abs(o), 0.365 * br, 0.5 - s, sign(o));
 	}
 	vec2 b = vec2(-a.y, a.x);
 	float s = dot(p, a), x = dot(p, b), R, o;
 	if (k == 1) {                                            // the head looks away from the next
 		float sw = 0.05 * sin(t * 1.4 + float(bk_kind)) * smoothstep(0.5, 0.0, s);
 		o = x - sw;
-		R = s > 0.02 ? mix(0.435, 0.365, smoothstep(0.02, 0.5, s)) : 0.435 * pow(max(1.0 - pow((0.02 - s) / 0.43, 2.4), 0.0), 0.62);
+		R = s > 0.02 ? mix(0.462, 0.262, smoothstep(0.02, 0.26, s)) + 0.103 * smoothstep(0.24, 0.5, s) : 0.462 * pow(max(1.0 - pow((0.02 - s) / 0.43, 2.4), 0.0), 0.62);
 	} else if (k == 4) {                                     // a loop: it goes out and comes back
 		o = x;
-		R = s > 0.0 ? 0.42 : sqrt(max(0.42 * 0.42 - s * s, 0.0));
+		R = s > 0.0 ? 0.385 : sqrt(max(0.385 * 0.385 - s * s, 0.0));
 	} else {                                                 // the tail, curling
 		float g = clamp(0.5 - s, 0.0, 1.0);
 		o = x - 0.17 * sin(g * 5.2 + 0.4 * sin(t * 1.7)) * g;
-		R = 0.405 * pow(clamp(1.0 - g / 0.93, 0.0, 1.0), 0.62);
+		R = 0.365 * pow(clamp(1.0 - g / 0.93, 0.0, 1.0), 0.62);
 	}
 	dir = b * sign(o);
 	return vec4(abs(o), R * br, 0.5 - s, sign(o));

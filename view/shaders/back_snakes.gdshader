@@ -75,16 +75,16 @@ void fragment() {
 	float fl = 0.80 + 0.12 * sin(clock * 9.0 + i * 5.0) + 0.10 * sin(clock * 13.7 + i) + 0.22 * heat * beat * 0.5 + 0.35 * drive;
 	vec3 warm = vec3(1.0, 0.56, 0.16);
 	c = mix(c, vec3(0.16, 0.08, 0.03), smoothstep(px, -px, ch));
-	float holes = smoothstep(0.17, 0.10, star8(fract(vec2(asin(clamp(l.x / 0.85, -1.0, 1.0)) * 2.2, l.y * 2.4)) - 0.5, 0.0));
-	vec3 lm = mix(vec3(0.20, 0.09, 0.02) * (0.5 + 0.9 * smoothstep(0.5, -0.5, l.x)), vec3(1.0, 0.76, 0.34) * 1.3 * fl + 0.1, holes);
+	float holes = smoothstep(0.30, 0.20, star8(fract(vec2(asin(clamp(l.x / 0.85, -1.0, 1.0)) * 1.5, l.y * 1.6)) - 0.5, 0.0));
+	vec3 lm = mix(vec3(0.52, 0.20, 0.035) * fl * (0.5 + 0.9 * smoothstep(0.5, -0.5, l.x)), vec3(1.0, 0.80, 0.42) * 1.9 * fl + 0.15, holes);
 	c = mix(c, lm, smoothstep(px, -px, ln));
 	float r = length(l);
-	c += warm * exp(-r * 0.50) * (0.30 + 2.6 * c) * fl * step(0.0, ln);
+	c += warm * exp(-r * 0.42) * (0.46 + 3.6 * c) * fl * step(0.0, ln);
 	// the stars it throws on the wall, turning with it
 	float an = atan(l.y, l.x) + sway * 0.6 + clock * 0.03;
 	vec2 pr = vec2(an * 3.18, log(max(r, 0.2)) * 2.6);
 	float sp = smoothstep(0.20, 0.08, star8(fract(pr) - 0.5, 0.0)) * smoothstep(5.2, 1.4, r) * step(0.0, ln);
-	c += warm * sp * 0.42 * fl * (0.35 + 0.65 * step(0.0, d));
+	c += warm * sp * 0.95 * fl * (0.35 + 0.65 * step(0.0, d));
 	// the floor
 	if (p.y < 0.4) {
 		float z = 1.0 / (0.55 - (p.y - 0.4) * 0.20);
