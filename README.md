@@ -77,7 +77,9 @@ dull, or did not read, was left out. The full list with licences and links is
 
 ## Pictures
 
-![Six of the 65 themes: FORGE, GARDEN, DESERT, COSMOS, BAKERY, PAPER](docs/themes.jpg)
+![Six of the 94 themes: FORGE, GARDEN, DESERT, COSMOS, BAKERY, PAPER](docs/themes.jpg)
+
+![Six of the new ones: MUTATION, EXCAVATOR, DEEP SEA, ANCIENT EGYPT, SNAKES, CAMPFIRE](docs/themes_new.jpg)
 
 ![A 4-line clear in GARAGE: the stack blown apart](docs/blast.jpg)
 
