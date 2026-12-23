@@ -32,7 +32,7 @@ vec3 town(vec2 p, float px) {
 	vec3 c = mix(vec3(0.62, 0.42, 0.47), vec3(0.035, 0.070, 0.190), smoothstep(4.0, 17.5, p.y));
 	c = mix(c, vec3(0.16, 0.24, 0.42), smoothstep(6.0, 11.0, p.y) * smoothstep(18.0, 11.0, p.y) * 0.45);
 	vec2 q = p * 1.7, i = floor(q); float h = ihash(i); c += vec3(0.9, 0.95, 1.0) * step(h, 0.16) * smoothstep(0.13, 0.03, length(q - i - 0.5 - 0.3 * vec2(sin(h * 900.0), cos(h * 700.0)))) * (0.6 + 0.4 * sin(clock * 1.5 + h * 700.0)) * smoothstep(9.0, 14.0, p.y);
-	vec2 m = p - vec2(-13.0, 16.6); c += vec3(0.55, 0.65, 0.95) * exp(-length(m) * 0.30) * 0.42; ov(c, vec3(1.0, 0.97, 0.88) * (0.88 + 0.12 * vnoise(m * 1.6)), length(m * vec2(1.10, 1.0)) - 1.75, px);
+	vec2 m = (p - vec2(-13.0, 16.4)) * vec2(0.72, 1.0); c += vec3(0.55, 0.65, 0.95) * exp(-length(m) * 0.30) * 0.42; ov(c, vec3(1.0, 0.97, 0.88) * (0.88 + 0.12 * vnoise(m * 1.6)), length(m) - 1.60, px);
 	// mountains
 	float r = 9.8 + 3.0 * vnoise(vec2(p.x * 0.21, 3.0)) + 0.9 * vnoise(vec2(p.x * 0.8, 8.0)), e = p.y - r;
 	vec3 mt = mix(vec3(0.20, 0.27, 0.47), vec3(0.62, 0.70, 0.90), smoothstep(-2.4 * vnoise(p * vec2(1.4, 0.7)) - 0.4, 0.0, e) * (0.5 + 0.5 * step(0.5, vnoise(vec2(p.x * 1.1 + p.y * 0.7, 2.0)))));
@@ -80,7 +80,13 @@ vec3 town(vec2 p, float px) {
 		vec2 ha = h - vec2(0.0, 0.85 + 0.9 * exp(-boom_t * 1.6) * step(boom_t, 3.0)); ov(c, vec3(0.075, 0.07, 0.11), min(bx(ha, vec2(1.15, 0.13), 0.08), bx(ha - vec2(0.0, 0.75), vec2(0.72, 0.72), 0.1)), px); ov(c, vec3(0.90, 0.68, 0.20), bx(ha - vec2(0.0, 0.28), vec2(0.72, 0.13), 0.02), px); ov(c, vec3(0.93, 0.97, 1.0), bx(ha - vec2(0.0, 1.48), vec2(0.74, 0.10), 0.09), px);
 	}
 	// light on the evening's snow with the energy; golden in OVERDRIVE
-	c += vec3(1.0, 0.62, 0.22) * drive * (0.05 + 0.05 * beat) * smoothstep(12.0, 2.0, p.y);
+	c = pow(max(c, vec3(0.0)), vec3(1.22)) * 1.06;
+	c += vec3(1.0, 0.62, 0.22) * drive * (0.10 + 0.08 * beat) * smoothstep(12.0, 2.0, p.y);
+	if (drive > 0.01) {                                                                  // OVERDRIVE: a storm of gold under the glass, round and round, and fireworks over the town
+		vec2 w = p - vec2(0.0, 9.0); float a = atan(w.y, w.x), rr = length(w * vec2(0.8, 1.0)), sp = fbm(vec2(a * 1.9 + rr * 0.30 - clock * 0.9, rr * 0.42 - clock * 0.12)); c = mix(c, mix(vec3(0.10, 0.03, 0.16), vec3(0.95, 0.46, 0.10), smoothstep(0.42, 0.72, sp)), drive * (0.30 + 0.42 * smoothstep(0.45, 0.70, sp)) * smoothstep(4.0, 11.0, p.y));
+		for (int k = 0; k < 5; k++) { float f = float(k), t = clock * 0.55 + f * 0.2, n = floor(t), u = fract(t); vec2 at = vec2((ihash(vec2(n, f)) < 0.5 ? -1.0 : 1.0) * (9.5 + 6.5 * ihash(vec2(n, f + 9.0))), 12.0 + 6.0 * ihash(vec2(n, f + 3.0))), q = p - at + vec2(0.0, 1.2 * u * u); float r0 = 3.2 * (1.0 - pow(1.0 - u, 3.0)), an = atan(q.y, q.x) / 6.2832 * 18.0, l = length(q);
+			vec3 k3 = f < 2.0 ? vec3(1.0, 0.75, 0.30) : (f < 4.0 ? vec3(0.40, 0.90, 1.0) : vec3(1.0, 0.45, 0.60)); c += k3 * drive * (1.0 - u) * (1.0 - u) * 2.2 * smoothstep(0.42, 0.10, abs(fract(an) - 0.5)) * smoothstep(r0, r0 - 0.15, l) * smoothstep(r0 * 0.35, r0, l); }
+	}
 	return c;
 }
 void fragment() {

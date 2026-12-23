@@ -48,8 +48,8 @@ float run(vec2 p, int a, out vec2 dir, out float eb) {
 }
 float size(int kd, float eb, float d_end) {              // how thick it is there
 	float r = 0.345;
-	r += 0.050 * smoothstep(0.085, 0.070, eb);                          // a collar at every joint
-	if (kd == 3) r += 0.020 * sin(eb * 52.0) * step(0.09, eb);          // ribs
+	r += 0.045 * smoothstep(0.060, 0.050, abs(eb - 0.52));              // a flange where the piece ends (the only blocks that go so far)
+	if (kd == 3) r += 0.012 * sin(eb * 38.0);          // ribs
 	if (kd == 0) r += 0.030 * smoothstep(0.05, 0.04, abs(eb - 0.30));   // a clamp
 	return r;
 }
@@ -149,10 +149,10 @@ void fragment() {
 	if (sheet < 0.5) {                                                  // the plate: dark, its colour, a rim and screws
 		vec3 q = block_in(op);
 		float rim = max(abs(q.x), abs(q.y));
-		c = col * 0.20 + vec3(0.016, 0.018, 0.020);
-		c *= 0.80 + 0.35 * vnoise(wpos.xy * vec2(3.0, 24.0));
+		c = col * 0.36 + vec3(0.010);
+		c *= 0.92 + 0.14 * vnoise(wpos.xy * vec2(3.0, 24.0));
 		float e = smoothstep(0.440, 0.455, rim);
-		c = mix(c, col * 0.46, e);
+		c = mix(c, col * 0.58, e); c *= 1.0 - 0.75 * smoothstep(0.468, 0.485, rim);
 		c *= 1.0 - 0.55 * smoothstep(0.030, 0.0, abs(rim - 0.432));
 		if (on.z < 0.5) c = col * (on.y > 0.5 ? 0.55 : 0.18);
 		vec2 s = abs(op.xy) - 0.385;
@@ -178,24 +178,13 @@ void fragment() {
 		if (main_) {
 			vec3 b = col;
 			if (bk_kind == 4) b = mix(b, vec3(0.92, 0.88, 0.78), smoothstep(0.055 + px * 0.5, 0.055 - px * 0.5, abs(eb - 0.27)));                // Z: a white band
-			if (bk_kind == 3) { n = normalize(n + vec3(0.0, 0.0, 0.0)); b *= 0.72 + 0.40 * smoothstep(-0.6, 0.8, sin(eb * 52.0)); }     // S: ribbed
+			if (bk_kind == 3) { n = normalize(n + vec3(0.0, 0.0, 0.0)); b *= 0.86 + 0.20 * smoothstep(-0.6, 0.8, sin(eb * 38.0)); }     // S: ribbed
 			if (bk_kind == 6) b = mix(b, vec3(0.05, 0.40, 0.29), smoothstep(0.58, 0.72, vnoise(wpos.xy * 2.3) + 0.25 * vnoise(wpos.xy * 11.0) - 0.05 + 0.15 * smoothstep(0.12, 0.05, eb)) * 0.80);   // L: copper, gone green here and there
-			if (eb < 0.078) b = mix(b, col * 0.8 + 0.08, 0.6);
 			c = stuff(b, n, metal);
-			c *= 1.0 - 0.60 * smoothstep(0.018 + px, 0.0, abs(eb - 0.082));                                                       // under its collar
-			if (eb < 0.075) {                                                                                              // bolts round the collar
-				float a = asin(clamp(d / R, 0.0, 1.0)) * sign(dot(dir, vec2(0.7, 0.71)));
-				float bt = abs(fract(a * 1.6 + 0.5) - 0.5) / 1.6 * R;
-				c = mix(c, vec3(0.75, 0.70, 0.58) * (0.5 + 0.6 * n.z), smoothstep(0.030, 0.018, length(vec2(bt, eb - 0.036))) * 0.8);
-			}
-			if (bk_kind == 5) {                                                                                       // J: rivets in rows
-				float a = asin(clamp(d / R, 0.0, 1.0)) * sign(dot(dir, vec2(0.7, 0.71)));
-				vec2 g = vec2(abs(abs(a) - 0.75) * R, abs(fract(eb * 7.0) - 0.5) / 7.0);
-				c = mix(c, col * 1.25 + 0.15, smoothstep(0.026, 0.016, length(g)) * step(0.09, eb));
-			}
+			c *= 1.0 - 0.60 * smoothstep(0.018 + px, 0.0, abs(abs(eb - 0.52) - 0.062));                                           // round its flange
 			if (bk_kind == 0) c = mix(c, stuff(vec3(0.60, 0.60, 0.58), n, 1.0), smoothstep(0.045, 0.040, abs(eb - 0.30)) * 0.9);      // I: steel clamps
 			// the glass
-			bool eye = (bk_kind == 0 || bk_kind == 3 || bk_kind == 4 || bk_kind == 5 || bk_kind == 6) && (plc.x == 1 || plc.x == 2) && bk_who < 3;
+			bool eye = bk_kind != 1 && bk_kind != 2 && plc.x == 1 && bk_who < 3;      // (one a piece)
 			if (eye) {
 				float w = max(d - 0.165, 0.175 - min(eb, 0.5) + 0.0);
 				float g = smoothstep(px * 0.5, -px * 0.5, w);
@@ -217,7 +206,7 @@ void fragment() {
 			if (b < r2 && (!main_ || z2 > z)) {
 				vec3 n2 = vec3(d2 * b / r2, z2 / r2);
 				if (fl > 0.5) { float s = floor(n2.x * 2.0 + n2.y * 2.0 + 0.5) / 2.0; n2 = normalize(vec3(abs(d2) * s, 0.8)); }      // a hexagon nut
-				c = stuff(steel, n2, 1.0) * (0.75 + 0.25 * fl);
+				c = stuff(steel * 0.5 + col * 0.10, n2, 1.0) * (0.36 + 0.14 * fl);          // (in the dark between two pieces)
 				main_ = true;
 			}
 		}

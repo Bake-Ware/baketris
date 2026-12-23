@@ -125,9 +125,13 @@ void fragment() {
 	// paint a blast has thrown at it, that runs
 	if (boom_t < 6.0) for (int k = 0; k < 6; k++) {
 		float hk = ihash(vec2(float(k), boom_n)), h2 = ihash(vec2(float(k) + 20.0, boom_n)), sd = k % 2 == 0 ? -1.0 : 1.0;
-		vec2 v = w - vec2(sd * (8.5 + 9.0 * hk), 6.0 + 13.0 * h2); float R = (1.3 + 1.5 * fract(hk * 7.0)) * smoothstep(0.02 * float(k), 0.02 * float(k) + 0.12, boom_t);
+		vec2 v = w - vec2(sd * (8.5 + 9.0 * hk), 6.0 + 13.0 * h2); float R = (1.2 + 1.2 * fract(hk * 7.0)) * smoothstep(0.02 * float(k), 0.02 * float(k) + 0.12, boom_t);
 		float an = atan(v.y, v.x), r = length(v);
-		float d = r - R * (0.62 + 0.55 * pow(vnoise(vec2(an * 3.2 + hk * 40.0, 2.0)), 2.0) * 1.6);
+		// a round blot with arms that shoot out of it, thin, a drop at the end of each
+		vec2 u = v / max(r, 0.001); float sp = fract((an / TAU + 0.5) * 17.0), si = floor((an / TAU + 0.5) * 17.0), sh = ihash(vec2(si, hk * 60.0));
+		float d = r - R * (0.46 + 0.16 * vnoise(u * 2.6 + hk * 40.0));
+		float arm = R * (0.55 + 0.75 * sh * sh), aw = abs(sp - 0.5) / 17.0 * TAU * r;
+		d = min(d, max(aw - R * 0.035 * (0.4 + R * 0.5 / max(r, 0.2)), r - arm)); d = min(d, length(vec2(aw, r - arm)) - R * (0.05 + 0.07 * sh));
 		float l = fract(w.x * 1.7 + hk * 9.0); float ln = R * 0.5 + (1.0 - exp(-boom_t * 0.8)) * 5.0 * ihash(vec2(floor(w.x * 1.7 + hk * 9.0), 3.0));
 		d = min(d, max(max(abs(l - 0.5) / 1.7 - 0.07, abs(v.x) - R * 0.55), max(v.y, -v.y - ln)));
 		vec3 pc = k % 3 == 0 ? vec3(1.0, 0.12, 0.48) : (k % 3 == 1 ? vec3(0.08, 0.82, 0.92) : vec3(1.0, 0.82, 0.05));

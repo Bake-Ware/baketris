@@ -70,7 +70,7 @@ void fragment() {
 	} else {
 		// the wall
 		float mat_ = 1.0, h = float((plc.x * 7 + plc.z * 5 + bk_kind * 3) % 11) / 11.0;
-		vec3 wall = mix(col, cream, 0.10), trim = mix(cream, col, 0.12);
+		vec3 wall = mix(col, col * col * 1.15, 0.30), trim = mix(cream, col, 0.12);
 		vec2 w = p; float win = 9.0, bar = 9.0, extra = 9.0; vec3 exc = trim;
 		if (bk_kind == 0) {                                          // I: a tower of bricks, narrow windows; a clock on its first storey
 			vec2 q = tq * vec2(5.0, 9.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = abs(fract(q) - 0.5);
@@ -101,7 +101,7 @@ void fragment() {
 		c = mix(c, exc, smoothstep(px * 0.6, -px * 0.6, extra));
 		// a window: its frame, the light in it, warm; now and then one goes out; all burn when it gets warm
 		float seed = ihash(floor(bk_org.xy + 60.0) + vec2(float(plc.z) * 9.0, float(bk_kind)));
-		float lit = max(step(0.22, ihash(vec2(seed * 99.0, floor(clock * 0.13 + seed * 9.0)))), smoothstep(1.2, 1.8, heat));
+		float lit = max(step(0.46, ihash(vec2(seed * 99.0, floor(clock * 0.13 + seed * 9.0)))), smoothstep(1.2, 1.8, heat));
 		vec3 gl = mix(vec3(0.045, 0.075, 0.16), mix(vec3(1.0, 0.52, 0.14), vec3(1.0, 0.84, 0.42), smoothstep(0.30, -0.10, length(p - vec2(0.0, -0.06)))) * (1.0 + 0.10 * heat * beat), lit);
 		float cat = min(length((p - vec2(0.07, -0.13)) * vec2(1.0, 0.8)) - 0.06, length(p - vec2(0.07, -0.05)) - 0.04); if (seed > 0.86) gl = mix(gl, vec3(0.05, 0.02, 0.03), smoothstep(px, -px, cat));      // somebody sits in one of them
 		c = mix(c, trim * 0.95, smoothstep(px * 0.6, -px * 0.6, win - 0.042));
@@ -109,7 +109,7 @@ void fragment() {
 		c += vec3(1.0, 0.55, 0.18) * lit * 0.16 * exp(-max(win, 0.0) * 9.0) * (0.7 + 0.3 * heat);
 		// the glaze: round at its edges, one long light
 		float e = max(a.x, a.y);
-		c *= 1.0 - 0.42 * smoothstep(0.42, 0.50, e);
+		c *= 1.0 - 0.80 * smoothstep(0.415, 0.485, e);
 		c += vec3(0.16) * smoothstep(0.02, 0.0, abs(bq.x + 0.435)) * smoothstep(0.45, 0.2, abs(bq.y));
 		// snow on the sill, along every open top, hanging over a little
 		if (bk_kind != 1) { float sl = max(abs(p.y + (bk_kind == 0 ? 0.285 : (bk_kind == 5 ? 0.275 : 0.262)) - 0.02 * cos(p.x * 9.0)) - 0.024, abs(p.x) - 0.21); if (win < 8.0) c = mix(c, snow, smoothstep(px, -px, sl)); }

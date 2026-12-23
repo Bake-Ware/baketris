@@ -14,10 +14,25 @@ static func backdrop(root: Node3D, shader: String, p := {}, z := -34.0) -> MeshI
 	return mi
 
 
-## One of the few painted pictures (assets/tex): a browser has them in the theme's pack (More's "tex", tools/make_packs.gd).
-static func picture(name: String) -> Texture2D:
+## One of the few painted pictures (assets/tex) into a material. A browser has them in the theme's pack (More's "tex",
+## tools/make_packs.gd): one that is not here yet is put in when it has come (paint_late, once a frame).
+static var late: Array = []                # [material, parameter, picture's name]
+
+static func paint(mat: ShaderMaterial, k: String, name: String) -> void:
 	var p := "res://assets/tex/%s.webp" % name
-	return load(p) if ResourceLoader.exists(p) else null
+	if ResourceLoader.exists(p):
+		mat.set_shader_parameter(k, load(p))
+	else:
+		late.append([weakref(mat), k, name])
+
+
+static func paint_late() -> void:
+	var l := late
+	late = []
+	for a: Array in l:
+		var mat: ShaderMaterial = a[0].get_ref()
+		if mat:
+			paint(mat, a[1], a[2])
 
 
 static func cyl(r0: float, r1: float, h: float, segs := 20) -> CylinderMesh:

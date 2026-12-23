@@ -127,7 +127,20 @@ def icons():
 def names():
     """The game's own list of its themes."""
     src = open(os.path.join(ROOT, "view", "themes.gd"), encoding="utf-8").read()
-    return re.findall(r'"([^"]+)"', re.search(r"const NAMES := \[(.*?)\]", src, re.S).group(1))
+    more = open(os.path.join(ROOT, "view", "more.gd"), encoding="utf-8").read()
+    return re.findall(r'"([^"]+)"', re.search(r"const OLD_NAMES := \[(.*?)\]", src, re.S).group(1)) + re.findall(r'"name": "([^"]+)"', more)
+
+
+# the eight of the new ones that the page shows large (tools/site_stills.py cuts them: new-<number>.webp)
+EIGHT = {90: "Living muscle and cable, high over a city at night.", 91: "Clods of earth. A digger scoops the full line away.", 69: "Riveted plates and portholes, a long way down.",
+         83: "Gold and coloured stone. Cleared lines go to sand.", 78: "Chrome, vinyl and a milkshake.", 86: "Seven snakes, and cobras that sway.",
+         81: "Logs for the fire, and a fox who waits for a marshmallow.", 70: "Seven ghosts, and portraits that watch the piece."}
+
+
+def eight(html):
+    nm = names()
+    return html.replace("<!-- eight -->", "\n".join('    <li><img src="new-%d.webp" width="600" height="450" loading="lazy" decoding="async" alt="The theme %s"><span><b>%s</b> %s</span></li>'
+                                                    % (t, nm[t], nm[t].title(), s) for t, s in EIGHT.items()))
 
 
 def wall(html):
@@ -177,7 +190,7 @@ def main():
     size = logo()
     html = open(out("index.html"), encoding="utf-8").read()
     html = re.sub(r'(class="logo" src="logo.png" )width="\d+" height="\d+"', r'\1width="%d" height="%d"' % size, html)
-    html, css = stamp(fill(wall(html)), open(os.path.join(SRC, "style.css"), encoding="utf-8").read())
+    html, css = stamp(fill(wall(eight(html))), open(os.path.join(SRC, "style.css"), encoding="utf-8").read())
     open(out("index.html"), "w", encoding="utf-8").write(html)
     open(out("style.css"), "w", encoding="utf-8").write(css)
     og(art())
