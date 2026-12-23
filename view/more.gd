@@ -160,7 +160,7 @@ const OF := [
 	},
 	# -- 85 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "TRAFFIC JAM", "file": "traffic", "join": P, "group": 0, "clear": "slice", "plate": Plates.FLIP,
+		"name": "TRAFFIC JAM", "file": "traffic", "join": P, "group": 0, "clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "ffffff", "dust": 0.9, "extra": 0.6}, "plate": Plates.FLIP,
 		"pal": ["e83c70", "2a80e0", "f8c020", "14b09c", "8c50d0", "84c028", "f4521c"],
 		"ui": {"text": "ffffff", "dim": "b0b8c0", "accent": "ffd82a", "hot": "ff3a2a", "rad": 8, "panel": "14181cdc", "line": "f0c020"},
 		"fx": {"grav": 24.0, "size": 0.2, "emis": 0.3, "metal": 0.5, "spark": "ffd870", "sgrav": 14.0, "spower": 2.2},
@@ -189,7 +189,7 @@ const OF := [
 	},
 	# -- 89 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "OKTOBERFEST", "file": "beer", "join": C, "group": 8, "clear": "pop", "plate": Plates.PRINT,
+		"name": "OKTOBERFEST", "file": "beer", "join": C, "group": 8, "clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "ffffff", "dust": 0.3, "extra": 0.8}, "plate": Plates.PRINT,
 		"pal": ["e0487c", "3c88d8", "f4b424", "28ac90", "8c5cc4", "90b838", "ec6424"],
 		"ui": {"text": "fffaec", "dim": "c8dcf0", "accent": "ffd050", "hot": "ff5a2a", "rad": 14, "panel": "12305ce0", "line": "e8f0f8"},
 		"fx": {"grav": 16.0, "size": 0.2, "emis": 0.5, "metal": 0.0, "spark": "fff8e0", "sgrav": 6.0, "spower": 1.2},
