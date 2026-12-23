@@ -28,7 +28,8 @@ const OF := [
 	},
 	# -- 67 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "NEON ARCADE", "file": "arcade", "join": P, "group": 3, "clear": "off", "plate": Plates.BULBS,
+		"name": "NEON ARCADE", "file": "arcade", "join": P, "group": 3,
+		"clear": {"how": Clears.BITS, "cut": "splinters", "a": Vector4(8.5, 6.0, 38.0, 13.0), "b": Vector4(0.72, 0.10, 0.72, 0.6), "in": "ffe6b0", "dust": 0.0, "extra": 1.6}, "plate": Plates.BULBS,
 		"pal": ["ff2a8a", "2a9cff", "ffc41a", "10e8c0", "a44cff", "98f028", "ff5a1e"],
 		"ui": {"text": "fff2ff", "dim": "a890d0", "accent": "ffd83a", "hot": "ff3a6a", "rad": 6, "panel": "0c0618d8", "line": "ff48c0"},
 		"fx": {"grav": 18.0, "size": 0.18, "emis": 1.2, "metal": 0.1, "spark": "ffe080", "sgrav": 6.0, "spower": 2.4},
