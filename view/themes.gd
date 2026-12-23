@@ -281,7 +281,7 @@ static func batch(t: int) -> GDScript:
 	var g: GDScript = batches.get(k)
 	ask_m.unlock()
 	if g == null:
-		g = load("res://view/more/%s.gd" % (SHADERS[t] if More.made(t) else "stand_in") if t >= More.FIRST else "res://view/themes_b%d.gd" % k)
+		g = load("res://view/more/%s.gd" % SHADERS[t] if t >= More.FIRST else "res://view/themes_b%d.gd" % k)
 		ask_m.lock()
 		batches[k] = g
 		ask_m.unlock()
@@ -419,7 +419,7 @@ static func block_material(t: int, piece: float) -> ShaderMaterial:
 	for c: Color in palette(t):
 		c = c.srgb_to_linear()
 		pv.append(Vector3(c.r, c.g, c.b))
-	return shader_mat("block_" + (SHADERS[t] if t < More.FIRST or More.made(t) else "toybox"), {"piece": piece, "pals": pv})
+	return shader_mat("block_" + SHADERS[t], {"piece": piece, "pals": pv})
 
 
 static func chunk_mesh(t: int) -> Mesh:

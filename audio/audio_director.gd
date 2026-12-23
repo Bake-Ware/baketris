@@ -160,10 +160,7 @@ func use_theme(t: int, gently := false) -> void:
 
 
 static func sfx_path(t: int, n: String) -> String:
-	var p := "res://assets/sfx/t%d_%s.wav" % [t, n]
-	if t >= More.FIRST and not ResourceLoader.exists(p):   # (still to be made)
-		return "res://assets/sfx/t0_%s.wav" % n
-	return p
+	return "res://assets/sfx/t%d_%s.wav" % [t, n]
 
 
 ## A theme's sounds, read ahead of time: on a thread, and as a pressing job. Never ResourceLoader's own threaded loading: its jobs share the

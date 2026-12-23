@@ -232,7 +232,3 @@ static func col(k: String) -> Array:
 ## A theme's painted pictures (most have none).
 static func pictures(t: int) -> Array:
 	return OF[t - FIRST].get("tex", []) if t >= FIRST else []
-
-
-static func made(t: int) -> bool:
-	return ResourceLoader.exists("res://view/more/%s.gd" % OF[t - FIRST].file)
