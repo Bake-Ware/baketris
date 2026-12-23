@@ -1206,24 +1206,24 @@ style scribbles        # the back row: pencils on a desk, a ruler, a melodica, a
   part gtr2 chord kalimba x.x.xx.xx.x.xx.x pan=-0.35 reg=67 voice=two gate=0.9
   part lead harm toypiano gate=0.95 verb=0.1
 
-style pills        # (stand-in)
-  room 1.9 6000 220 0.02
-  verb 0.16
-  crash crash
-  drum kick909 x...x...x...x... -6 ducks kick
-  drum gated ....X.......X... -8 0.05 snare
-  drum hat ..x...x...x...x. -18 0.3 thin
-  drum hat x.x.x.x.x.x.x.x. -25 -0.3 thin
-  fill tomhi ..........x.x... -12 0.4
-  fill tomlo ..............xx -11 -0.4
-  part base bass synthbass r.rrr.rrr.rrr.ro gain=-3 oct=0 gate=0.8 duck=0.6
-  part base chord synthpad x-------x------- gain=-11 reg=58 gate=1 chorus=0.5 verb=0.3 duck=0.5
-  part base arp chip50 0.2.4.2.0.2.5.2. gain=-16 pan=0.4 reg=64 gate=0.6 lp=3800 delay=3,0.45,3 verb=0.2 duck=0.3
-  part base mel supersaw gain=-5 gate=0.95 verb=0.22 delay=6,0.3,2
-  part base mel fmbell gain=-17 pan=-0.3 oct=1 when=chorus verb=0.3
-  part bass2 bass fmbass ..rr.orr..rr.oaa,.rr.r.or.rr.rofr oct=0 gate=0.7 duck=0.5 hp=50
-  part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
-  part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
+style pills        # the dispensary's own band: glass vials, a lozenge of an organ, rubber stoppers, tablets shaken in the bottle
+  room 0.7 7500 280 0.01
+  swing 0.34
+  verb 0.1
+  drum kicksoft x.......x..x.... -10 kick
+  drum blister ....x.......x... -11 0.1 snare
+  drum tablets x.x.x.x.x.x.x.xx -19 0.4
+  drum tick ..x...x...x...x. -24 -0.4 thin
+  drum fizztab x............... -21 -0.25
+  fill blister ........x.x.xx.x -13 0.2
+  part base bass stopper r...d...r...f.a. gain=-3 oct=0 gate=0.6
+  part base chord capsule ..x...x...x..x.. gain=-8 pan=0.3 reg=62 gate=0.35 verb=0.08
+  part base arp vial 0.4.2.4.5.4.2.4. gain=-12 pan=-0.4 reg=67 gate=0.8 verb=0.14
+  part base mel vial+capsule gain=-4 pan=0.05 gate=0.9 verb=0.12
+  part base mel bottleblow gain=-9 pan=-0.25 when=chorus gate=0.9 verb=0.2
+  part bass2 bass clarinet r.f.o.f.r.d.f.a.,r.r.f.o.r.f.t.a. oct=1 gate=0.45 hp=70 verb=0.06
+  part gtr2 chord pizz x.xx..x.x.xx.x.x pan=-0.35 reg=66 voice=two gate=0.5 verb=0.12
+  part lead harm bottleblow gate=0.9 verb=0.22
 
 style terra        # (stand-in)
   room 1.9 6000 220 0.02
@@ -1605,43 +1605,45 @@ style traffic        # (stand-in)
   part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
   part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
 
-style snakes        # (stand-in)
-  room 1.9 6000 220 0.02
-  verb 0.16
-  crash crash
-  drum kick909 x...x...x...x... -6 ducks kick
-  drum gated ....X.......X... -8 0.05 snare
-  drum hat ..x...x...x...x. -18 0.3 thin
-  drum hat x.x.x.x.x.x.x.x. -25 -0.3 thin
-  fill tomhi ..........x.x... -12 0.4
-  fill tomlo ..............xx -11 -0.4
-  part base bass synthbass r.rrr.rrr.rrr.ro gain=-3 oct=0 gate=0.8 duck=0.6
-  part base chord synthpad x-------x------- gain=-11 reg=58 gate=1 chorus=0.5 verb=0.3 duck=0.5
-  part base arp chip50 0.2.4.2.0.2.5.2. gain=-16 pan=0.4 reg=64 gate=0.6 lp=3800 delay=3,0.45,3 verb=0.2 duck=0.3
-  part base mel supersaw gain=-5 gate=0.95 verb=0.22 delay=6,0.3,2
-  part base mel fmbell gain=-17 pan=-0.3 oct=1 when=chorus verb=0.3
-  part bass2 bass fmbass ..rr.orr..rr.oaa,.rr.r.or.rr.rofr oct=0 gate=0.7 duck=0.5 hp=50
-  part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
-  part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
+style snakes        # a courtyard: the charmer's reed over its own drone, hammered strings, tabla, finger cymbals, something in the basket
+  room 1.3 5600 210 0.014
+  verb 0.15
+  crash hiss
+  drum tablage x..x....x.x..... -7 -0.1 kick
+  drum tablana ..x.x.x...x.x.xx -13 0.25 thin snare
+  drum zills ....x.......x... -21 0.45
+  drum basketlid ......x.......x. -18 -0.45
+  fill tablana ........x.xxxxxx -13 0.1
+  fill hiss ............x... -18 -0.3
+  part base drone jivala x...x...x...x... gain=-13 pan=-0.35 oct=1 gate=1 verb=0.12
+  part base bass upright r-..r.f.r-..o.a. gain=-4 pan=-0.05 gate=0.85 verb=0.05
+  part base arp santoor 0.2.4.5.6.5.4.2. gain=-8 pan=0.35 reg=58 gate=1 verb=0.2
+  part base mel pungi gain=-4 gate=0.97 grace verb=0.2
+  part base mel sarangi gain=-8 pan=0.2 oct=-1 when=chorus gate=0.97 verb=0.25
+  part bass2 bass santoor r.rf.ro.r.rf.oa.,r.r.f.rrf.r.o.aa gate=0.8 hp=48 verb=0.1
+  part gtr2 arp santoor 4444555566665555,7777666655554444 pan=-0.4 reg=62 gate=0.7 verb=0.18
+  part lead harm sarangi gate=0.95 verb=0.25
 
-style pipes        # (stand-in)
-  room 1.9 6000 220 0.02
+style pipes        # the boiler room: pipes knocked and pipes blown, something thick for a bass, valves, steam
+  room 1.5 5400 180 0.016
+  swing 0.12
   verb 0.16
-  crash crash
-  drum kick909 x...x...x...x... -6 ducks kick
-  drum gated ....X.......X... -8 0.05 snare
-  drum hat ..x...x...x...x. -18 0.3 thin
-  drum hat x.x.x.x.x.x.x.x. -25 -0.3 thin
-  fill tomhi ..........x.x... -12 0.4
-  fill tomlo ..............xx -11 -0.4
-  part base bass synthbass r.rrr.rrr.rrr.ro gain=-3 oct=0 gate=0.8 duck=0.6
-  part base chord synthpad x-------x------- gain=-11 reg=58 gate=1 chorus=0.5 verb=0.3 duck=0.5
-  part base arp chip50 0.2.4.2.0.2.5.2. gain=-16 pan=0.4 reg=64 gate=0.6 lp=3800 delay=3,0.45,3 verb=0.2 duck=0.3
-  part base mel supersaw gain=-5 gate=0.95 verb=0.22 delay=6,0.3,2
-  part base mel fmbell gain=-17 pan=-0.3 oct=1 when=chorus verb=0.3
-  part bass2 bass fmbass ..rr.orr..rr.oaa,.rr.r.or.rr.rofr oct=0 gate=0.7 duck=0.5 hp=50
-  part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
-  part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
+  crash steamjet
+  drum drainkick x.....x.x....... -7 ducks kick
+  drum pipeclang ....x.......x..x -13 0.12 snare
+  drum tock x.x.x.x.x.x.x.x. -21 -0.3 thin
+  drum pipedrip ..x..x.......x.. -18 0.5
+  drum valvewheel ........x....... -18 -0.5
+  drum steamjet ..............x. -20 0.3
+  fill pipeclang ........x..x..x. -15 -0.35
+  part base bass sludge r..r..o.r..f..a. gain=-3 gate=0.8 duck=0.3
+  part base arp pipeknock 0.2.4.0.5.4.2.4. gain=-8 pan=0.35 reg=57 gate=0.9 verb=0.2
+  part base chord blowpipe ....x-......x-.. gain=-6 pan=-0.35 reg=55 voice=spread gate=0.6 verb=0.25
+  part base mel blowpipe gain=-4 pan=-0.05 gate=0.93 verb=0.22
+  part base mel boilerwh gain=-10 pan=0.25 oct=0 when=chorus gate=0.93 verb=0.3
+  part bass2 bass pipeknock+sludge r.rr.o.f.rr.o.a.,r.r.f.rr.o.f.oaa gate=0.6 hp=48 verb=0.08
+  part gtr2 arp pipeknock 0.40.52.40.60.5.,4.24.05.42.45.2. pan=-0.4 reg=62 gate=0.5 delay=3,0.35,2 delay_lp=3000 verb=0.15
+  part lead harm boilerwh gate=0.92 verb=0.3
 
 style mayan        # (stand-in)
   room 1.9 6000 220 0.02
@@ -1681,43 +1683,50 @@ style beer        # (stand-in)
   part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
   part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
 
-style mutation        # (stand-in)
-  room 1.9 6000 220 0.02
-  verb 0.16
-  crash crash
-  drum kick909 x...x...x...x... -6 ducks kick
-  drum gated ....X.......X... -8 0.05 snare
-  drum hat ..x...x...x...x. -18 0.3 thin
-  drum hat x.x.x.x.x.x.x.x. -25 -0.3 thin
-  fill tomhi ..........x.x... -12 0.4
-  fill tomlo ..............xx -11 -0.4
-  part base bass synthbass r.rrr.rrr.rrr.ro gain=-3 oct=0 gate=0.8 duck=0.6
-  part base chord synthpad x-------x------- gain=-11 reg=58 gate=1 chorus=0.5 verb=0.3 duck=0.5
-  part base arp chip50 0.2.4.2.0.2.5.2. gain=-16 pan=0.4 reg=64 gate=0.6 lp=3800 delay=3,0.45,3 verb=0.2 duck=0.3
-  part base mel supersaw gain=-5 gate=0.95 verb=0.22 delay=6,0.3,2
-  part base mel fmbell gain=-17 pan=-0.3 oct=1 when=chorus verb=0.3
-  part bass2 bass fmbass ..rr.orr..rr.oaa,.rr.r.or.rr.rofr oct=0 gate=0.7 duck=0.5 hp=50
-  part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
-  part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
+style mutation        # great wooden slabs and slats beaten, metal that beats against itself, men chanting, women above them, a bass like a muscle
+  room 3.4 4800 120 0.028
+  verb 0.24
+  drive 1.5
+  crash irongong
+  drum greatwood x..x..x...x..x.. -6 -0.08 firm kick p68=x..x.x.x..x.
+  drum greatwoodhi ..x..x.x.x..x.xx -11 0.35 thin p68=..x.x.xx.x.x
+  drum woodcrack ....x.......x... -11 0.05 firm snare
+  drum slat x.xxx.xxx.xxx.xx -20 -0.45 thin
+  drum piston ........x....... -18 0.5
+  fill greatwood ........x.xxx.xx -7 0.2
+  fill irongong x............... -17 -0.1
+  part base bass slab r..r..r...f..r.. gain=0 gate=0.95 verb=0.08 p68=r..r.fr..r.f
+  part base chord flesh x--------------- gain=-8 pan=-0.2 reg=46 voice=power gate=1 verb=0.12
+  part base chord chanthit x.....x.....x... gain=-4 pan=0.15 reg=52 voice=power gate=0.6 verb=0.35 p68=x.....x..x..
+  part base arp gamelan 0.2.5.4.2.5.4.6. gain=-10 pan=0.42 reg=62 gate=1 verb=0.22
+  part base mel gamelan gain=-3 pan=0.08 gate=1 verb=0.22
+  part base mel chant gain=-5 pan=-0.08 oct=-1 gate=0.96 verb=0.32
+  part base mel highchant gain=-6 pan=-0.2 when=chorus gate=0.97 verb=0.45
+  part bass2 bass tendon r.rr.fr.r.rr.o.a,r.rr.fr.o.rrf.aa gate=0.55 hp=44 verb=0.05 duck=0.3
+  part gtr2 arp gamelan 4.5.4.6.5.4.5.7.,5.4.6.5.7.5.4.5. pan=-0.45 reg=60 gate=0.8 verb=0.2
+  part gtr2 arp sinew .6.4.5.4.7.5.4.6,.4.7.4.5.4.6.5.4 pan=0.45 reg=60 gate=0.8 verb=0.2
+  part lead harm highchant gate=0.97 grid=2 verb=0.45
 
-style digger        # (stand-in)
-  room 1.9 6000 220 0.02
-  verb 0.16
+style digger        # the building site: a diesel for a bass, a slide horn for an arm, a twanging guitar, a beeper that reverses in time
+  room 0.6 5600 200 0.008
+  swing 0.22
+  verb 0.08
   crash crash
-  drum kick909 x...x...x...x... -6 ducks kick
-  drum gated ....X.......X... -8 0.05 snare
-  drum hat ..x...x...x...x. -18 0.3 thin
-  drum hat x.x.x.x.x.x.x.x. -25 -0.3 thin
-  fill tomhi ..........x.x... -12 0.4
-  fill tomlo ..............xx -11 -0.4
-  part base bass synthbass r.rrr.rrr.rrr.ro gain=-3 oct=0 gate=0.8 duck=0.6
-  part base chord synthpad x-------x------- gain=-11 reg=58 gate=1 chorus=0.5 verb=0.3 duck=0.5
-  part base arp chip50 0.2.4.2.0.2.5.2. gain=-16 pan=0.4 reg=64 gate=0.6 lp=3800 delay=3,0.45,3 verb=0.2 duck=0.3
-  part base mel supersaw gain=-5 gate=0.95 verb=0.22 delay=6,0.3,2
-  part base mel fmbell gain=-17 pan=-0.3 oct=1 when=chorus verb=0.3
-  part bass2 bass fmbass ..rr.orr..rr.oaa,.rr.r.or.rr.rofr oct=0 gate=0.7 duck=0.5 hp=50
-  part gtr2 chord pluckpad ..x..x.x..x..xx. reg=67 gate=0.5 chorus=0.8 verb=0.25 delay=3,0.35,2
-  part lead harm moog gate=0.96 verb=0.25 delay=4,0.35,3
+  drum loadthud x.......x.x..... -6 ducks kick
+  drum bucketclang ....x.......x... -12 0.08 snare
+  drum gravel ..x...x...x...x. -17 0.4
+  drum airbrake ..............x. -20 -0.45
+  drum hat x.x.x.x.x.x.x.x. -24 -0.25 thin
+  fill bucketclang ........x.x.x..x -14 0.25
+  part base bass diesel r.r.r.r.r.r.f.a. gain=-3 gate=0.85 duck=0.35
+  part base chord guitar_mute x..x..x.x..x..x. gain=-7 pan=-0.4 reg=45 voice=power twang=3
+  part base chord guitar_ring ....x.......x... gain=-6 pan=0.4 reg=57 twang=2.5 gate=0.5 verb=0.1
+  part base arp revbeep 0---....0---.... gain=-15 pan=0.55 reg=82 gate=0.95 verb=0.06 p68=0--...0--... slow=0-..0-..0-..0-..
+  part base mel armhorn gain=-4 gate=0.93 verb=0.12
+  part base mel hydraul gain=-9 pan=0.25 oct=0 when=chorus gate=0.95 verb=0.15
+  part bass2 bass pickbass r.rr.r.fr.rr.o.a,r.rr.f.or.f.r.aa gate=0.6 hp=52 drive=2
+  part gtr2 chord guitar_ring x..x..x...x.x.x. pan=0.35 reg=60 voice=two twang=4 gate=0.6 verb=0.1
+  part lead harm harmonica gate=0.92 verb=0.18
 
 style xray        # (stand-in)
   room 1.9 6000 220 0.02
