@@ -318,13 +318,14 @@ Everything is synthesised here; nothing is taken from any game.
 
 ### The songs
 
-Three, each in all sixty-five styles (the MUSIC step and the SONG setting: the three, your own, CYCLE, OFF):
+Four, each in all sixty-five styles (the MUSIC step and the SONG setting: the four, your own, CYCLE, OFF):
 
 | Song | | Key, metre, tempo | Form (one loop) |
 |---|---|---|---|
 | KOROBEINIKI | Russian folk song, 19th century (words: N. Nekrasov, 1861); public domain | A minor, 4/4, 138 | 8 bars, twice: 28 s |
 | VICTORY LAP | an original composition written for this game (2026) | D major, 6/8, dotted crotchet 64 | verse 8 bars, chorus 8, chorus again higher 8: 45 s |
 | UNDERTOW | an original composition written for this game (2026) | D minor, 4/4, 72 | verse 8 bars, chorus 8: 53 s |
+| TAKE TWO | an original composition written for this game (2026), for its PILLS | F major, 4/4, 132 | verse 16 bars, chorus 16: 58 s |
 
 VICTORY LAP is a slow stadium anthem: a verse on keys that climbs, then a big plain chorus in long notes, its harmony
 line (the OVERDRIVE layer) the stacked guitars. UNDERTOW is slow and heavy: drowsy verses on a wobbling clean guitar over

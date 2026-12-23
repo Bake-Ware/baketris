@@ -1,4 +1,4 @@
-"""The songs: KOROBEINIKI (public domain), and since 1.5 two written for the game; melodies written out here by hand as (midi, length) with
+"""The songs: KOROBEINIKI (public domain), and since 1.5 those written for the game; melodies written out here by hand as (midi, length) with
 the length in eighths (the unit of bar8), and the harmony of every bar.
 
 A bar's harmony is one or two (chord, scale, low) split evenly over it: pitch classes, the
@@ -17,6 +17,7 @@ D_MAJ, D_MIN, D_HARM = {D, E, Fs, G, A, B, Cs}, {D, E, F, G, A, As, C}, {D, E, F
 AM, EM, DM, CM, GM, FM = (A, C, E), (E, Gs, B), (D, F, A), (C, E, G), (G, B, D), (F, A, C)
 EMIN, BMAJ, DMJ, D7, BM, AMAJ, GMAJ, FSMAJ, G7 = (E, G, B), (B, Ds, Fs), (D, Fs, A), (D, Fs, A), (B, D, Fs), (A, Cs, E), (G, B, D), (Fs, As, Cs), (G, B, D)
 BB, GMIN, EMAJ = (As, D, F), (G, As, D), (E, Gs, B)
+F_MAJ, G_HARM, F_HARM, BBMIN = {F, G, A, As, C, D, E}, {G, A, As, C, D, Ds, Fs}, {F, G, A, As, C, Cs, E}, (As, Cs, F)
 
 
 def one(chord, scale, low=None):
@@ -130,6 +131,34 @@ SONGS = [
         + [one(BB, D_MIN), one(FM, D_MIN), one(CM, D_MIN), one((D, F, A), D_MIN), one(BB, D_MIN), one(FM, D_MIN), one(EMAJ, A_HARM), one(AMAJ, D_HARM)],
         passes=1, kicks=[0, 3], snares=[4], rings=[0, 4], chug=[1] * 8,
         sections=[0] * 8 + [1] * 8, dyn=[0.7] * 8 + [1.0] * 8, verse="wobble",
+        about="written for the game, 2026"),
+    # Written for the game (2.1), for PILLS. Quick and jaunty: a verse built on two taps of one note (take two) and a hop up the
+    # chord that answers them, with a sour chord where the medicine is; a chorus that swings out wide over the changes and ends on the two taps.
+    Song("take_two", "TAKE TWO", 132, 8, [
+        # verse
+        (72, 2), (72, 2), (0, 1), (69, 1), (72, 1), (74, 1), (77, 2), (74, 1), (69, 1), (74, 2), (0, 2),
+        (70, 2), (70, 2), (0, 1), (67, 1), (70, 1), (74, 1), (76, 2), (72, 1), (67, 1), (70, 2), (0, 2),
+        (69, 2), (69, 2), (0, 1), (72, 1), (77, 1), (79, 1), (81, 3), (78, 1), (74, 2), (72, 2),
+        (70, 1), (74, 1), (79, 2), (76, 1), (77, 1), (76, 1), (72, 1), (77, 3), (0, 1), (69, 1), (70, 1), (71, 2),
+        # again, and higher
+        (72, 2), (72, 2), (0, 1), (69, 1), (72, 1), (77, 1), (81, 2), (77, 1), (74, 1), (69, 2), (0, 2),
+        (70, 2), (70, 2), (0, 1), (74, 1), (79, 1), (81, 1), (82, 3), (77, 1), (73, 2), (70, 2),
+        (81, 2), (72, 1), (77, 1), (81, 2), (79, 2), (78, 2), (69, 1), (74, 1), (78, 2), (81, 2),
+        (79, 1), (77, 1), (74, 1), (71, 1), (72, 1), (74, 1), (76, 2), (77, 2), (0, 2), (72, 1), (69, 1), (70, 1), (72, 1),
+        # chorus
+        (74, 3), (77, 1), (82, 2), (81, 2), (79, 1), (77, 1), (72, 4), (0, 2),
+        (72, 3), (76, 1), (81, 2), (79, 2), (77, 1), (76, 1), (69, 4), (0, 2),
+        (74, 3), (77, 1), (82, 2), (84, 2), (81, 2), (77, 1), (72, 1), (77, 2), (0, 2),
+        (79, 3), (77, 1), (74, 2), (71, 2), (72, 2), (76, 2), (79, 2), (76, 1), (77, 1),
+        (74, 3), (77, 1), (82, 2), (81, 2), (79, 1), (77, 1), (72, 4), (0, 2),
+        (73, 3), (76, 1), (81, 2), (79, 2), (77, 1), (76, 1), (74, 4), (0, 2),
+        (82, 2), (79, 1), (74, 1), (82, 2), (81, 1), (79, 1), (81, 2), (77, 1), (72, 1), (78, 2), (81, 2),
+        (79, 1), (77, 1), (74, 1), (70, 1), (67, 1), (72, 1), (76, 2), (77, 2), (77, 2), (0, 1), (69, 1), (70, 1), (71, 1)],
+        [one(FM, F_MAJ), one(DM, F_MAJ), one(GMIN, F_MAJ), one(CM, F_MAJ), one(FM, F_MAJ), one(DMJ, G_HARM), two(GMIN, CM, F_MAJ), one(FM, F_MAJ),
+         one(FM, F_MAJ), one(DM, F_MAJ), one(GMIN, F_MAJ), one(BBMIN, F_HARM), one(FM, F_MAJ), one(DMJ, G_HARM), two(GMAJ, CM, C_MAJ, F_MAJ), two(FM, CM, F_MAJ)]
+        + [one(BB, F_MAJ), one(FM, F_MAJ), one(CM, F_MAJ), one(FM, F_MAJ), one(BB, F_MAJ), one(FM, F_MAJ), one(GMAJ, C_MAJ), one(CM, F_MAJ),
+           one(BB, F_MAJ), one(FM, F_MAJ), one(AMAJ, D_HARM), one(DM, F_MAJ), one(GMIN, F_MAJ), two(FM, DMJ, F_MAJ, G_HARM), two(GMIN, CM, F_MAJ), two(FM, CM, F_MAJ)],
+        passes=1, sections=[0] * 16 + [1] * 16, dyn=[0.85] * 16 + [1.0] * 16, verse="keys",
         about="written for the game, 2026"),
 ]
 # KOROBEINIKI keeps the roots its riff always had (an octave here or there)
