@@ -105,7 +105,7 @@ const OF := [
 	},
 	# -- 78 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "JUKEBOX", "file": "juke", "join": P, "group": 3, "clear": "glass", "plate": Plates.BULBS,
+		"name": "JUKEBOX", "file": "juke", "join": P, "group": 3, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.05, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.3}, "plate": Plates.BULBS,
 		"pal": ["ec3c78", "2f8ce0", "f8c030", "1cc0b0", "a050d8", "90c830", "f0502c"],
 		"ui": {"text": "fff8ec", "dim": "e0b8c0", "accent": "ffd84a", "hot": "ff4a5a", "rad": 26, "panel": "380c1ce0", "line": "f0c8d0"},
 		"fx": {"grav": 24.0, "size": 0.2, "emis": 0.3, "metal": 0.6, "spark": "ffe8a0", "sgrav": 10.0, "spower": 2.0},
