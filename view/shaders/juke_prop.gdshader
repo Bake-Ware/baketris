@@ -30,7 +30,9 @@ void fragment() {
 		float w = 0.40 - 0.07 * smoothstep(0.0, 1.0, p.y), q = p.x / w;
 		ov(c, a, (kind == 1 ? vec3(0.93, 0.94, 0.97) : vec3(0.13, 0.10, 0.11) + 0.12 * vnoise(p * 30.0)) * (1.0 - 0.45 * q * q), bx(p - vec2(0.0, 0.55), vec2(w, 0.52), 0.10), px, 1.0);
 		c += vec3(0.9) * smoothstep(0.10, 0.0, abs(q + 0.62)) * step(abs(p.y - 0.55), 0.42) * 0.5;
-		ov(c, a, chr(q * 0.8 + 0.1) * (0.8 + 0.2 * p.y), max(bx(p - vec2(0.0, 1.20), vec2(0.36 - 0.35 * max(p.y - 1.2, 0.0), 0.24), 0.14), -9.0), px, 1.0);
+		float cap = max(length((p - vec2(0.0, 1.06)) * vec2(1.0, 1.15)) - 0.36, 1.06 - p.y);                 // a round cap with holes
+		ov(c, a, mix(vec3(0.92, 0.95, 1.0), vec3(0.20, 0.26, 0.36), smoothstep(-0.25, 0.36, p.x + 0.35 * (1.2 - p.y))), min(cap, bx(p - vec2(0.0, 1.06), vec2(0.38, 0.055), 0.03)), px, 1.0);
+		ov(c, a, vec3(0.04), min(length(p - vec2(0.0, 1.30)), min(length(p - vec2(-0.14, 1.24)), length(p - vec2(0.14, 1.24)))) - 0.032, px, 1.0);
 		vec3 ink = kind == 1 ? vec3(0.05) : vec3(0.98);
 		float ey = length(vec2(abs(p.x) - 0.14, p.y - 0.70)) - 0.055; float bl = step(0.96, fract(clock * 0.31 + float(kind) * 0.4)); if (bl > 0.5) ey = max(abs(p.y - 0.70) - 0.012, abs(abs(p.x) - 0.14) - 0.05);
 		ov(c, a, ink, ey, px, 1.0); ov(c, a, ink, max(abs(p.y - 0.50 - 2.2 * p.x * p.x) - 0.018, abs(p.x) - 0.13), px, 1.0);

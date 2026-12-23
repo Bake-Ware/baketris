@@ -112,35 +112,35 @@ const OF := [
 	},
 	# -- 79 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "STREET ART", "file": "street", "join": F, "group": 1, "clear": "melt", "plate": Plates.CHALK,
+		"name": "STREET ART", "file": "street", "join": F, "group": 1, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.10, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.2}, "plate": Plates.CHALK,
 		"pal": ["ff3a88", "2a9cff", "ffc81e", "14d8b4", "a44cff", "94e428", "ff5c22"],
 		"ui": {"text": "ffffff", "dim": "b0b0bc", "accent": "ffe030", "hot": "ff3a5a", "rad": 2, "panel": "101014dc", "line": "58d8ff"},
 		"fx": {"grav": 12.0, "size": 0.2, "emis": 0.5, "metal": 0.0, "spark": "ffffff", "sgrav": 2.0, "spower": 1.4},
 	},
 	# -- 80 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "LIBRARY", "file": "library", "join": P, "group": 1, "clear": "tear", "plate": Plates.STAMPED,
+		"name": "LIBRARY", "file": "library", "join": P, "group": 1, "clear": {"how": 10, "cut": "strips", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.45, 0.0), "in": "ffffff", "dust": 0.3, "extra": 0.3}, "plate": Plates.STAMPED,
 		"pal": ["b83a58", "34689c", "d09a30", "2c8874", "74509c", "749434", "c4501f"],
 		"ui": {"text": "fff0d4", "dim": "c0a078", "accent": "f0c868", "hot": "ff6a3a", "rad": 4, "panel": "1c100adc", "line": "a87838"},
 		"fx": {"grav": 9.0, "size": 0.26, "emis": 0.06, "metal": 0.0, "spark": "ffe0a0", "sgrav": -1.0, "spower": 0.8},
 	},
 	# -- 81 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "CAMPFIRE", "file": "camp", "join": P, "group": 6, "clear": "burn", "plate": Plates.STAMPED,
+		"name": "CAMPFIRE", "file": "camp", "join": P, "group": 6, "clear": {"how": 10, "cut": "lumps", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.15, 0.0), "in": "ff9a40", "dust": 0.0, "extra": 0.9}, "plate": Plates.STAMPED,
 		"pal": ["d84c6c", "3f86b8", "ecb038", "34a08c", "8464ac", "88a43c", "e86428"],
 		"ui": {"text": "fff0d8", "dim": "b8a088", "accent": "ffb84a", "hot": "ff5a1e", "rad": 8, "panel": "120e14d8", "line": "8a5a30"},
 		"fx": {"grav": 18.0, "size": 0.2, "emis": 0.6, "metal": 0.0, "spark": "ffa040", "sgrav": -8.0, "spower": 2.4},
 	},
 	# -- 82 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "SNOW GLOBE", "file": "globe", "join": P, "group": 8, "clear": "ice", "plate": Plates.GLASS,
+		"name": "SNOW GLOBE", "file": "globe", "join": P, "group": 8, "clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.60, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.4}, "plate": Plates.GLASS,
 		"pal": ["e0567e", "4a8ccc", "ecb84c", "38b09c", "9068c0", "90b44c", "e46c40"],
 		"ui": {"text": "f8fcff", "dim": "b0c4dc", "accent": "ffe09a", "hot": "ff6a6a", "rad": 30, "panel": "14243cdc", "line": "b8d4ec"},
 		"fx": {"grav": 3.0, "size": 0.16, "emis": 0.8, "metal": 0.4, "spark": "ffffff", "sgrav": 1.0, "spower": 1.8},
 	},
 	# -- 83 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "ANCIENT EGYPT", "file": "egypt", "join": P, "group": 3, "clear": "stone", "plate": Plates.STONE,
+		"name": "ANCIENT EGYPT", "file": "egypt", "join": P, "group": 3, "clear": {"how": 10, "cut": "shards", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.15, 0.0), "in": "d8a058", "dust": 0.8, "extra": 0.6}, "plate": Plates.STONE,
 		"pal": ["cc4860", "2a6cb8", "e8b030", "1c9c90", "7c50a4", "84a038", "dc5a24"],
 		"ui": {"text": "fff0cc", "dim": "c8a470", "accent": "ffd050", "hot": "ff6a2a", "rad": 2, "panel": "1c1008dc", "line": "c89a3c"},
 		"fx": {"grav": 26.0, "size": 0.24, "emis": 0.1, "metal": 0.2, "spark": "ffd878", "sgrav": 3.0, "spower": 1.8},
