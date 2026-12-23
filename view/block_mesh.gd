@@ -348,13 +348,19 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := 
 	return _done(st)
 
 
-## A mesh's points and all that goes with them. A box, a ball or their like gives its own, what finish() made has them with it. Read back
-## through the renderer they were now and then not there when a theme was put together on a worker thread (Godot's headless renderer loses
-## a mesh when two threads make one at a time), and the theme was left half made.
+## A mesh's points and all that goes with them: what finish() made has them with it. The engine reads a box's, a ball's and their like's back through
+## the renderer; the headless one (the tests') now and then loses a mesh when two threads make one at a time, and the theme was left half made:
+## then a fresh copy is asked.
 static func points(m: Mesh) -> Array:
-	if m is PrimitiveMesh:
-		return (m as PrimitiveMesh).get_mesh_arrays()
-	return m.get_meta("points") if m.has_meta("points") else m.surface_get_arrays(0)
+	if m.has_meta("points"):
+		return m.get_meta("points")
+	var arr := m.surface_get_arrays(0)
+	for k in 20:
+		if arr.size() == Mesh.ARRAY_MAX and arr[Mesh.ARRAY_VERTEX] != null:
+			break
+		m = m.duplicate()
+		arr = m.surface_get_arrays(0)
+	return arr
 
 
 ## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader. It is
