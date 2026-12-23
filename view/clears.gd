@@ -60,7 +60,7 @@ static func mesh(t: int, own: Mesh) -> Mesh:
 		return own
 	lock.lock()
 	if not cuts.has(cut):
-		cuts[cut] = BlockMesh.fracture(0.485, _seeds(cut))
+		cuts[cut] = BlockMesh.balls(0.22, _seeds(cut)) if cut == "balls" else BlockMesh.fracture(0.485, _seeds(cut))
 		(cuts[cut] as Mesh).get_rid()
 	var m: Mesh = cuts[cut]
 	lock.unlock()
@@ -81,6 +81,14 @@ static func _seeds(cut: String) -> PackedVector3Array:
 				for y in n:
 					for z in (n if n < 4 else 2):          # (four across, but only two deep: nobody sees the rest)
 						p.append(Vector3((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5, (z + 0.5) / (n if n < 4 else 2) - 0.5) + Vector3(x * 0.0001, y * 0.0002, z * 0.0003))
+		"balls":                                           # (nine in front, eight between them behind)
+			for x in 3:
+				for y in 3:
+					p.append(Vector3((x - 1) * 0.30 + (r.randf() - 0.5) * 0.10, (y - 1) * 0.30 + (r.randf() - 0.5) * 0.10, 0.16 + r.randf() * 0.10))
+			for x in 2:
+				for y in 2:
+					p.append(Vector3((x - 0.5) * 0.34, (y - 0.5) * 0.34, 0.27))
+					p.append(Vector3((x - 0.5) * 0.50, (y - 0.5) * 0.50, -0.18))
 		"halves":
 			p = PackedVector3Array([Vector3(-0.2, 0.11, 0.0), Vector3(0.2, -0.11, 0.0)])
 		"strips":

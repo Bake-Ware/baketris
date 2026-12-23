@@ -1917,6 +1917,8 @@ func _on_locked(i: Dictionary) -> void:
 	var at := Vector3(0, mid, 0)
 	World.clear = minf(1.0, World.clear + 0.25 * cleared)
 	World.clear_t = 0.0
+	World.clear_y = mid
+	World.clear_n = cleared if table_draw == null else 0
 	if big:
 		# everything holds its breath, the rows white hot; and then
 		boom_in = BREATH
@@ -2095,6 +2097,8 @@ func _on_landing_row(i: Dictionary) -> void:
 	_boom(Vector3(0, r + 0.5, 0), 0.5 + 0.12 * minf(i.n, 6), Color(fx_now.spark), false)
 	World.clear = minf(1.0, World.clear + 0.2)
 	World.clear_t = 0.0
+	World.clear_y = r + 0.5
+	World.clear_n = 1
 
 
 ## A block hit the glass.

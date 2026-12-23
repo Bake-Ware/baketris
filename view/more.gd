@@ -13,7 +13,8 @@ const FIRST := 65
 const OF := [
 	# -- 65 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "PILLS", "file": "pills", "join": P, "group": 7, "clear": "pop", "plate": Plates.SOFT,
+		"name": "PILLS", "file": "pills", "join": P, "group": 7,
+		"clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.95, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.35}, "plate": Plates.SOFT,
 		"pal": ["f0407c", "2f86e8", "ffc21a", "14b894", "9a54e0", "7cc420", "ff5a24"],
 		"ui": {"text": "f4fffb", "dim": "a8d0c8", "accent": "5affc8", "hot": "ff4a6a", "rad": 22, "panel": "0c2c30e0", "line": "7fe0d0"},
 		"fx": {"grav": 10.0, "size": 0.16, "emis": 0.5, "metal": 0.0, "spark": "e8fffa", "sgrav": -9.0, "spower": 1.4},
@@ -160,14 +161,15 @@ const OF := [
 	},
 	# -- 86 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "SNAKES", "file": "snakes", "join": P, "group": 6, "clear": "drift", "plate": Plates.STONE,
+		"name": "SNAKES", "file": "snakes", "join": P, "group": 6, "clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.95, 0.0), "in": "ffffff", "dust": 0.4, "extra": 0.35}, "plate": Plates.STONE,
 		"pal": ["e04474", "2c86cc", "f0b628", "1cac8c", "8c54c8", "84b42c", "ec5c24"],
 		"ui": {"text": "fff2d8", "dim": "d0b080", "accent": "ffcc58", "hot": "ff5a2a", "rad": 14, "panel": "2a160cdc", "line": "c88a44"},
 		"fx": {"grav": 22.0, "size": 0.2, "emis": 0.1, "metal": 0.1, "spark": "ffd890", "sgrav": 8.0, "spower": 1.2},
 	},
 	# -- 87 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "PIPES", "file": "pipes", "join": P, "group": 0, "clear": "own", "plate": Plates.STAMPED,
+		"name": "PIPES", "file": "pipes", "join": P, "group": 0,
+		"clear": {"how": 10, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "60ff40", "dust": 0.0, "extra": 0.5}, "plate": Plates.STAMPED,
 		"pal": ["d8406c", "2f84cc", "e8b030", "20a88c", "8654bc", "88b030", "e05c24"],
 		"ui": {"text": "f0ffe8", "dim": "98b0a0", "accent": "7dff4a", "hot": "ff6a2a", "rad": 10, "panel": "0c1614dc", "line": "b0803c"},
 		"fx": {"grav": 20.0, "size": 0.18, "emis": 1.0, "metal": 0.0, "spark": "90ff50", "sgrav": 10.0, "spower": 2.0},
@@ -188,14 +190,14 @@ const OF := [
 	},
 	# -- 90 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "MUTATION", "file": "mutation", "join": F, "group": 6, "clear": "own", "plate": Plates.SCREEN,
+		"name": "MUTATION", "file": "mutation", "join": F, "group": 6, "clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.90, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.6}, "plate": Plates.SCREEN,
 		"pal": ["f03a62", "3a7ec8", "e8a834", "22b0a0", "8a58c0", "90a83c", "e85c20"],
 		"ui": {"text": "fff0ec", "dim": "b08890", "accent": "ff3a30", "hot": "ff2018", "rad": 0, "panel": "0a0610dc", "line": "c02028"},
 		"fx": {"grav": 22.0, "size": 0.26, "emis": 0.3, "metal": 0.1, "spark": "ff5040", "sgrav": 6.0, "spower": 2.2},
 	},
 	# -- 91 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "EXCAVATOR", "file": "digger", "join": F, "group": 0, "clear": "own", "plate": Plates.STAMPED,
+		"name": "EXCAVATOR", "file": "digger", "join": F, "group": 0, "clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "ffffff", "dust": 1.1, "extra": 0.5}, "plate": Plates.STAMPED,
 		"pal": ["c04864", "4a7ca8", "e8b440", "3c9484", "7c5c94", "8c9a3c", "cc5c28"],
 		"ui": {"text": "fff4dc", "dim": "c8b48c", "accent": "ffc81e", "hot": "ff5a1e", "rad": 4, "panel": "201a12dc", "line": "f0b81c"},
 		"fx": {"grav": 30.0, "size": 0.26, "emis": 0.03, "metal": 0.0, "spark": "d8b080", "sgrav": 12.0, "spower": 1.2},

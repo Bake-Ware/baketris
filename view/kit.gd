@@ -14,6 +14,12 @@ static func backdrop(root: Node3D, shader: String, p := {}, z := -34.0) -> MeshI
 	return mi
 
 
+## One of the few painted pictures (assets/tex): a browser has them in the theme's pack (More's "tex", tools/make_packs.gd).
+static func picture(name: String) -> Texture2D:
+	var p := "res://assets/tex/%s.webp" % name
+	return load(p) if ResourceLoader.exists(p) else null
+
+
 static func cyl(r0: float, r1: float, h: float, segs := 20) -> CylinderMesh:
 	var c := CylinderMesh.new()
 	c.top_radius = r0
