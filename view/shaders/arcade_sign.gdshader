@@ -56,7 +56,7 @@ void fragment() {
 	float on_ = bad * (1.0 - smoothstep(0.02, 0.1, boom_) * smoothstep(1.4 + sd * 0.1, 1.1 + sd * 0.1, boom_ + 0.25 * step(0.5, fract(clock * 13.0)))) * (0.88 + 0.14 * beat * (0.5 + 0.4 * heat));
 	const float W = 0.026;
 	vec2 core = smoothstep(vec2(W + px), vec2(W - px), d), glow = exp(-d * 9.0) * 0.55 + exp(-d * 3.0) * 0.18;
-	vec3 c = a * (glow.x + core.x * 0.9) + b * (glow.y + core.y * 0.9) + vec3(1.0) * (smoothstep(W * 0.75, 0.0, d.x) + smoothstep(W * 0.75, 0.0, d.y)) * 0.55;
+	vec3 c = lin(a) * (glow.x + core.x * 0.9) + lin(b) * (glow.y + core.y * 0.9) + vec3(1.0) * (smoothstep(W * 0.75, 0.0, d.x) + smoothstep(W * 0.75, 0.0, d.y)) * 0.55;
 	c *= on_;
 	float off = max(core.x, core.y);
 	c += off * 0.05;

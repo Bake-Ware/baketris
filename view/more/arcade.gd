@@ -123,6 +123,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 	for d: Array in [[0, "ff3a80", "ffb030", -21.6, 14.6, -9.5, 7.4], [2, "40b8ff", "ff50d0", -21.6, 20.4, -17.0, 6.6], [4, "ffd040", "ff4070", -21.6, 14.0, -23.0, 6.4],
 			[1, "30f0c0", "ff4060", 21.6, 15.0, -9.5, 7.2], [3, "ff60c0", "80ff60", 21.6, 20.6, -17.0, 6.8], [0, "60a0ff", "ff60a0", 21.6, 14.0, -24.0, 6.4]]:
 		var m := Kit.m("arcade_sign", {"what": d[0], "a": Color(d[1]), "b": Color(d[2]), "sd": float(signs.size())})
+		m.render_priority = -5                             # (under the plates and their text)
 		Themes._mesh(root, Themes._quad(Vector2(d[6], d[6])), m, Vector3(d[3], d[4], d[5]), Vector3(0, -signf(d[3]) * 0.95, 0))
 		signs.append(m)
 	var claw := _claw(root, Vector3(16.4, -2.4, -9.6), rng)
@@ -191,7 +192,9 @@ static func _claw(root: Node3D, at: Vector3, rng: RandomNumberGenerator) -> Dict
 	var steel := Themes._std(Color("c8c0d8"), 0.7, 0.25, Color("504860"), 0.7)
 	Kit.put(n, Kit.box(5.2, 4.2, 4.6), body, Vector3(0, 2.1, 0))
 	Kit.put(n, Kit.box(5.2, 1.6, 4.6), body, Vector3(0, 11.0, 0))
-	Kit.put(n, Themes._quad(Vector2(5.0, 1.4)), Kit.m("arcade_sign", {"what": 4, "a": Color("ffd040"), "b": Color("ff70c0"), "sd": 7.0}), Vector3(0, 11.0, 2.35))
+	var arrow := Kit.m("arcade_sign", {"what": 4, "a": Color("ffd040"), "b": Color("ff70c0"), "sd": 7.0})
+	arrow.render_priority = -5
+	Kit.put(n, Themes._quad(Vector2(5.0, 1.4)), arrow, Vector3(0, 11.0, 2.35))
 	for x: float in [-2.5, 2.5]:
 		for z: float in [-2.2, 2.2]:
 			Kit.put(n, Kit.box(0.2, 6.2, 0.2), steel, Vector3(x, 7.2, z))

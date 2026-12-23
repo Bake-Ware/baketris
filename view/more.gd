@@ -36,7 +36,8 @@ const OF := [
 	},
 	# -- 68 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "LAUNDROMAT", "file": "laundry", "join": P, "group": 3, "clear": "drift", "plate": Plates.SOFT,
+		"name": "LAUNDROMAT", "file": "laundry", "join": P, "group": 3, "plate": Plates.SOFT,
+		"clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.95, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.9},
 		"pal": ["ec5a8c", "3f8fe0", "f4c238", "2cbca4", "9468d0", "8cc440", "f06a34"],
 		"ui": {"text": "ffffff", "dim": "d4ecf0", "accent": "ffe25a", "hot": "ff5a6a", "rad": 24, "panel": "1c5468e0", "line": "bfeaf0"},
 		"fx": {"grav": 5.0, "size": 0.2, "emis": 0.1, "metal": 0.0, "spark": "ffffff", "sgrav": -4.0, "spower": 0.9},

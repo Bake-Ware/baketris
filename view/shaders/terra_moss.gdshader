@@ -45,13 +45,13 @@ void fragment() {
 	// dew
 	vec2 g = p * 2.6, gi = floor(g); float gh = ihash(gi + 40.0);
 	vec2 gf = g - gi - 0.5 - 0.5 * (vec2(fract(gh * 13.0), fract(gh * 37.0)) - 0.5);
-	lit += vec3(0.9, 1.0, 0.9) * smoothstep(0.10 + px, 0.03, length(gf)) * step(gh, 0.30) * fine * (0.5 + 0.5 * pow(0.5 + 0.5 * sin(clock * 1.7 + gh * 90.0), 4.0));
+	lit += vec3(0.9, 1.0, 0.9) * smoothstep(0.10 + px, 0.03, length(gf)) * step(gh, 0.30) * fine * (0.5 + 0.5 * pow(0.5001 + 0.5 * sin(clock * 1.7 + gh * 90.0), 4.0));
 	// when it lights itself: waves that run out from the well on the beat
-	float w = pow(0.5 + 0.5 * sin(length(wp.xy - vec2(0.0, 6.0)) * 0.55 - (clock * 2.6 + heat_t * 0.9)), 6.0);
+	float w = pow(0.5001 + 0.5 * sin(length(wp.xy - vec2(0.0, 6.0)) * 0.55 - (clock * 2.6 + heat_t * 0.9)), 6.0);
 	vec3 glow = mix(vec3(0.05, 0.95, 0.75), vec3(0.55, 1.0, 0.15), id) * (0.03 + 0.10 * felt + w * (0.55 * felt + 0.25 * (1.0 - dm)));
 	lit = mix(lit, c * vec3(0.05, 0.12, 0.17) + glow, drive * 0.92);
 	float far = smoothstep(-8.0, -26.0, wp.z);
-	lit = mix(lit, mix(mist, vec3(0.01, 0.10, 0.12), drive) * (0.7 + 0.03 * wp.y), far * 0.80);
+	lit = mix(lit, mix(lin(mist), vec3(0.01, 0.10, 0.12), drive) * (0.7 + 0.03 * wp.y), far * 0.80);
 	lit *= mix(0.45, 1.0, smoothstep(-4.5, 0.5, wp.y));
 	ALBEDO = shown(lit);
 }

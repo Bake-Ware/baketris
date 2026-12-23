@@ -80,11 +80,11 @@ void fragment() {
 		c = mix(c, vein * (0.45 + 0.65 * lam), clamp(net, 0.0, 1.0) * 0.85);
 		g = vein * (0.3 + net);
 	}
-	float w = pow(0.5 + 0.5 * sin(length(wp.xy - vec2(0.0, 6.0)) * 0.55 - (clock * 2.6 + heat_t * 0.9)), 5.0);
+	float w = pow(0.5001 + 0.5 * sin(length(wp.xy - vec2(0.0, 6.0)) * 0.55 - (clock * 2.6 + heat_t * 0.9)), 5.0);
 	vec3 night = c * vec3(0.05, 0.12, 0.17) + g * (0.12 + 1.15 * w) * (0.35 + 0.65 * smoothstep(0.35, 1.0, max(v, luv.x)));
 	c = mix(c, night, drive * 0.94);
 	float far = smoothstep(-8.0, -24.0, wp.z);
-	c = mix(c, mix(mist, vec3(0.01, 0.10, 0.12), drive), far * 0.80);
+	c = mix(c, mix(lin(mist), vec3(0.01, 0.10, 0.12), drive), far * 0.80);
 	c *= 1.0 + 0.06 * heat + 0.25 * blow;
 	ALBEDO = shown(c);
 }

@@ -31,11 +31,11 @@ void fragment() {
 	float sp = pow(clamp(dot(n, normalize(SUN + vec3(0.0, 0.0, 1.0))), 0.0, 1.0), 40.0);
 	if (what == 0) {
 		float r = fract(UV.y);
-		c = mix(col * 0.62, mix(col, vec3(1.0, 0.80, 0.42), 0.45), 0.5 + 0.5 * cos(r * 6.2832));
+		c = mix(lin(col) * 0.62, mix(lin(col), vec3(1.0, 0.80, 0.42), 0.45), 0.5 + 0.5 * cos(r * 6.2832));
 		c = mix(c, vec3(0.13, 0.04, 0.015), smoothstep(0.075, 0.035, abs(r - 0.20)) * 0.85 + smoothstep(0.05, 0.02, abs(r - 0.36)) * 0.6);
 		c *= 0.88 + 0.16 * sin(UV.x * 160.0) * smoothstep(0.1, 0.4, UV.x) + 0.10 * (vnoise(vec2(UV.x * 40.0, r * 5.0)) - 0.5);
 		c = c * (vec3(0.28, 0.32, 0.36) + vec3(1.05, 0.98, 0.84) * lam) + vec3(1.0, 1.0, 0.92) * sp * 0.75;
-		c += col * pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0) * 0.5;
+		c += lin(col) * pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0) * 0.5;
 	} else {
 		float bump = vnoise(vec2(UV.x * 26.0, UV.y * 13.0));
 		c = mix(vec3(0.50, 0.26, 0.10), vec3(0.95, 0.68, 0.34), smoothstep(0.35, 0.65, bump) * 0.35 + 0.45 * UV.x + 0.2);

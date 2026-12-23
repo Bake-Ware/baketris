@@ -32,13 +32,13 @@ void fragment() {
 		vec3 k2 = h < 0.3 ? vec3(1.0, 0.16, 0.50) : h < 0.55 ? vec3(0.10, 0.80, 0.85) : h < 0.8 ? vec3(1.0, 0.72, 0.10) : vec3(0.45, 0.95, 0.20);
 		c = mix(c, k2 * (0.20 + 0.10 * heat * 0.5 + 0.10 * beat), smoothstep(px, -px, d) * (1.0 - far));
 		// the machines' light lies on it
-		float row = exp(-pow((abs(wp.x) - 12.5) * 0.22, 2.0));
+		float row = exp(-pow(abs(abs(wp.x) - 12.5) * 0.22, 2.0));
 		float cell = wp.z / 4.9, ci = floor(cell);
 		vec3 sc = hue(ihash(vec2(ci, sign(wp.x) + 3.0)));
 		float fl = 0.75 + 0.25 * sin(clock * 3.0 + ci * 2.0) * sin(clock * 7.3 + ci);
-		c += (sc * 0.7 + 0.2) * row * exp(-pow((fract(cell) - 0.5) * 2.4, 2.0)) * 0.30 * fl * on_;
+		c += (sc * 0.7 + 0.2) * row * exp(-pow(abs(fract(cell) - 0.5) * 2.4, 2.0)) * 0.30 * fl * on_;
 		c += (pink * 0.5 + cyan * 0.5) * 0.030 * on_ * (1.0 + heat * 0.5);
-		float w = pow(0.5 + 0.5 * sin(length(wp.xz) * 0.7 - (clock * 5.0 + heat_t)), 8.0);                                          // OVERDRIVE: rings run out over it
+		float w = pow(0.5001 + 0.5 * sin(length(wp.xz) * 0.7 - (clock * 5.0 + heat_t)), 8.0);                                          // OVERDRIVE: rings run out over it
 		c += k2 * smoothstep(px, -px, d - 0.02) * w * drive * 0.9 + hue(length(wp.xz) * 0.03 - clock * 0.3) * w * drive * 0.10;
 	} else if (what == 1) {
 		// panelling, two tubes of light along the whole of it, pictures in frames
@@ -69,7 +69,7 @@ void fragment() {
 		vec2 p = wp.xz * 0.9, i = floor(p);
 		float h = ihash(i);
 		c = vec3(0.012, 0.006, 0.030);
-		c += mix(vec3(0.6, 0.8, 1.0), vec3(1.0, 0.7, 0.9), h) * smoothstep(0.09, 0.02, length(p - i - 0.5 - 0.6 * (vec2(fract(h * 13.0), fract(h * 31.0)) - 0.5))) * step(0.45, h) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(clock * 1.5 + h * 60.0), 3.0));
+		c += mix(vec3(0.6, 0.8, 1.0), vec3(1.0, 0.7, 0.9), h) * smoothstep(0.09, 0.02, length(p - i - 0.5 - 0.6 * (vec2(fract(h * 13.0), fract(h * 31.0)) - 0.5))) * step(0.45, h) * (0.35 + 0.65 * pow(0.5001 + 0.5 * sin(clock * 1.5 + h * 60.0), 3.0));
 		float zz = abs(abs(wp.x) - 11.0 - 2.2 * abs(fract(wp.z / 9.8) * 2.0 - 1.0));
 		float ch = 0.55 + 0.45 * step(0.4, fract(wp.z * 0.06 + clock * 0.5 + heat_t * 0.35));
 		vec3 k = mix(vec3(1.0, 0.70, 0.12), hue(wp.z * 0.02 + clock * 0.3), drive);
