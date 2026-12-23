@@ -171,6 +171,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 		for l: Array in legs:
 			(l[0] as Node3D).rotation.z = (l[1] * (0.25 * sin(st.walk * 6.0 + l[2] * 2.0 + l[1]))) if l[2] >= 0 else l[1] * (0.1 - 0.5 * (0.5 + 0.5 * sin(time * 3.0)) * clampf(heat * 0.4 + World.danger, 0.0, 1.0))
 		fire.light_energy = 0.9 + 0.5 * heat + 0.4 * beat * heat * 0.5 + 5.0 * st.erupt * (0.8 + 0.2 * sin(time * 13.0)) + 2.0 * World.clear)
+	Kit.behind(root)
 	out.pass = pass_
 	out.pass_well = true
 	out.take = 1

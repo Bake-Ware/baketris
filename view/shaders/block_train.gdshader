@@ -101,6 +101,7 @@ void fragment() {
 	block_fire(ALB, EMI, tq, sd, smoothstep(0.3, 0.5, max(a.x, a.y)), armed * step(0.9, piece));
 	EMI += col * piece * 0.10;
 	EMI = mix(EMI, inst.rgb * 1.6 + 0.35, turn * 0.8);
+	block_even(ALB, EMI);
 	block_end(ALB, EMI, op, on);
 	ALBEDO = ALB;
 	EMISSION = EMI;

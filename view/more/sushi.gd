@@ -243,6 +243,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 		for e: Node3D in cat.eyes:
 			e.scale = Vector3(1.0 + 0.35 * World.danger, blink * (1.0 + 0.35 * World.danger), 1.0)
 		glow.light_energy = 2.2 + 0.4 * heat + 0.4 * beat * heat + 3.0 * World.clear + 2.0 * World.drive)
+	Kit.behind(root)
 	out.pass = pass_
 	out.pass_well = true
 	out.take = 6

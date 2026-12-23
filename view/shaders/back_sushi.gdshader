@@ -73,14 +73,14 @@ void fragment() {
 			sh *= 1.0 - 0.65 * drive;
 		}
 		if (drive > 0.01) {
-			float T = clock * 0.55 + heat_t * 0.12;                         // three of them, round and round the well
-			for (int i = 0; i < 3; i++) {
-				float a = T + 2.0944 * float(i) + 0.4;
-				vec2 at = vec2(1.40 * cos(a), 0.26 + 0.42 * sin(a));
-				vec2 dir = normalize(vec2(-1.40 * sin(a), 0.42 * cos(a)));
+			float T = clock * 0.55 + heat_t * 0.12;                         // five of them, round and round the well
+			for (int i = 0; i < 5; i++) {
+				float a = T + 1.2566 * float(i) + 0.4;
+				vec2 at = vec2(1.40 * cos(a), 0.40 + 0.40 * sin(a));
+				vec2 dir = normalize(vec2(-1.40 * sin(a), 0.40 * cos(a)));
 				vec2 r = q - at;
 				r = vec2(dot(r, dir), dot(r, vec2(-dir.y, dir.x)));
-				sh = max(sh, carp(r / 0.62, clock * 6.0 + heat_t * 0.8 + float(i) * 2.0) * drive);
+				sh = max(sh, carp(r / 0.40, clock * 6.0 + heat_t * 0.8 + float(i) * 2.0) * drive);
 			}
 		}
 		vec3 paper = lit * (0.90 + 0.14 * vnoise(q * vec2(30.0, 24.0)) + 0.06 * vnoise(q * 90.0));

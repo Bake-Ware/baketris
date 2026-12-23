@@ -35,3 +35,9 @@ void block_fire(inout vec3 alb, inout vec3 emi, vec2 uv, float sd, float edge, f
 	emi = mix(emi, fire * 0.42, on_ * (0.45 + 0.45 * f));
 	alb = mix(alb, vec3(0.25, 0.06, 0.02), on_ * 0.8);
 }
+// in the browser light and own light are added up as they are on the screen, which comes out paler: a little less of both. Before block_end
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+void block_even(inout vec3 alb, inout vec3 emi) { alb *= 0.74; emi *= 0.90; }
+#else
+void block_even(inout vec3 alb, inout vec3 emi) {}
+#endif

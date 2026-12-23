@@ -73,6 +73,15 @@ static func flat(env: Environment, bg := Color.BLACK) -> void:
 	env.ambient_light_energy = 0.6
 
 
+## What floats about in a place (Themes._motes, Act.weather, glows) goes behind the plates and what is written on them.
+static func behind(root: Node3D) -> void:
+	for n: Node in root.get_children():
+		if n is MultiMeshInstance3D:
+			var mat := n.material_override as ShaderMaterial
+			if mat and mat.shader == Themes.shader_mat("ambient").shader:
+				mat.render_priority = -3
+
+
 ## A column of parts up both sides of the well.
 static func sides(n: int, y0: float, dy: float, size: Vector3, x := 5.26) -> Array:
 	var a := []

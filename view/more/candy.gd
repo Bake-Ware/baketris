@@ -205,6 +205,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 			var l: Array = lamps[i]
 			(l[0] as Node3D).rotation.z = 0.03 * sin(time * 0.9 + i) + 0.45 * boom * sin(World.boom_t * 5.0 + i) * World.boom_side + 0.08 * World.drive * sin(time * 4.0 + i * 2.0)
 			(l[1] as ShaderMaterial).set_shader_parameter("power", (0.26 + 0.08 * heat * beat + 0.35 * World.drive * beat) * (1.0 - 0.7 * World.over) * (1.0 - 0.5 * World.hush)))
+	Kit.behind(root)
 	out.pass = pass_
 	out.pass_well = true
 	out.take = 6

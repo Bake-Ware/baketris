@@ -215,6 +215,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 		look.set_shader_parameter("mood_", Vector3(World.danger, World.drive, maxf(boom, World.clear)))
 		for j: ShaderMaterial in bot.jets:
 			j.set_shader_parameter("power", 0.55 + 0.15 * sin(time * 31.0) + 0.5 * World.drive + 0.4 * World.clear))
+	Kit.behind(root)
 	out.pass = pass_
 	out.pass_well = true
 	out.take = 7

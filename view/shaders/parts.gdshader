@@ -24,5 +24,5 @@ void fragment() {
 	ALBEDO = shown(c);
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
-	EMISSION = shown(tint.rgb * (0.05 * (1.0 - 0.6 * dim) + tint.a * power * (1.0 + 0.9 * dim)));
+	EMISSION = shown(tint.rgb * (0.05 * (1.0 - 0.6 * dim) + tint.a * power * mix(vec3(1.0), tint.a > 1.0 ? vec3(3.2, 1.9, 0.8) : vec3(1.0), dim)));
 }

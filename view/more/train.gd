@@ -327,6 +327,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 		back.set_shader_parameter("drive", World.drive)
 		pass_.set_shader_parameter("drive", World.drive)
 		pass_.set_shader_parameter("steam", Act.blast(1.9)))
+	Kit.behind(root)
 	out.pass = pass_
 	out.pass_well = true
 	out.take = 3

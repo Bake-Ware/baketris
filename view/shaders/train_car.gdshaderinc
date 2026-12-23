@@ -4,7 +4,7 @@ float tc_box(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(m
 
 float car(vec2 p, int k, vec3 col, float roll, float sd, out vec3 c, out float gl, out float em) {
 	vec3 steel = vec3(0.34, 0.35, 0.38), dark = vec3(0.020, 0.018, 0.020), brass = vec3(0.92, 0.55, 0.12), cream = vec3(0.92, 0.80, 0.58);
-	c = col * 0.035 + 0.002;
+	c = col * (0.15 + 0.07 * smoothstep(0.5, -0.3, p.y));
 	gl = 0.0; em = 0.0;
 	float h = 0.0;
 	// rail and sleepers
