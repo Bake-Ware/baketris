@@ -23,6 +23,7 @@ if [ -n "$BAKETRIS_WINDOWS" ]; then
 		sleep 0.5
 	done
 fi
-timeout "${T:-120}" sway --unsupported-gpu -c "$S/sway.cfg" > "$S/sway.log" 2>&1
+ulimit -c 0                                            # (a crash at exit must not sit there writing gigabytes of core)
+timeout "${T:-120}" sway --unsupported-gpu -c "$S/sway.cfg" > "$S/sway.log" 2>&1 9>&-      # (and what outlives this must not keep the slot)
 cp "$S/headless.log" "$S/sway.log" scratch/ 2>/dev/null
 cat "$S/headless.log"

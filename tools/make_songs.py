@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The three songs that come with the game, as MIDI files: audio/songs/*.mid, from the notes in tools/music/songs.py. The game reads them like
+"""The four songs that come with the game, as MIDI files: audio/songs/*.mid, from the notes in tools/music/songs.py. The game reads them like
 any other MIDI file; they are ordinary ones: a tune, block chords under it, tempo, metre, key, and VERSE / CHORUS markers.
 
     tools/make_songs.py"""
@@ -12,7 +12,7 @@ from music import songs  # noqa: E402
 
 PPQ = 480
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio", "songs")
-KEY = {"korobeiniki": (0, 1), "victory_lap": (2, 0), "undertow": (-1, 1)}
+KEY = {"korobeiniki": (0, 1), "victory_lap": (2, 0), "undertow": (-1, 1), "take_two": (-1, 0)}
 
 
 def vlq(n):
