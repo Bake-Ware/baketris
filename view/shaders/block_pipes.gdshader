@@ -5,15 +5,18 @@ render_mode cull_back, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece
-varying flat float turn;
-varying flat ivec3 plc;
-varying flat ivec2 arms;      // the sides its own pipe runs to, and those it is only coupled to
-varying flat float fall;
-varying vec3 op;
+varying flat vec4 pt_;
+#define plc ivec3(pt_.xyz)
+#define turn pt_.w
+varying flat vec4 ar_;
+#define fall ar_.z
+#define midx ar_.w
+#define arms ivec2(ar_.xy)      // the sides its own pipe runs to, and those it is only coupled to
+varying vec4 op_;
+#define op op_.xyz
+#define sheet op_.w      // 1 the pipe, 0 the plate it is mounted on
 varying vec3 on;
-varying float sheet;          // 1 the pipe, 0 the plate it is mounted on
 varying vec3 wpos;
-varying flat float midx;
 // Pipework. A piece is one run of thick pipe through its blocks: bends, straights, tees; wherever it touches another a coupling joins the
 // two. Every kind has its metal or enamel and a fitting of its own (clamps, a gauge, a valve wheel, ribs, bands, rivets, copper), and glass
 // let into it, where the goo stands. When a line goes, the goo shoots through it, the pipe is blown off, and what is left runs down.
@@ -73,10 +76,9 @@ float burst(float x) { return 0.06 + abs(x) * 0.030; }                  // when 
 
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
-	plc = block_place(inst.a);
+	pt_.xyz = vec3(block_place(inst.a));                             // plc
 	int all = int(bk.x + 0.5) & 15, own = int(bk.y + 0.5) & 15;
-	arms = ivec2(own == 0 ? 12 : own, all & ~own);
-	if (own == 0) arms.y &= 3;
+	ar_.xy = vec2(ivec2(own == 0 ? 12 : own, all & ~own & (own == 0 ? 3 : 15)));      // arms
 	vec3 bn = NORMAL;
 	vec3 mid = MODEL_MATRIX[3].xyz;
 	sheet = UV2.x;

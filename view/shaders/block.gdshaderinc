@@ -29,9 +29,10 @@ uniform vec4 die_b = vec4(1.0, 0.5, 0.45, 0.3);       // gone by growing small f
 uniform vec3 die_in = vec3(1.0);                      // what it is like inside
 varying flat vec4 bk;              // neighbours, welded, how deep 0..1, how hot
 varying flat vec4 bk2;             // corners, how far gone; the sides just melting; how far, or how hard a cut is pulled
-varying flat float bk_cut;         // 1 cut off above, 2 below
-varying flat int bk_kind;
-varying flat vec3 bk_org;           // where this block is in the pattern of what it is made of: one that is welded goes on from the next
+varying flat vec4 bk_o;            // bk_org; w: bk_kind + 8 * bk_cut (each varying is a whole slot, and phones have few: tests/test_shaders.gd)
+#define bk_org bk_o.xyz              // where this block is in the pattern of what it is made of: one that is welded goes on from the next
+#define bk_kind (int(bk_o.w) & 7)
+#define bk_cut float(int(bk_o.w) >> 3)      // 1 cut off above, 2 below
 varying vec4 bk_light;             // rgb: the lights that go by; a: a cut face
 
 vec4 block_inst(vec4 c, out vec4 b, out vec4 b2, out int kd, out float cu) {
@@ -59,7 +60,7 @@ vec4 block_inst(vec4 c, out vec4 b, out vec4 b2, out int kd, out float cu) {
 	return vec4(pals[kd] * (c.x - k * 4.0), fract(c.w) / 0.98);
 }
 // (a function may not write a varying)
-#define BLOCK_INST(c) vec4 bk_a; vec4 bk_b; int bk_c; float bk_d; inst = block_inst(c, bk_a, bk_b, bk_c, bk_d); bk = bk_a; bk2 = bk_b; bk_kind = bk_c; bk_cut = bk_d; bk_org = join.x > 0.0 && bk_who < 2 ? MODEL_MATRIX[3].xyz - (bk_who == 1 ? vec3(piece_at.xy, 0.0) : vec3(0.0)) : vec3(inst.a * 57.0)
+#define BLOCK_INST(c) vec4 bk_a; vec4 bk_b; int bk_c; float bk_d; inst = block_inst(c, bk_a, bk_b, bk_c, bk_d); bk = bk_a; bk2 = bk_b; bk_o.w = float(bk_c) + 8.0 * bk_d; bk_o.xyz = join.x > 0.0 && bk_who < 2 ? MODEL_MATRIX[3].xyz - (bk_who == 1 ? vec3(piece_at.xy, 0.0) : vec3(0.0)) : vec3(inst.a * 57.0)
 bool bk_has(float bits, int b) { return (int(bits + 0.5) & b) != 0; }
 
 // the shape of its bevel, across a side it is welded on: flat, then the bevel

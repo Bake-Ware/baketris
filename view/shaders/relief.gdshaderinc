@@ -1,8 +1,13 @@
 // Relief for a block's front: how far a place is from the edge of the body it is part of, and which way out that is; a
 // normal worked out from a height goes through the block's own axes (it may be turned). After block.gdshaderinc.
-varying vec3 rx;
-varying vec3 ry;
-varying vec3 rz;
+varying vec4 rax_;      // (w: on, the way the block's own side faces; a varying is a whole slot, and phones have few)
+varying vec4 ray_;
+varying vec4 raz_;
+#define rx rax_.xyz
+#define ry ray_.xyz
+#define rz raz_.xyz
+#define on vec3(rax_.w, ray_.w, raz_.w)
+#define RELIEF_ON(v) rax_.w = (v).x; ray_.w = (v).y; raz_.w = (v).z
 #define RELIEF_AXES mat3 rel_m = mat3(MODELVIEW_MATRIX); rx = normalize(rel_m[0]); ry = normalize(rel_m[1]); rz = normalize(rel_m[2])
 #define RELIEF(n) normalize(rx * (n).x + ry * (n).y + rz * (n).z)
 

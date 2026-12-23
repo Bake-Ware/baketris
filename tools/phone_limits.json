@@ -1,0 +1,342 @@
+{
+	"$schema": "https://schema.khronos.org/vulkan/profiles-0.8-latest.json#",
+	"capabilities": {
+		"device": {
+			"features": {
+				"VkPhysicalDeviceVulkan11Features": {
+					"storageBuffer16BitAccess": true,
+					"uniformAndStorageBuffer16BitAccess": false,
+					"storagePushConstant16": false,
+					"storageInputOutput16": false,
+					"multiview": true,
+					"multiviewGeometryShader": false,
+					"multiviewTessellationShader": false,
+					"variablePointersStorageBuffer": true,
+					"variablePointers": true,
+					"protectedMemory": true,
+					"samplerYcbcrConversion": true,
+					"shaderDrawParameters": true
+				},
+				"VkPhysicalDeviceVulkan12Features": {
+					"samplerMirrorClampToEdge": true,
+					"drawIndirectCount": true,
+					"storageBuffer8BitAccess": true,
+					"uniformAndStorageBuffer8BitAccess": false,
+					"storagePushConstant8": false,
+					"shaderBufferInt64Atomics": true,
+					"shaderSharedInt64Atomics": false,
+					"shaderFloat16": true,
+					"shaderInt8": true,
+					"descriptorIndexing": true,
+					"shaderInputAttachmentArrayDynamicIndexing": true,
+					"shaderUniformTexelBufferArrayDynamicIndexing": true,
+					"shaderStorageTexelBufferArrayDynamicIndexing": true,
+					"shaderUniformBufferArrayNonUniformIndexing": true,
+					"shaderSampledImageArrayNonUniformIndexing": true,
+					"shaderStorageBufferArrayNonUniformIndexing": true,
+					"shaderStorageImageArrayNonUniformIndexing": true,
+					"shaderInputAttachmentArrayNonUniformIndexing": true,
+					"shaderUniformTexelBufferArrayNonUniformIndexing": true,
+					"shaderStorageTexelBufferArrayNonUniformIndexing": true,
+					"descriptorBindingUniformBufferUpdateAfterBind": true,
+					"descriptorBindingSampledImageUpdateAfterBind": true,
+					"descriptorBindingStorageImageUpdateAfterBind": true,
+					"descriptorBindingStorageBufferUpdateAfterBind": true,
+					"descriptorBindingUniformTexelBufferUpdateAfterBind": true,
+					"descriptorBindingStorageTexelBufferUpdateAfterBind": true,
+					"descriptorBindingUpdateUnusedWhilePending": true,
+					"descriptorBindingPartiallyBound": true,
+					"descriptorBindingVariableDescriptorCount": true,
+					"runtimeDescriptorArray": true,
+					"samplerFilterMinmax": true,
+					"scalarBlockLayout": true,
+					"imagelessFramebuffer": true,
+					"uniformBufferStandardLayout": true,
+					"shaderSubgroupExtendedTypes": true,
+					"separateDepthStencilLayouts": true,
+					"hostQueryReset": true,
+					"timelineSemaphore": true,
+					"bufferDeviceAddress": true,
+					"bufferDeviceAddressCaptureReplay": true,
+					"bufferDeviceAddressMultiDevice": false,
+					"vulkanMemoryModel": true,
+					"vulkanMemoryModelDeviceScope": true,
+					"vulkanMemoryModelAvailabilityVisibilityChains": true,
+					"shaderOutputViewportIndex": true,
+					"shaderOutputLayer": true,
+					"subgroupBroadcastDynamicId": true
+				}
+			},
+			"properties": {
+				"VkPhysicalDeviceProperties": {
+					"limits": {
+						"bufferImageGranularity": 1,
+						"discreteQueuePriorities": 3,
+						"framebufferColorSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"framebufferDepthSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"framebufferNoAttachmentsSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"framebufferStencilSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"lineWidthGranularity": 0.5,
+						"maxBoundDescriptorSets": 7,
+						"maxClipDistances": 8,
+						"maxColorAttachments": 8,
+						"maxCombinedClipAndCullDistances": 8,
+						"maxComputeSharedMemorySize": 32768,
+						"maxComputeWorkGroupInvocations": 1024,
+						"maxCullDistances": 8,
+						"maxDescriptorSetInputAttachments": 8,
+						"maxDescriptorSetSampledImages": 16777216,
+						"maxDescriptorSetSamplers": 16777216,
+						"maxDescriptorSetStorageBuffers": 16777216,
+						"maxDescriptorSetStorageBuffersDynamic": 16,
+						"maxDescriptorSetStorageImages": 16777216,
+						"maxDescriptorSetUniformBuffers": 16777216,
+						"maxDescriptorSetUniformBuffersDynamic": 32,
+						"maxDrawIndexedIndexValue": 4294967295,
+						"maxDrawIndirectCount": 4294967295,
+						"maxFragmentCombinedOutputResources": 33554440,
+						"maxFragmentDualSrcAttachments": 1,
+						"maxFragmentInputComponents": 112,
+						"maxFragmentOutputAttachments": 8,
+						"maxFramebufferHeight": 16384,
+						"maxFramebufferLayers": 2048,
+						"maxFramebufferWidth": 16384,
+						"maxGeometryInputComponents": 128,
+						"maxGeometryOutputComponents": 128,
+						"maxGeometryOutputVertices": 1024,
+						"maxGeometryShaderInvocations": 32,
+						"maxGeometryTotalOutputComponents": 131072,
+						"maxImageArrayLayers": 2048,
+						"maxImageDimension1D": 16384,
+						"maxImageDimension2D": 16384,
+						"maxImageDimension3D": 2048,
+						"maxImageDimensionCube": 16384,
+						"maxInterpolationOffset": 0.4375,
+						"maxMemoryAllocationCount": 4294967295,
+						"maxPerStageDescriptorInputAttachments": 8,
+						"maxPerStageDescriptorSampledImages": 16777216,
+						"maxPerStageDescriptorSamplers": 16777216,
+						"maxPerStageDescriptorStorageBuffers": 16777216,
+						"maxPerStageDescriptorStorageImages": 16777216,
+						"maxPerStageDescriptorUniformBuffers": 16777216,
+						"maxPerStageResources": 50331648,
+						"maxPushConstantsSize": 256,
+						"maxSampleMaskWords": 1,
+						"maxSamplerAllocationCount": 65536,
+						"maxSamplerAnisotropy": 16,
+						"maxSamplerLodBias": 15.9961,
+						"maxStorageBufferRange": 2147483647,
+						"maxTessellationControlPerPatchOutputComponents": 120,
+						"maxTessellationControlPerVertexInputComponents": 128,
+						"maxTessellationControlPerVertexOutputComponents": 128,
+						"maxTessellationControlTotalOutputComponents": 4096,
+						"maxTessellationEvaluationInputComponents": 128,
+						"maxTessellationEvaluationOutputComponents": 128,
+						"maxTessellationGenerationLevel": 64,
+						"maxTessellationPatchSize": 32,
+						"maxTexelBufferElements": 134217728,
+						"maxTexelGatherOffset": 31,
+						"maxTexelOffset": 15,
+						"maxUniformBufferRange": 65536,
+						"maxVertexInputAttributeOffset": 4096,
+						"maxVertexInputAttributes": 32,
+						"maxVertexInputBindingStride": 2048,
+						"maxVertexInputBindings": 32,
+						"maxVertexOutputComponents": 128,
+						"maxViewports": 16,
+						"minInterpolationOffset": -0.5,
+						"minMemoryMapAlignment": 64,
+						"minStorageBufferOffsetAlignment": 64,
+						"minTexelBufferOffsetAlignment": 64,
+						"minTexelGatherOffset": -32,
+						"minTexelOffset": -16,
+						"minUniformBufferOffsetAlignment": 256,
+						"mipmapPrecisionBits": 8,
+						"nonCoherentAtomSize": 1,
+						"optimalBufferCopyOffsetAlignment": 64,
+						"optimalBufferCopyRowPitchAlignment": 64,
+						"pointSizeGranularity": 0.0625,
+						"sampledImageColorSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"sampledImageDepthSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"sampledImageIntegerSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"sampledImageStencilSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT",
+							"VK_SAMPLE_COUNT_2_BIT",
+							"VK_SAMPLE_COUNT_4_BIT"
+						],
+						"sparseAddressSpaceSize": 562949953421311,
+						"standardSampleLocations": true,
+						"storageImageSampleCounts": [
+							"VK_SAMPLE_COUNT_1_BIT"
+						],
+						"strictLines": true,
+						"subPixelInterpolationOffsetBits": 4,
+						"subPixelPrecisionBits": 8,
+						"subTexelPrecisionBits": 8,
+						"timestampComputeAndGraphics": true,
+						"timestampPeriod": 52.0833,
+						"viewportSubPixelBits": 8,
+						"maxComputeWorkGroupCount": [
+							65535,
+							65535,
+							65535
+						],
+						"maxComputeWorkGroupSize": [
+							1024,
+							1024,
+							1024
+						],
+						"maxViewportDimensions": [
+							16384,
+							16384
+						],
+						"pointSizeRange": [
+							1,
+							4095
+						],
+						"viewportBoundsRange": [
+							-32768,
+							32767
+						],
+						"lineWidthRange": [
+							1,
+							127.5
+						]
+					}
+				},
+				"VkPhysicalDeviceVulkan11Properties": {
+					"subgroupSize": 64,
+					"subgroupSupportedStages": [
+						"VK_SHADER_STAGE_FRAGMENT_BIT",
+						"VK_SHADER_STAGE_COMPUTE_BIT"
+					],
+					"subgroupSupportedOperations": [
+						"VK_SUBGROUP_FEATURE_BASIC_BIT",
+						"VK_SUBGROUP_FEATURE_VOTE_BIT",
+						"VK_SUBGROUP_FEATURE_ARITHMETIC_BIT",
+						"VK_SUBGROUP_FEATURE_BALLOT_BIT",
+						"VK_SUBGROUP_FEATURE_SHUFFLE_BIT",
+						"VK_SUBGROUP_FEATURE_SHUFFLE_RELATIVE_BIT",
+						"VK_SUBGROUP_FEATURE_QUAD_BIT"
+					],
+					"subgroupQuadOperationsInAllStages": false,
+					"pointClippingBehavior": "VK_POINT_CLIPPING_BEHAVIOR_ALL_CLIP_PLANES",
+					"maxMultiviewViewCount": 6,
+					"maxMultiviewInstanceIndex": 4294967295,
+					"protectedNoFault": true,
+					"maxPerSetDescriptors": 4294967295,
+					"maxMemoryAllocationSize": 1073741824
+				},
+				"VkPhysicalDeviceVulkan12Properties": {
+					"denormBehaviorIndependence": "VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL",
+					"roundingModeIndependence": "VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL",
+					"shaderSignedZeroInfNanPreserveFloat16": true,
+					"shaderSignedZeroInfNanPreserveFloat32": true,
+					"shaderSignedZeroInfNanPreserveFloat64": false,
+					"shaderDenormPreserveFloat16": true,
+					"shaderDenormPreserveFloat32": false,
+					"shaderDenormPreserveFloat64": false,
+					"shaderDenormFlushToZeroFloat16": false,
+					"shaderDenormFlushToZeroFloat32": true,
+					"shaderDenormFlushToZeroFloat64": false,
+					"shaderRoundingModeRTEFloat16": true,
+					"shaderRoundingModeRTEFloat32": true,
+					"shaderRoundingModeRTEFloat64": false,
+					"shaderRoundingModeRTZFloat16": false,
+					"shaderRoundingModeRTZFloat32": false,
+					"shaderRoundingModeRTZFloat64": false,
+					"maxUpdateAfterBindDescriptorsInAllPools": 83886088,
+					"shaderUniformBufferArrayNonUniformIndexingNative": true,
+					"shaderSampledImageArrayNonUniformIndexingNative": true,
+					"shaderStorageBufferArrayNonUniformIndexingNative": true,
+					"shaderStorageImageArrayNonUniformIndexingNative": true,
+					"shaderInputAttachmentArrayNonUniformIndexingNative": true,
+					"robustBufferAccessUpdateAfterBind": true,
+					"quadDivergentImplicitLod": true,
+					"maxPerStageDescriptorUpdateAfterBindSamplers": 16777216,
+					"maxPerStageDescriptorUpdateAfterBindUniformBuffers": 16777216,
+					"maxPerStageDescriptorUpdateAfterBindStorageBuffers": 16777216,
+					"maxPerStageDescriptorUpdateAfterBindSampledImages": 16777216,
+					"maxPerStageDescriptorUpdateAfterBindStorageImages": 16777216,
+					"maxPerStageDescriptorUpdateAfterBindInputAttachments": 8,
+					"maxPerStageUpdateAfterBindResources": 50331648,
+					"maxDescriptorSetUpdateAfterBindSamplers": 16777216,
+					"maxDescriptorSetUpdateAfterBindUniformBuffers": 16777216,
+					"maxDescriptorSetUpdateAfterBindUniformBuffersDynamic": 32,
+					"maxDescriptorSetUpdateAfterBindStorageBuffers": 16777216,
+					"maxDescriptorSetUpdateAfterBindStorageBuffersDynamic": 16,
+					"maxDescriptorSetUpdateAfterBindSampledImages": 16777216,
+					"maxDescriptorSetUpdateAfterBindStorageImages": 16777216,
+					"maxDescriptorSetUpdateAfterBindInputAttachments": 8,
+					"supportedDepthResolveModes": [
+						"VK_RESOLVE_MODE_SAMPLE_ZERO_BIT",
+						"VK_RESOLVE_MODE_AVERAGE_BIT",
+						"VK_RESOLVE_MODE_MIN_BIT",
+						"VK_RESOLVE_MODE_MAX_BIT"
+					],
+					"supportedStencilResolveModes": [
+						"VK_RESOLVE_MODE_SAMPLE_ZERO_BIT",
+						"VK_RESOLVE_MODE_MIN_BIT"
+					],
+					"independentResolveNone": false,
+					"independentResolve": false,
+					"filterMinmaxSingleComponentFormats": true,
+					"filterMinmaxImageComponentMapping": true,
+					"maxTimelineSemaphoreValueDifference": 4294967295,
+					"framebufferIntegerColorSampleCounts": [
+						"VK_SAMPLE_COUNT_1_BIT",
+						"VK_SAMPLE_COUNT_2_BIT",
+						"VK_SAMPLE_COUNT_4_BIT"
+					]
+				}
+			}
+		}
+	},
+	"profiles": {
+		"VP_BAKETRIS_phone": {
+			"version": 1,
+			"api-version": "1.2.0",
+			"label": "an Android phone with an Adreno 830",
+			"description": "Its limits and features, for tools/headless.sh PHONE=1. Out of report 42283 of the Vulkan Hardware Database (vulkan.gpuinfo.org, CC BY 4.0), cut down to what matters here. Without VkPhysicalDeviceFeatures: what the phone lacks there (doubles, sparse 3D images) we never use, and with them the layer refuses the device.",
+			"history": [
+				{
+					"revision": 1,
+					"date": "2026-12-23",
+					"author": "Baketris",
+					"comment": "made"
+				}
+			],
+			"capabilities": [
+				"device"
+			]
+		}
+	}
+}

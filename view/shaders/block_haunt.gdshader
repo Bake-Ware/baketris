@@ -5,13 +5,15 @@ render_mode cull_back, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece (block_place)
-varying flat float turn;
-varying flat vec3 at_;        // its number in the piece from the head on, the piece's own number, a seed
+varying flat vec4 att_;
+#define turn att_.w
+#define at_ att_.xyz      // its number in the piece from the head on, the piece's own number, a seed
 varying flat vec3 mid_;
-varying vec3 op;
+varying vec4 op_;
+#define op op_.xyz
+#define rise op_.w
 varying vec3 on;
 varying vec3 wn;
-varying float rise;
 // Each piece is somebody: a sheet of light with folds in it and a ragged hem, and the face that goes with what they were. 0 one who was
 // wrapped up well, 1 a fat one, 2 one in lace who finds it funny, 3 one with one eye, 4 one who was mended, 5 a gentleman, 6 one in chains.
 // They doze, and look up when the piece comes near; cut off from its head a rest finds a face of its own.

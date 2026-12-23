@@ -5,13 +5,15 @@ render_mode cull_disabled, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece
-varying flat float turn;
-varying flat ivec3 plc;
+varying flat vec4 pt_;
+#define plc ivec3(pt_.xyz)
+#define turn pt_.w
 varying vec3 op;
 varying vec3 on;
 varying vec3 wn;
-varying flat float disc;      // how far it has become a record (a clear)
-varying flat float spin;
+varying flat vec2 ds_;
+#define spin ds_.y
+#define disc ds_.x      // how far it has become a record (a clear)
 // Parts of a diner: every piece in one chrome moulding round what is lit in it. Each of the seven something else: a tube in which bubbles rise,
 // a record that turns, a loudspeaker, chequers, a barber's stripe, buttoned vinyl, a table top's boomerangs. A clear plays them: singles that spin off.
 vec3 chrome(vec3 n, vec3 tint) {                                 // the airbrushed kind: sky above, a dark horizon, warm floor
@@ -22,7 +24,7 @@ vec3 chrome(vec3 n, vec3 tint) {                                 // the airbrush
 }
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
-	plc = block_place(inst.a);
+	pt_.xyz = vec3(block_place(inst.a));                             // plc
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;

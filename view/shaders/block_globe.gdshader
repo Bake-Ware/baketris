@@ -5,19 +5,21 @@ render_mode cull_disabled, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece
-varying flat float turn;
-varying flat ivec3 plc;
-varying vec3 op;
+varying flat vec4 pt_;
+#define plc ivec3(pt_.xyz)
+#define turn pt_.w
+varying vec4 op_;
+#define op op_.xyz
+#define flake op_.w      // a clear: how far this bit is snow by now
 varying vec3 on;
 varying vec3 wn;
-varying float flake;          // a clear: how far this bit is snow by now
 varying flat float glit;
 // Little glazed houses, every piece one: walls of its colour, lit windows, each of the seven built another way; on whatever lies open there is
 // snow, thick and round. A clear is a shake: they go to flakes and glitter that whirl round in the glass.
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
-	plc = block_place(inst.a);
+	pt_.xyz = vec3(block_place(inst.a));                             // plc
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;

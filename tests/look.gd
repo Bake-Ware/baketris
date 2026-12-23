@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures to judge the look by, the same on any version of the game: stacks of real pieces (packed by
 ## a small greedy packer from a fixed seed), fixed moments, and frames through a clear, the four-line
 ## blast and a smash. Needs a display (a headless compositor) and --fixed-fps 60.
-##   godot --path . --fixed-fps 60 -s tests/look.gd -- --fresh --nofocus OUT [themes|all] [moments]
+##   godot --path . --fixed-fps 60 -s tests/look.gd -- --fresh --nofocus OUT [themes|all|k/n] [moments]
 ## Moments: bare empty half top danger drive drop clear quad smash menu theme pause end. Add ":light" for LIGHT.
 
 var main: Node
@@ -78,8 +78,12 @@ func _initialize() -> void:
 	out = a[2]
 	DirAccess.make_dir_recursive_absolute(out)
 	var themes := range(Themes.COUNT)
-	if a.size() > 3 and a[3] != "all":
+	if a.size() > 3 and "/" in a[3]:                       # 1/4: the second of four parts of them all
+		var k := a[3].split("/")
+		themes = range(Themes.COUNT * int(k[0]) / int(k[1]), Themes.COUNT * (int(k[0]) + 1) / int(k[1]))
+	elif a.size() > 3 and a[3] != "all":
 		themes = Array(a[3].split(",")).map(func(s: String) -> int: return int(s))
+	print("THEMES %d of %d" % [themes.size(), Themes.COUNT])
 	var moments := (a[4] if a.size() > 4 else "half").split(",")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

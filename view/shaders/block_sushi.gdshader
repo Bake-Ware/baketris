@@ -7,9 +7,9 @@ render_mode cull_back, fog_disabled;
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
-varying vec3 op;
-varying vec3 on;
-varying float cutk;           // a cleared one: how long since the knife went by
+varying vec4 op_;
+#define op op_.xyz
+#define cutk op_.w      // a cleared one: how long since the knife went by
 // Seven kinds of it, a piece one whole piece: 0 salmon with its white lines, 1 mackerel with its blue back, 2 omelette with a belt of
 // nori, 3 rolls side by side in one sheet, 4 a tentacle and its suckers, 5 avocado in fanned slices, 6 roe in a wall of nori.
 // The fish lies on its rice, which shows all round it. A row is cut: the knife runs along it and the slices topple after it.
@@ -18,7 +18,7 @@ void vertex() {
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = bn;
+	RELIEF_ON(bn);
 	RELIEF_AXES;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	turn = morph_glow(at);

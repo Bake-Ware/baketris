@@ -5,17 +5,19 @@ render_mode cull_disabled, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
-varying flat float turn;
-varying vec3 op;
+varying flat vec3 own_;
+#define turn own_.x
+#define part own_.y      // 0 the moss, 1 a dome, 2 a leaf
+#define no own_.z      // which
+varying vec4 op_;
+#define op op_.xyz
+#define up_ op_.w      // how far out of the moss
 varying vec3 on;
 // Cushions of moss, wet, and on each what grows there: 0 sundew with its drops, 1 blue berries, 2 moss in fruit (golden capsules on
 // stalks), 3 strings of pearls, 4 violet mushrooms, 5 ferns, 6 snails' shells. Its parts (view/more/terra.gd) are 5 domes and 34
 // leaves that the corners put where each kind has them. A body of a colour is one bed of moss: it swells and dips as one.
-varying flat float part;      // 0 the moss, 1 a dome, 2 a leaf
-varying flat float no;        // which
 varying vec2 luv;             // on a dome: across it, -1..1; on a leaf: along 0..1 and across -1..1
 varying vec3 wn;              // the way it faces
-varying float up_;            // how far out of the moss
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 
 float bed(vec2 w) { return vnoise(w * 1.7 + 3.0) * 0.65 + vnoise(w * 3.9 + 11.0) * 0.35; }

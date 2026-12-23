@@ -1,5 +1,13 @@
 # Changes
 
+## 2.1.1
+
+- **On many Android phones fifteen themes had blank blocks**, all of one pale colour: PIPES, OKTOBERFEST, TERRARIUM, GARDEN (that one since 1.9),
+  VOLCANO ISLAND, TRAIN SET, TRAFFIC JAM, SUSHI BAR, DEEP SEA, SPACE STATION, JUKEBOX, HAUNTED MANSION, SNOW GLOBE, CANDY SHOP and CAMPFIRE.
+  Their blocks asked for more than those phones' graphics chips can hand from one step to the next. They ask for less now, and look the same.
+  In a browser on some phones PIPES and OKTOBERFEST could have it too.
+- Nothing else has changed since 2.1.0.
+
 ## 2.1.0
 
 Twenty-nine new themes: there are 94 now.
