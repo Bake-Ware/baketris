@@ -334,6 +334,12 @@ static func gear(r: float, teeth: int, thick: float, hole := 0.0, front_only := 
 	return _done(st)
 
 
+## A mesh's points and all that goes with them. A box, a ball or their like gives its own: read back through the renderer (as an ArrayMesh's
+## have to be) they were now and then not there yet when a theme was put together on a worker thread.
+static func points(m: Mesh) -> Array:
+	return (m as PrimitiveMesh).get_mesh_arrays() if m is PrimitiveMesh else m.surface_get_arrays(0)
+
+
 ## Several meshes as one: [[mesh, transform, colour], ...]; the colour marks the part for the shader. It is
 ## carried as UV2: in the Compatibility renderer a many-times-drawn mesh's own COLOR is black.
 static func merge(parts: Array) -> ArrayMesh:
@@ -341,7 +347,7 @@ static func merge(parts: Array) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := 0
 	for p: Array in parts:
-		var arr: Array = p[0].surface_get_arrays(0)
+		var arr := points(p[0])
 		var x: Transform3D = p[1]
 		var nb := x.basis.inverse().transposed()
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

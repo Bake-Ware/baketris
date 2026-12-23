@@ -60,7 +60,7 @@ static func _cabinet() -> ArrayMesh:
 	var base := 0
 	# (merge would write one UV2 over all of it: the same by hand, its own kept)
 	var add := func(mesh: Mesh, x: Transform3D, part: int, uv: Vector2, from: int) -> int:
-		var arr := mesh.surface_get_arrays(0)
+		var arr := BlockMesh.points(mesh)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in vs.size():
 			m.set_normal(arr[Mesh.ARRAY_NORMAL][i] if part < 0 else (x.basis * (arr[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
