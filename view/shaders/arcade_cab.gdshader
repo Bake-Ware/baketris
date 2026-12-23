@@ -27,58 +27,61 @@ float bx(vec2 p, vec2 a, vec2 b) { return step(a.x, p.x) * step(p.x, b.x) * step
 vec3 game(int g, vec2 p, float t, float sd) {
 	vec3 c = vec3(0.0);
 	float st = floor(t * 12.0) / 12.0;
-	if (g == 0) {                                       // a road into the evening
+	if (g == 0) {                                       // a lane over the hills by night, and a snail with a lantern who is late
 		float hz = 38.0;
 		if (p.y > hz) {
-			c = mix(vec3(1.0, 0.45, 0.20), vec3(0.16, 0.04, 0.40), clamp((p.y - hz) / 30.0, 0.0, 1.0));
-			if (length(p - vec2(32.0, 46.0)) < 10.0) c = vec3(1.0, 0.90, 0.35);
-			if (p.y < hz + 4.0 + 5.0 * abs(sin(p.x * 0.14)) + 3.0 * sin(p.x * 0.31)) c = vec3(0.10, 0.03, 0.22);
+			c = mix(vec3(0.10, 0.34, 0.46), vec3(0.04, 0.05, 0.26), clamp((p.y - hz) / 30.0, 0.0, 1.0));
+			c += step(0.988, ihash(p + 7.0)) * vec3(0.8, 0.8, 0.6);
+			if (length(p - vec2(50.0, 60.0)) < 6.0 && length(p - vec2(47.0, 62.0)) > 5.5) c = vec3(0.98, 0.95, 0.75);
+			if (p.y < hz + 6.0 + 6.0 * sin(p.x * 0.10 + 1.0)) c = vec3(0.05, 0.20, 0.20);
 		} else {
-			float z = 30.0 / (hz - p.y + 0.6), bend = 26.0 * sin(st * 0.5) / (z * 0.0 + (hz - p.y) * 0.25 + 2.2);
-			float x = (p.x - 32.0 - bend) * z, k = step(0.5, fract(z * 1.3 + t * 2.2));
-			c = mix(vec3(0.04, 0.32, 0.14), vec3(0.06, 0.44, 0.18), k);
-			if (abs(x) < 25.0) c = mix(vec3(0.85, 0.08, 0.10), vec3(0.95), k);
-			if (abs(x) < 21.0) c = vec3(0.16, 0.15, 0.20);
-			if (abs(x) < 1.0 && k > 0.5) c = vec3(0.95, 0.90, 0.60);
-			vec2 car = p - vec2(32.0 + 9.0 * sin(st * 0.9), 9.0);
-			if (bx(car, vec2(-7.0, -4.0), vec2(7.0, 1.0)) > 0.5) c = vec3(0.10, 0.75, 1.0);
-			if (bx(car, vec2(-4.0, 1.0), vec2(4.0, 4.0)) > 0.5) c = vec3(0.05, 0.10, 0.25);
-			if (bx(vec2(abs(car.x), car.y), vec2(4.0, -6.0), vec2(7.0, -3.0)) > 0.5) c = vec3(0.02);
-			if (bx(vec2(abs(car.x), car.y), vec2(4.0, -2.0), vec2(6.0, 0.0)) > 0.5) c = vec3(1.0, 0.1, 0.1);
+			float z = 30.0 / (hz - p.y + 0.6), bend = 26.0 * sin(st * 0.3) / ((hz - p.y) * 0.25 + 2.2);
+			float x = (p.x - 32.0 - bend) * z, k = step(0.5, fract(z * 0.8 + t * 0.8));
+			c = mix(vec3(0.06, 0.26, 0.12), vec3(0.08, 0.32, 0.14), k);
+			if (abs(x) < 17.0) c = vec3(0.52, 0.40, 0.26) * (0.9 + 0.1 * k);
+			if (abs(abs(x) - 24.0) < 3.0 && fract(z * 1.6 + t * 1.6) < 0.45) c = vec3(0.80, 0.72, 0.60);
 		}
-	} else if (g == 1) {                                // moths that come down in ribbons, and a lamp that shoots at them
-		c = vec3(0.01, 0.0, 0.05) + step(0.985, ihash(vec2(p.x, floor(p.y + t * 9.0)))) * vec3(0.5, 0.6, 0.9);
-		for (int i = 0; i < 9; i++) {
-			float fi = float(i), u = st * 0.35 + fi * 0.11;
-			vec2 m = floor(vec2(32.0 + 24.0 * sin(u * 5.0), 66.0 - mod(u, 1.0) * 60.0));
-			vec2 d = abs(p - m);
-			float fl = mod(floor(t * 8.0) + fi, 2.0);
-			if (d.x < 1.0 && d.y < 3.0) c = vec3(1.0, 0.95, 0.6);
-			else if (d.x < 5.0 - fl * 2.0 && d.x + d.y * 1.2 < 6.0 && p.y > m.y - 2.0) c = hue(fi * 0.13);
+		vec2 s = p - vec2(32.0 + 7.0 * sin(st * 0.6), 10.0);
+		if (length(s - vec2(1.0, 6.0)) < 7.5) c = mix(vec3(0.95, 0.45, 0.55), vec3(0.65, 0.20, 0.45), step(0.5, fract(length(s - vec2(1.0, 6.0)) * 0.27)));
+		if (abs(s.y + 2.0) < 2.0 && abs(s.x) < 11.0) c = vec3(0.85, 0.80, 0.45);
+		if (length(s - vec2(-11.0, 9.0)) < 3.0) c = vec3(1.0, 0.92, 0.45);
+		if (abs(s.x + 10.0) < 1.0 && s.y > -1.0 && s.y < 7.0) c = vec3(0.85, 0.80, 0.45);
+	} else if (g == 1) {                                // moths round a street lamp that swings
+		c = mix(vec3(0.03, 0.01, 0.10), vec3(0.10, 0.03, 0.22), p.y / 72.0);
+		vec2 l = vec2(32.0 + 9.0 * sin(t * 1.1), 46.0);
+		float lit = 1.0 - smoothstep(0.10, 0.75, abs(p.x - l.x) / max(l.y + 6.0 - p.y, 1.0));
+		if (p.y < l.y) c = mix(c, vec3(0.95, 0.72, 0.28), floor(lit * 4.0) / 4.0 * 0.55);
+		if (abs(p.x - mix(32.0, l.x, (72.0 - p.y) / 26.0)) < 1.0 && p.y > l.y) c = vec3(0.35, 0.30, 0.45);
+		if (abs(p.x - l.x) < 8.0 - (p.y - l.y) * 0.9 && p.y > l.y - 1.0 && p.y < l.y + 7.0) c = vec3(0.20, 0.55, 0.50);
+		if (length(p - l + vec2(0.0, 2.0)) < 3.5) c = vec3(1.0, 0.97, 0.75);
+		for (int i = 0; i < 7; i++) {
+			float fi = float(i), a = st * (0.7 + 0.13 * fi) + fi * 2.1, r = 11.0 + 2.6 * fi;
+			vec2 m = floor(l + vec2(cos(a) * r, -6.0 + sin(a * 1.4) * r * 0.75)), d = p - m;
+			float fl = 2.0 + 2.5 * mod(floor(t * 9.0) + fi, 2.0);
+			if (abs(abs(d.x) - fl * 0.5 - 0.5) < fl * 0.5 && d.y > -1.5 && d.y < 1.0 + abs(d.x) * 0.6) c = mix(vec3(0.95, 0.88, 0.75), hue(fi * 0.15), 0.35);
+			if (abs(d.x) < 1.0 && abs(d.y) < 2.0) c = vec3(0.35, 0.22, 0.20);
 		}
-		vec2 s = p - floor(vec2(32.0 + 22.0 * sin(st * 1.3), 5.0));
-		if (abs(s.x) < 5.0 - s.y && s.y >= -2.0 && s.y < 4.0) c = vec3(0.3, 1.0, 0.8);
-		if (abs(s.x) < 0.8 && s.y > 4.0 && fract(p.y * 0.05 - t * 2.5) < 0.18) c = vec3(1.0, 1.0, 0.5);
-	} else if (g == 2) {                                // a blob that hops up a tower that turns
+	} else if (g == 2) {                                // a beanstalk without an end, and a caterpillar in no hurry
 		c = mix(vec3(0.05, 0.10, 0.35), vec3(0.20, 0.45, 0.85), p.y / 72.0);
-		float up = t * 9.0, y = p.y + up, row = floor(y / 14.0);
-		float a = acos(clamp((p.x - 32.0) / 22.0, -1.0, 1.0));
-		if (abs(p.x - 32.0) < 22.0) {
-			float l = sin(a) * 0.7 + 0.3;
-			c = vec3(0.62, 0.40, 0.28) * l * (mod(floor(y / 4.0) + floor(a * 5.0 + t * 0.8 + mod(floor(y / 4.0), 2.0) * 0.5), 2.0) < 1.0 ? 1.0 : 0.82);
-			if (mod(y, 14.0) < 3.0 && ihash(vec2(row, floor(a * 1.6 + t * 0.27))) > 0.35) c = vec3(0.30, 0.95, 0.40) * l;
+		float y = p.y + t * 7.0, sx = 32.0 + 5.0 * sin(y * 0.07);
+		if (length((vec2(mod(p.x + t * 3.0, 40.0), mod(p.y, 30.0)) - vec2(20.0, 15.0)) * vec2(0.5, 1.2)) < 5.0) c = mix(c, vec3(0.75, 0.88, 1.0), 0.45);
+		float row = floor(y / 13.0), sd_ = mod(row, 2.0) < 1.0 ? 1.0 : -1.0;
+		vec2 f = vec2((p.x - sx) * sd_, mod(y, 13.0) - 6.0 - (p.x - sx) * sd_ * 0.25);
+		if (f.x > 0.0 && f.x < 20.0 && abs(f.y) < 4.2 * sin(f.x / 20.0 * 3.14)) c = abs(f.y) < 0.8 ? vec3(0.65, 1.0, 0.45) : vec3(0.20, 0.72, 0.28);
+		if (abs(p.x - sx) < 2.6) c = vec3(0.14, 0.52, 0.20) * (p.x > sx ? 0.8 : 1.2);
+		for (int i = 0; i < 5; i++) {
+			float by = 24.0 + 5.0 * float(i) + 1.6 * sin(st * 4.0 + float(i) * 1.3);
+			vec2 b = p - vec2(32.0 + 5.0 * sin((by + t * 7.0) * 0.07) + 4.0, by);
+			if (length(b) < 4.0) c = i == 4 ? vec3(1.0, 0.55, 0.30) : mod(float(i), 2.0) < 1.0 ? vec3(0.95, 0.90, 0.35) : vec3(0.95, 0.72, 0.25);
+			if (i == 4 && length(b - vec2(1.0, 1.0)) < 1.0) c = vec3(0.05);
 		}
-		vec2 b = p - floor(vec2(32.0, 30.0 + 12.0 * abs(sin(t * 3.2))));
-		if (length(b * vec2(1.0, 1.1)) < 5.2) c = vec3(1.0, 0.75, 0.10);
-		if (length(vec2(abs(b.x) - 2.0, b.y - 1.0)) < 1.3) c = vec3(0.0);
-	} else if (g == 3) {                                // a tunnel, in lines
-		vec2 d = p - vec2(32.0 + 8.0 * sin(t * 0.7), 36.0 + 8.0 * cos(t * 0.9));
-		float r = max(abs(d.x), abs(d.y)), an = atan(d.y, d.x), z = 40.0 / (r + 1.0) + t * 2.2;
-		float ln = max(smoothstep(0.80, 0.98, fract(z)), smoothstep(0.93, 0.99, abs(cos(an * 4.0))));
-		c = hue(z * 0.06 + sd) * ln * clamp(r / 26.0, 0.1, 1.0);
-		vec2 s = abs(p - vec2(32.0, 14.0));
-		c = mix(c, vec3(1.0), step(abs(s.x * 0.6 + (p.y - 14.0) - 4.0), 0.9) * step(s.x, 9.0));
-	} else if (g == 4) {                                // a small yellow submarine's cousin: a fish with a lamp, a cave
+	} else if (g == 3) {                                // a flower of glass that turns itself inside out
+		vec2 d = p - vec2(32.0, 36.0);
+		float r = length(d), an = abs(fract((atan(d.y, d.x) + t * 0.25) / 6.2832 * 6.0) - 0.5);
+		float k = sin(r * 0.30 - t * 1.6 + 3.0 * an) + sin(an * 9.0 + r * 0.12 + t);
+		c = hue(floor(k * 2.0) * 0.12 + sd + t * 0.03) * (0.35 + 0.65 * step(0.0, k)) * step(r, 33.0);
+		c = mix(c, vec3(1.0, 0.98, 0.9), step(abs(k), 0.10) * step(r, 33.0));
+	} else if (g == 4) {                                // a fish with a lamp, and a cave
 		float x = p.x + t * 14.0;
 		float lo = 12.0 + 7.0 * sin(x * 0.09) + 4.0 * sin(x * 0.23), hi = 62.0 + 6.0 * sin(x * 0.07 + 2.0) - 3.0 * sin(x * 0.31);
 		c = mix(vec3(0.0, 0.06, 0.16), vec3(0.0, 0.28, 0.42), p.y / 72.0);
@@ -99,31 +102,36 @@ vec3 game(int g, vec2 p, float t, float sd) {
 		if (sh < 0.0) c = hue(id * 1.7);
 		if (abs(rx) > 9.7) c = vec3(0.25, 0.02, 0.05);
 		if (abs(p.y - 36.0) < 1.0) c = vec3(1.0, 0.1, 0.1);
-	} else if (g == 6) {                                // two robots, boxing
+	} else if (g == 6) {                                // two old radiators, who play ball
 		c = mix(vec3(0.35, 0.05, 0.30), vec3(0.08, 0.02, 0.20), p.y / 72.0);
-		if (p.y < 16.0) c = mod(floor(p.x / 6.0 + (p.y - 8.0) * (p.x - 32.0) * 0.006), 2.0) < 1.0 ? vec3(0.20, 0.55, 0.65) : vec3(0.12, 0.40, 0.52);
+		if (p.y < 16.0) c = mod(floor(p.x / 8.0) + floor(p.y / 5.0), 2.0) < 1.0 ? vec3(0.20, 0.45, 0.50) : vec3(0.14, 0.34, 0.42);
+		float u = fract(t * 0.45), go = abs(u * 2.0 - 1.0), v = fract(u * 2.0);
 		for (int i = 0; i < 2; i++) {
 			float s = i == 0 ? 1.0 : -1.0;
-			vec2 r = p - vec2(32.0 - s * (13.0 + 2.0 * sin(st * 3.0 + float(i))), 16.0);
+			vec2 r = p - vec2(32.0 - s * 20.0, 14.0 + 3.0 * abs(sin(st * 3.0 + float(i) * 1.5)));
 			r.x *= s;
-			float hit = step(0.6, sin(st * 5.0 + float(i) * 2.4));
-			vec3 k = i == 0 ? vec3(1.0, 0.70, 0.10) : vec3(0.20, 0.75, 1.0);
-			if (bx(r, vec2(-5.0, 12.0), vec2(5.0, 26.0)) > 0.5 || bx(r, vec2(-4.0, 28.0), vec2(4.0, 35.0)) > 0.5) c = k;
-			if (bx(vec2(abs(r.x), r.y), vec2(1.0, 0.0), vec2(4.0, 11.0)) > 0.5) c = k * 0.6;
-			if (bx(r, vec2(5.0, 19.0), vec2(9.0 + 8.0 * hit, 23.0)) > 0.5) c = k * 0.8;
-			if (bx(r, vec2(1.0, 30.0), vec2(4.0, 33.0)) > 0.5) c = vec3(1.0, 0.15, 0.15);
-			if (bx(p, vec2(i == 0 ? 4.0 : 36.0, 64.0), vec2(i == 0 ? 28.0 - 14.0 * fract(t * 0.07) : 60.0 - 18.0 * fract(t * 0.09), 68.0)) > 0.5) c = vec3(1.0, 0.9, 0.2);
+			vec3 k = i == 0 ? vec3(0.90, 0.88, 0.80) : vec3(0.55, 0.85, 0.72);
+			if (bx(r, vec2(-9.0, 4.0), vec2(8.0, 26.0)) > 0.5) c = k * (mod(r.x + 9.0, 4.0) < 1.0 ? 0.45 : 1.0);
+			if (bx(r, vec2(-8.0, 0.0), vec2(-5.0, 4.0)) > 0.5 || bx(r, vec2(4.0, 0.0), vec2(7.0, 4.0)) > 0.5) c = k * 0.5;
+			if (length(r - vec2(1.0, 20.0)) < 2.0 || length(r - vec2(5.0, 20.0)) < 2.0) c = vec3(0.05);
+			if (bx(r, vec2(0.0, 13.0), vec2(6.0, 15.0)) > 0.5) c = vec3(0.85, 0.25, 0.25);
 		}
-	} else {                                            // bubbles that split
-		c = mix(vec3(0.30, 0.02, 0.20), vec3(0.02, 0.05, 0.30), step(18.0, p.y + 6.0 * sin(p.x * 0.2)));
-		for (int i = 0; i < 6; i++) {
-			float fi = float(i), r = 4.0 + mod(fi * 3.0, 7.0);
-			vec2 b = vec2(8.0 + abs(mod(t * (7.0 + fi * 2.0) + fi * 19.0, 96.0) - 48.0), 6.0 + r + 34.0 * abs(sin(t * (0.9 + 0.1 * fi) + fi)));
-			float d = length(p - b);
-			if (d < r) c = hue(fi * 0.17 + 0.05) * (d > r - 1.5 ? 0.6 : 1.0) + step(length(p - b - vec2(-r, r) * 0.35), r * 0.22);
-		}
-		vec2 m = p - vec2(floor(32.0 + 20.0 * sin(st * 0.8)), 3.0);
-		if (bx(m, vec2(-3.0, -3.0), vec2(3.0, 5.0)) > 0.5) c = vec3(0.3, 1.0, 0.4);
+		vec2 b = p - vec2(mix(18.0, 46.0, go), 30.0 + 26.0 * v * (1.0 - v) * 4.0 * 0.8);
+		if (length(b) < 5.0) c = b.x * b.y > 0.0 ? vec3(1.0, 0.85, 0.2) : vec3(0.95, 0.3, 0.3);
+	} else {                                            // a waiter on one wheel, and far too many plates
+		c = mix(vec3(0.28, 0.12, 0.06), vec3(0.10, 0.04, 0.12), p.y / 72.0);
+		if (p.y < 8.0) c = mod(floor((p.x + t * 9.0) / 8.0), 2.0) < 1.0 ? vec3(0.85, 0.78, 0.65) : vec3(0.30, 0.10, 0.12);
+		float sway = sin(st * 1.7), wx_ = 32.0 + 8.0 * sin(st * 0.8);
+		vec2 m = p - vec2(wx_, 8.0);
+		float wr_ = length(m - vec2(0.0, 6.0));
+		if (abs(wr_ - 5.0) < 1.0 || (wr_ < 5.0 && abs(fract((atan(m.y - 6.0, m.x) + t * 3.0) * 0.955) - 0.5) < 0.12)) c = vec3(0.80, 0.80, 0.85);
+		if (bx(m, vec2(-4.0, 12.0), vec2(4.0, 24.0)) > 0.5) c = abs(m.x) < 1.5 ? vec3(0.95) : vec3(0.12, 0.16, 0.38);
+		if (length(m - vec2(0.0, 28.0)) < 4.0) c = vec3(0.98, 0.75, 0.55);
+		if (bx(m, vec2(-3.0, 26.0), vec2(3.0, 27.0)) > 0.5) c = vec3(0.25, 0.10, 0.05);
+		if (bx(m, vec2(4.0, 21.0), vec2(12.0, 23.0)) > 0.5) c = vec3(0.12, 0.16, 0.38);
+		if (bx(m, vec2(10.0, 22.0), vec2(12.0, 30.0)) > 0.5) c = vec3(0.98, 0.75, 0.55);
+		float n_ = floor((m.y - 30.0) / 3.0);
+		if (n_ >= 0.0 && n_ < 10.0) { float x = m.x - 11.0 - sway * n_ * n_ * 0.09; float yy = mod(m.y - 30.0, 3.0); if (abs(x) < 4.0 + yy * 1.2) c = yy < 1.0 ? vec3(0.45, 0.55, 0.70) : mod(n_, 3.0) < 1.0 ? vec3(0.95, 0.45, 0.40) : vec3(0.96, 0.96, 0.92); }
 	}
 	return c;
 }

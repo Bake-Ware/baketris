@@ -75,6 +75,19 @@ void fragment() {
 	float wv = 0.040 * sin(tq.x * 13.0 + clock * sp + s * 9.0) + 0.030 * sin(tq.x * 29.0 - clock * sp * 1.3) + 0.045 * (vnoise(vec2(tq.x * 6.0 + s * 30.0, 2.0)) - 0.5);
 	float hem = -oq.y - 0.415 - wv;
 	sd = max(sd, hem);
+	// one alone, or thrown: no sheet with a hem but a wisp, that leans, with two short arms and a tail that curls away under it
+	bool lone = front && (welds == 0 || dying > 0.5);
+	vec2 lo = o;
+	if (lone) {
+		float ld = fract(s * 5.3 + float(bk_kind) * 0.5 + 0.1) < 0.5 ? 1.0 : -1.0, la = 0.24 * ld;
+		lo = vec2(o.x * cos(la) + o.y * sin(la), o.y * cos(la) - o.x * sin(la));
+		float t = clamp((0.14 - lo.y) / 0.62, 0.0, 1.0);
+		float tx = ld * 0.30 * t * t + 0.035 * sin(t * 5.0 - clock * sp * 1.5 + s * 9.0) * t;
+		sd = min(length(lo - vec2(0.0, 0.14)) - 0.290, max(abs(lo.x - tx) - 0.290 * (1.0 - pow(t, 1.25)), lo.y - 0.14) * 0.86);
+		float wa = 0.04 * sin(clock * sp * 1.7 + s * 20.0);
+		sd = min(sd, seg(vec2(abs(lo.x), lo.y), vec2(0.20, -0.06), vec2(0.385, 0.05 + wa * sign(lo.x))) - 0.052);
+		hem = -9.0;
+	}
 	// the sheet: folds that fall from its shoulders, light from inside, the moon from above
 	vec2 fq = vec2(tq.x + 0.22 * (vnoise(tq * vec2(1.7, 0.7) + s * 20.0) - 0.5) * 2.0, tq.y);
 	float fo = sin(fq.x * 9.5 + s * 11.0 + 0.7 * sin(tq.y * 1.9 + clock * 0.6 + s * 5.0));
@@ -136,8 +149,9 @@ void fragment() {
 	float z = 1.14;
 	bool has = head;
 	if (bk_kind == 1 && welds == 2 && (wu || wd) && (wl || wr)) { fc = vec2(wr ? 0.5 : -0.5, wu ? 0.5 : -0.5); z = 1.75; has = true; }
+	if (lone) { fc = vec2(0.0, 0.10); z = 0.96; }
 	if (has && front) {
-		vec2 q = (o - fc) / z;
+		vec2 q = ((lone ? lo : o) - fc) / z;
 		float fp = px / z;
 		vec2 to = bk_who == 1 ? vec2(0.35 * sin(clock * 0.9 + s * 9.0), -0.8) : (piece_at.xy - mid_.xy - fc) * 0.12;
 		if (bk_who == 2) to = vec2(-0.7, 0.1);
@@ -231,7 +245,7 @@ void fragment() {
 	if (dying > 0.5) {
 		float n = vnoise(op.xy * 4.0 + s * 40.0 + vec2(0.0, -rise * 6.0)) * 0.65 + vnoise(op.xy * 9.0 + s * 20.0) * 0.35;
 		float g = smoothstep(0.35, 1.0, rise) * 1.05 + 0.30 * smoothstep(0.0, -0.5, op.y) * rise;
-		if (n < g - 0.06 || (face && sd > 0.03) || !front) discard;
+		if (n < g - 0.06 || !face || sd > 0.012) discard;
 		c = mix(c, vec3(0.65, 1.0, 0.88), 0.35 * rise) * (1.0 + 0.5 * (1.0 - rise));
 		c += vec3(0.6, 1.0, 0.85) * smoothstep(0.07, 0.0, abs(n - g)) * step(0.01, g);
 		c = mix(c, vec3(1.0), smoothstep(0.08, 0.0, bk2.y) * 0.75);

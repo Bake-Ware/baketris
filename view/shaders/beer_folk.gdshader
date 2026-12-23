@@ -35,6 +35,8 @@ void fragment() {
 	float px = fwidth(op.x) + fwidth(op.y) + 0.0004, a = atan(op.x + 0.055, op.z), t = (op.y + 0.455) / 0.79;
 	float lit = clamp(0.5 - 0.4 * n.x + 0.35 * n.y, 0.0, 1.0);
 	vec3 beer_ = mix(vec3(0.38, 0.085, 0.006), vec3(0.95, 0.36, 0.010), who.y), c;
+	float brew = fract(who.x * 37.0);                                 // light, amber, dark, and one with cherries in it
+	if (brew < 0.28) beer_ = mix(vec3(0.17, 0.045, 0.018), vec3(0.26, 0.075, 0.025), who.y); else if (brew < 0.52) beer_ = mix(vec3(0.92, 0.58, 0.13), vec3(1.0, 0.72, 0.24), who.y); else if (brew < 0.70) beer_ = mix(vec3(0.50, 0.030, 0.030), vec3(0.72, 0.06, 0.05), who.y);
 	vec3 e = vec3(0.0);
 	vec3 foam = mix(vec3(0.42, 0.24, 0.11), vec3(0.95, 0.76, 0.50), lit) * (0.86 + 0.2 * vnoise(op.xy * 16.0 + who.x * 9.0));
 	if (part > 2.5) { c = foam; e = c * 0.08; }
@@ -51,7 +53,7 @@ void fragment() {
 		float w = disc(ey, vec2(0.0), vec2(0.062, 0.078 * (1.0 - 0.9 * shut)), px);
 		float pu = w * disc(ey, vec2(0.0, -0.005), vec2(0.034, 0.046), px);
 		float arc = smoothstep(px, -px, abs(length(ey + vec2(0.0, 0.03)) - 0.06) - 0.014) * step(-0.02, ey.y);
-		vec3 ink = vec3(0.035, 0.012, 0.010);
+		vec3 ink = vec3(0.035, 0.012, 0.010) + (brew < 0.28 ? vec3(0.90, 0.66, 0.42) * step(0.55, hap) : vec3(0.0));
 		if (hap > 0.5) c = mix(c, ink, arc);
 		else c = mix(mix(c, vec3(1.0, 0.95, 0.88), w), ink, pu);
 		float mo = disc(q, vec2(0.0, -0.125), vec2(0.060 + 0.02 * sing, 0.014 + 0.062 * sing), px);

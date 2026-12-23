@@ -49,7 +49,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * vec2(1.6, 1.0) * 1.12;
 	vec3 c;
 	float grain = vnoise(vec2(q.x * 60.0, q.y * 2.2)) * 0.5 + vnoise(vec2(q.x * 160.0, q.y * 5.0)) * 0.5;
-	vec3 wood = mix(vec3(0.085, 0.030, 0.012), vec3(0.20, 0.080, 0.030), grain);
+	vec3 wood = mix(vec3(0.060, 0.026, 0.016), vec3(0.140, 0.064, 0.034), grain);
 	float low = -0.36;
 	// the panels: four across each side, twelve panes each
 	float W = 0.56;
@@ -59,10 +59,10 @@ void fragment() {
 	if (q.y > low) {
 		// the light behind: a lamp in the garden, the last of the day over it
 		float lamp = exp(-dot((q - vec2(-1.35, -0.05)) * vec2(1.0, 0.9), (q - vec2(-1.35, -0.05)) * vec2(1.0, 0.9)) * 2.2) + exp(-dot(q - vec2(1.42, 0.25), q - vec2(1.42, 0.25)) * 2.0);
-		vec3 day = mix(vec3(1.0, 0.50, 0.20), vec3(0.52, 0.30, 0.40), smoothstep(-0.2, 1.0, q.y));
+		vec3 day = mix(vec3(0.34, 0.40, 0.62), vec3(0.13, 0.20, 0.46), smoothstep(-0.2, 1.0, q.y));    // (blue: so that what is warm is the counter and the stack)
 		day = mix(day, vec3(0.32, 0.26, 0.55), mood.y * 0.7);
 		day = mix(day, vec3(1.0, 0.16, 0.06), mood.x * 0.65);
-		vec3 lit = day * (0.13 + 0.60 * lamp) * (1.0 + 0.10 * heat + 0.12 * beat * heat * 0.5 + 0.5 * mood.w + 0.6 * boom);
+		vec3 lit = (day * (0.34 + 0.12 * lamp) + vec3(0.80, 0.42, 0.18) * 0.34 * lamp * lamp) * (1.0 + 0.10 * heat + 0.12 * beat * heat * 0.5 + 0.5 * mood.w + 0.6 * boom);
 		lit = mix(lit, mix(vec3(0.95, 0.10, 0.015), vec3(1.0, 0.50, 0.08), lamp) * (0.42 + 0.55 * lamp + 0.18 * beat), drive * 0.92);
 		// shadows: they are sharper the nearer they stand to the paper
 		float sh = 0.0;

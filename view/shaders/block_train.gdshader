@@ -11,7 +11,7 @@ varying flat float turn;
 varying vec3 op;
 varying vec3 on;
 varying flat vec4 way_;       // xy which way this one goes, z what it is, w how far its wheels have turned
-// Every piece a little train: an engine at its head and three of its colour's wagons coupled on behind, up and down and round the corners.
+// Every piece a little train in one colour: an engine at its head, three wagons of its kind behind it, wheels along its lower edge, dark round it.
 // A cleared row is a train of its own: the engine takes up the slack, wagon by wagon, and it goes, faster and faster, and off the rails.
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
@@ -61,33 +61,26 @@ void fragment() {
 	float front = step(0.6, on.z);
 	vec2 p = op.xy;
 	vec2 f = way_.xy;
-	vec2 u = abs(f.x) > 0.5 ? vec2(0.0, 1.0) : vec2(-f.y, 0.0);            // its wheels are below, or on the right hand as it climbs
-	vec2 q = vec2(dot(p, f), dot(p, u));
 	int k = int(way_.z + 0.5);
+	bool down = dying > 0.5 || !bk_has(bk.y, 2), up = dying > 0.5 || !bk_has(bk.y, 1);
 	vec3 c, c_;
 	float gl, em, g_, e_;
 	float e = 0.007 + fwidth(op.x) * 0.45;
-	float h = car(q, k, col, way_.w, sd, c, gl, em);
-	float hx = car(q + vec2(e, 0.0), k, col, way_.w, sd, c_, g_, e_), hy = car(q + vec2(0.0, e), k, col, way_.w, sd, c_, g_, e_);
-	vec2 s = -clamp(vec2(hx - h, hy - h) / e * 0.055, vec2(-1.2), vec2(1.2));
-	vec2 lean = f * s.x + u * s.y;
-	c *= 0.55 + 0.45 * smoothstep(0.1, 0.8, h);
-	// what couples it to the next: two buffers and a hook, wherever they meet
+	float in_ = -body_at(p, 0.09).z;                                          // how far in from where the piece ends
+	float h = car(p, k, col, way_.w * f.x, in_, down, up, c, gl, em);
+	float hx = car(p + vec2(e, 0.0), k, col, way_.w * f.x, -body_at(p + vec2(e, 0.0), 0.09).z, down, up, c_, g_, e_), hy = car(p + vec2(0.0, e), k, col, way_.w * f.x, -body_at(p + vec2(0.0, e), 0.09).z, down, up, c_, g_, e_);
+	vec2 lean = -clamp(vec2(hx - h, hy - h) / e * 0.055, vec2(-1.2), vec2(1.2));
+	// one is coupled to the next: a seam, no more
 	vec2 a = abs(p);
 	bool wx = bk_has(bk.y, p.x > 0.0 ? 8 : 4), wy = bk_has(bk.y, p.y > 0.0 ? 1 : 2);
-	float along = -1.0, across = 0.0;
-	if (wx && a.x > a.y) { along = 0.5 - a.x; across = p.y; }
-	else if (wy && a.y >= a.x) { along = 0.5 - a.y; across = p.x; }
-	if (along >= 0.0 && along < 0.080 && abs(across) < 0.23) {
-		if (abs(across) < 0.045) { c = col * 0.20; gl = 0.4; em = 0.0; lean = vec2(0.0); }          // one hook
-	}
-	float in_ = -body_at(p, 0.03).z;                                          // dark only where one train ends and another begins
-	c *= mix(0.22, 1.0, smoothstep(0.004, 0.040, in_));
+	float seam = 1.0;
+	if (dying < 0.5) { if (wx) seam = min(seam, smoothstep(0.004, 0.022, 0.5 - a.x)); if (wy) seam = min(seam, smoothstep(0.004, 0.022, 0.5 - a.y)); }
+	c *= mix(0.45, 1.0, seam);
+	c = mix(vec3(0.008, 0.006, 0.006), c, smoothstep(0.032, 0.054, in_));             // dark only where one train ends and another begins
 	em *= smoothstep(0.004, 0.040, in_);
 	vec3 n = normalize(vec3(lean, 1.0));
 	if (front < 0.5) {                                                // its roof, its ends
-		c = col * (0.42 + 0.25 * step(0.5, on.y)) * (0.8 + 0.3 * vnoise(tq * 7.0));
-		c *= 1.0 - 0.6 * step(0.46, abs(fract(op.z * 3.0) - 0.5)) ;
+		c = col * (0.30 + 0.25 * step(0.5, on.y));
 		gl = 0.5; em = 0.0; n = on;
 	} else NORMAL = RELIEF(n);
 	vec3 l1 = normalize(vec3(-0.40, 0.62, 0.95));
@@ -97,7 +90,7 @@ void fragment() {
 	vec3 ALB = c;
 	ROUGHNESS = mix(0.8, 0.3, clamp(gl, 0.0, 1.0));
 	SPECULAR = mix(0.2, 0.6, clamp(gl, 0.0, 1.0));
-	if (heat > 1.0 && front > 0.5) EMI += vec3(1.0, 0.45, 0.08) * smoothstep(-0.36, -0.47, q.y) * (heat - 1.0) * 0.45 * step(0.55, vnoise(vec2(q.x * 26.0 + heat_t * 9.0, clock * 11.0)));     // sparks under the wheels
+	if (heat > 1.0 && front > 0.5) EMI += vec3(1.0, 0.45, 0.08) * smoothstep(-0.36, -0.47, p.y) * float(down) * (heat - 1.0) * 0.45 * step(0.55, vnoise(vec2(p.x * 26.0 + heat_t * 9.0, clock * 11.0)));     // sparks under the wheels
 	block_fire(ALB, EMI, tq, sd, smoothstep(0.3, 0.5, max(a.x, a.y)), armed * step(0.9, piece));
 	EMI += col * piece * 0.10;
 	EMI = mix(EMI, inst.rgb * 1.6 + 0.35, turn * 0.8);

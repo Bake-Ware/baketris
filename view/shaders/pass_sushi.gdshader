@@ -24,7 +24,7 @@ void fragment() {
 	vec3 av = 0.25 * (textureLod(TEXTURE, uv + vec2(0.004, 0.006), 0.0).rgb + textureLod(TEXTURE, uv - vec2(0.004, 0.006), 0.0).rgb + textureLod(TEXTURE, uv + vec2(0.004, -0.006), 0.0).rgb + textureLod(TEXTURE, uv - vec2(0.004, -0.006), 0.0).rgb);
 	c = mix(c, av, 0.35 * (1.0 - w));                                   // the room is a little out of focus: the counter is what one looks at
 	c += max(av - 0.55, 0.0) * vec3(1.0, 0.55, 0.30) * 0.45 * (1.0 - w);
-	c = mix(c, c * vec3(1.08, 0.98, 0.86), 0.7 * (1.0 - w));
+	c = mix(c, c * vec3(0.94, 0.94, 0.96), 0.7 * (1.0 - w));
 	if (drive > 0.0) {                                                // the grill is up: heat comes in from both sides
 		float e = abs(uv.x - 0.5) * 2.0;
 		float f = pn(vec2(uv.x * 14.0, uv.y * 5.0 + clock * 2.6)) * 0.6 + pn(vec2(uv.x * 31.0, uv.y * 11.0 + clock * 4.4)) * 0.4;
