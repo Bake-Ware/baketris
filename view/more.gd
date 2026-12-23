@@ -62,35 +62,35 @@ const OF := [
 	},
 	# -- 71 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "SUSHI BAR", "file": "sushi", "join": P, "group": 7, "clear": "slice", "plate": Plates.PRINT,
-		"pal": ["f0567c", "3c78b8", "f6c838", "2c9c84", "9468b4", "88b438", "fa7038"],
+		"name": "SUSHI BAR", "file": "sushi", "join": P, "group": 7, "clear": {"how": Clears.OWN, "cut": "strips", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.80, 0.0), "in": "fff4e0", "dust": 0.2, "extra": 0.8}, "plate": Plates.PRINT,
+		"pal": ["ff5a72", "3a78c8", "ffc22a", "18a088", "a050b8", "86bc2c", "ff6a14"],
 		"ui": {"text": "fff6e4", "dim": "dcc4a0", "accent": "ffcf6a", "hot": "ff4a30", "rad": 8, "panel": "2c1810e0", "line": "c89058"},
 		"fx": {"grav": 20.0, "size": 0.2, "emis": 0.1, "metal": 0.0, "spark": "fff0d8", "sgrav": 6.0, "spower": 0.9},
 	},
 	# -- 72 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "VOLCANO ISLAND", "file": "volcano", "join": P, "group": 3, "clear": "burn", "plate": Plates.STONE,
+		"name": "VOLCANO ISLAND", "file": "volcano", "join": P, "group": 3, "clear": {"how": Clears.OWN, "cut": "shards", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.95, 0.0), "in": "3a1408", "dust": 0.5, "extra": 1.0}, "plate": Plates.STONE,
 		"pal": ["e84a7c", "2a88d8", "f6b824", "14b89c", "9458cc", "8cc030", "f05a20"],
 		"ui": {"text": "fff2dc", "dim": "d8b090", "accent": "ffc83a", "hot": "ff4a1a", "rad": 12, "panel": "1c1428d8", "line": "d88a40"},
 		"fx": {"grav": 22.0, "size": 0.24, "emis": 0.2, "metal": 0.0, "spark": "ff9a3a", "sgrav": -4.0, "spower": 2.0},
 	},
 	# -- 73 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "TRAIN SET", "file": "train", "join": P, "group": 7, "clear": "bricks", "plate": Plates.STAMPED,
+		"name": "TRAIN SET", "file": "train", "join": P, "group": 7, "clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.05, 0.0), "in": "ffffff", "dust": 1.6, "extra": 0.5}, "plate": Plates.STAMPED,
 		"pal": ["d83a64", "2f74c0", "eab02c", "1f9c80", "8450b0", "78a42c", "e0521c"],
 		"ui": {"text": "fff6e2", "dim": "d4c09c", "accent": "ffd05a", "hot": "ff4a2a", "rad": 6, "panel": "1c2c20e0", "line": "c89a50"},
 		"fx": {"grav": 26.0, "size": 0.22, "emis": 0.06, "metal": 0.4, "spark": "fff4e0", "sgrav": -8.0, "spower": 1.2},
 	},
 	# -- 74 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "CANDY SHOP", "file": "candy", "join": P, "group": 7, "clear": "glass", "plate": Plates.SOFT,
+		"name": "CANDY SHOP", "file": "candy", "join": P, "group": 7, "clear": {"how": Clears.OWN, "cut": "shards", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.90, 0.0), "in": "ffffff", "dust": 0.4, "extra": 1.0}, "plate": Plates.SOFT,
 		"pal": ["ff4a8c", "3a9cff", "ffc824", "18ccaa", "a45cf0", "94d830", "ff6a2c"],
 		"ui": {"text": "fff4fa", "dim": "f0c4dc", "accent": "ffe05a", "hot": "ff3a6a", "rad": 30, "panel": "5a1c44e0", "line": "ffb0d4"},
 		"fx": {"grav": 22.0, "size": 0.2, "emis": 0.3, "metal": 0.0, "spark": "fff0fa", "sgrav": 8.0, "spower": 1.4},
 	},
 	# -- 75 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "SPACE STATION", "file": "station", "join": P, "group": 4, "clear": "drift", "plate": Plates.SCREEN,
+		"name": "SPACE STATION", "file": "station", "join": P, "group": 4, "clear": {"how": Clears.OWN, "cut": "grid2", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "20262e", "dust": 0.8, "extra": 0.8}, "plate": Plates.SCREEN,
 		"pal": ["e84c80", "3a8ce0", "f0b830", "20c4a4", "9060d8", "90c434", "f06428"],
 		"ui": {"text": "eaf6ff", "dim": "90a8c0", "accent": "5ad0ff", "hot": "ff7a3a", "rad": 4, "panel": "0c141cdc", "line": "9ab0c4"},
 		"fx": {"grav": 0.0, "size": 0.22, "emis": 0.2, "metal": 0.4, "spark": "c8ecff", "sgrav": 0.0, "spower": 2.0},
