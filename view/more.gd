@@ -44,7 +44,8 @@ const OF := [
 	},
 	# -- 69 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "DEEP SEA", "file": "sub", "join": P, "group": 3, "clear": "stone", "plate": Plates.STAMPED,
+		"name": "DEEP SEA", "file": "sub", "join": P, "group": 3, "plate": Plates.STAMPED,
+		"clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.05, 0.0), "in": "ffffff", "dust": 0.0, "extra": 1.0},
 		"pal": ["f04a88", "3a94f0", "f4bc2c", "1cdcb4", "9a5cf0", "98d834", "ff6430"],
 		"ui": {"text": "d8fff0", "dim": "70a898", "accent": "58ffb8", "hot": "ff7a3a", "rad": 10, "panel": "03100ed8", "line": "b8863c"},
 		"fx": {"grav": -3.0, "size": 0.18, "emis": 0.5, "metal": 0.3, "spark": "a0ffe8", "sgrav": -9.0, "spower": 1.6},
