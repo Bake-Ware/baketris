@@ -517,7 +517,7 @@ def level(w):
                 break
             g *= 10 ** (np.clip(d, -12, 6) / 20 * 0.8)
         n = np.nonzero(np.abs(y) > 0.0012)[0]
-        out[k] = fade(y[:n[-1] + 1] if len(n) else y, 0.0008, min(0.03, len(y) / SR * 0.25))
+        out[k] = fade(y[:n[-1] + 1] if len(n) else y, 0.0008, 0.2 if k == "kaboom" else min(0.03, len(y) / SR * 0.25))
     return out
 
 
@@ -671,4 +671,616 @@ def digger():
         w[f"c{k}"] = clip(mix(boom(0.45 + 0.08 * k, 90, 28, 0.9, 4), engine(d, 52, 82 + 9 * k, 0.62), (dirt(0.3 + 0.14 * k, 0.9, 110), 0.06), *[(clang([233, 294, 349, 440, 587][i], 0.22, 0.24), 0.07 * i) for i in range(k + 1)],
                               *([(clip(mix(tone(0.42, 311, 309, "saw", 0.4, 0.6), tone(0.42, 392, 390, "saw", 0.4, 0.6)), 1.6) * 0.45, 0.3)] if k == 4 else [])), 1.5)
     w["kaboom"] = clip(mix(boom(2.0, 72, 17, 1.2, 1.9), dirt(2.0, 1.2, 130), engine(1.2, 48, 96, 0.5), *[(clang(120 + 420 * rnd(), 0.5, 0.35), 0.7 * rnd()) for _ in range(9)], *[(beep(0.12, 0.2), 1.35 + 0.24 * i) for i in range(3)]), 2.0)
+    return level(w)
+
+
+@sset(66)
+def terra():
+    drop = lambda f, a, d=0.07: mix(tone(d, f, f * 1.7, "sin", a, 5), tone(d * 0.4, f * 2.4, f * 3, "sin", a * 0.25, 6))        # water on a leaf
+    fern = lambda f, d, a: mix(tone(d, f, f, "sin", a, 6), tone(d * 0.5, f * 2.01, f * 2, "sin", a * 0.3, 7), noise(0.006, 400, 3000, a * 0.3, 4))
+    moss = lambda d, a: lpf(noise(d, 150, 1800, a, 3), 1500) * (0.8 + 0.2 * np.sin(2 * np.pi * 31 * T(d)))
+    leaves = lambda d, a: noise(d, 1500, 7000, a, 0.5) * hump(d, 1.5) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * T(d)))
+    N = [392, 440, 494, 587, 659, 784, 880, 1175]
+    w = {}
+    w["move"] = drop(1150, 0.16, 0.035)
+    w["rot"] = mix(leaves(0.07, 0.35), (drop(820, 0.16, 0.05), 0.03))
+    w["hold"] = mix(drop(620, 0.3), (drop(830, 0.3), 0.075), (drop(1100, 0.24), 0.15))
+    w["lock"] = mix(tone(0.12, 165, 82, "sin", 0.8, 5), moss(0.13, 0.7), (drop(700, 0.12), 0.05))
+    w["hard"] = clip(mix(leaves(0.04, 0.8), (boom(0.34, 118, 42, 1.1, 5.5), 0.028), (moss(0.22, 1.0), 0.028), *[(drop(rnd(500, 1400), 0.22), 0.07 + 0.045 * i + 0.02 * rnd()) for i in range(5)]), 1.5)       # and what hung on the leaves comes down
+    for k in range(1, 5):
+        d = 0.36 + 0.13 * k
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 98, 40, 0.85, 5), leaves(d, 0.5 + 0.08 * k), moss(0.2 + 0.04 * k, 0.6), *[(fern(N[i + (k > 2)], 0.45, 0.32), 0.02 + 0.065 * i) for i in range(k + 2)],
+                              (pour(d, 5 * k, lambda: drop(rnd(700, 2200), rnd(0.1, 0.24), 0.05)), 0.12)), 1.45)
+    w["kaboom"] = clip(mix(boom(1.6, 78, 21, 1.2, 2.2), moss(1.2, 1.1), leaves(1.5, 0.9), pour(1.9, 80, lambda: drop(rnd(350, 2400), rnd(0.15, 0.5), rnd(0.04, 0.09)), 0.8), *[(fern(N[i] / 2, 1.0, 0.3), 0.05 * i) for i in range(6)]), 1.9)
+    return level(w)
+
+
+@sset(67)
+def arcade():
+    spk = lambda x: hpf(lpf(x, 4200), 330)                 # a cabinet's loudspeaker
+    sq = lambda f, d, a, g=1.0: spk(tone(d, f, f * g, "sq", a * 1.3, 1.0))
+    stick = lambda a: mix(noise(0.008, 800, 6000, a, 4), tone(0.03, 340, 260, "tri", a * 0.7, 6), (noise(0.006, 1100, 7000, a * 0.6, 4), 0.026))
+    coin = lambda a, f=2900: mix(bell(0.13, f, a * 0.7, ((1, 1), (1.39, .8), (2.21, .5))), noise(0.004, 2500, 11000, a * 0.6, 3))
+    room = lambda x: mix(x, (lpf(x, 1600) * 0.22, 0.07), (lpf(x, 1100) * 0.14, 0.13))
+    NN = [330, 415, 494, 622, 740, 831, 988, 1245]
+    w = {}
+    w["move"] = stick(0.2)
+    w["rot"] = mix(stick(0.2), (sq(494, 0.05, 0.2, 1.4), 0.012))
+    w["hold"] = room(mix(coin(0.3), (coin(0.26, 2500), 0.07), (mix(noise(0.03, 250, 2400, 0.35, 5), tone(0.05, 240, 150, "tri", 0.3, 6)), 0.15)))       # a coin goes in and drops
+    w["lock"] = mix(stick(0.5), boom(0.11, 150, 56, 0.8, 6), sq(165, 0.05, 0.3, 0.7))
+    w["hard"] = clip(mix(stick(0.8), (boom(0.34, 128, 36, 1.1, 5.5), 0.028), (noise(0.09, 200, 4000, 0.7, 6), 0.028), (sq(620, 0.18, 0.5, 0.16), 0.03), (coin(0.16), 0.14)), 1.7)
+    for k in range(1, 5):                                  # the cabinet is pleased: it counts it up, and past two there is a payout
+        run = [NN[j] for j in ([0, 2, 4], [0, 2, 4, 5], [1, 3, 5, 6, 5], [0, 2, 4, 6, 5, 6, 7])[k - 1]]
+        w[f"c{k}"] = clip(room(mix(boom(0.36 + 0.07 * k, 96, 32, 0.9, 4.6), noise(0.12 + 0.03 * k, 200, 3500, 0.5, 6), *[(sq(f, 0.055, 0.55, 1.03), 0.052 * i) for i, f in enumerate(run)], (sq(run[-1], 0.2 + 0.07 * k, 0.5, 0.995) * (0.65 + 0.35 * np.sign(np.sin(2 * np.pi * 14 * T(0.2 + 0.07 * k)))), 0.052 * len(run)),
+                                   (pour(0.25 + 0.1 * k, 5 * (k - 1), lambda: coin(rnd(0.1, 0.24), rnd(2300, 3600))), 0.2))), 1.55)
+    w["kaboom"] = clip(room(mix(boom(1.7, 80, 18, 1.2, 2.2), noise(1.2, 70, 3500, 0.9, 3.6), sq(1500, 1.1, 0.5, 0.04), sq(940, 1.2, 0.4, 0.06), pour(1.6, 46, lambda: coin(rnd(0.15, 0.4), rnd(2000, 3800)), 0.7), *[(noise(0.03, 1500, 10000, 0.7, 3), 0.1 * rnd() + 0.11 * i) for i in range(6)])), 2.0)
+    return level(w)
+
+
+@sset(68)
+def laundry():
+    def tum(n, a, sp=0.135, f=118):                        # round and round, and something in it falls each time
+        return mix(*[(mix(tone(0.10, f * 1.3, f * 0.75, "sin", a, 5), lpf(noise(0.08, 200, 1600, a * 0.7, 4), 1300)), sp * i) for i in range(n)])
+    cloth = lambda d, a: lpf(noise(d, 250, 3200, a, 0.8), 2600) * hump(d, 1.3)
+    zip_ = lambda a: mix(*[(bell(0.02, rnd(3000, 4200), a * rnd(0.6, 1), ((1, 1), (1.43, .6))), 0.011 * i) for i in range(4)])
+    suds = lambda f, d, a: mix(tone(d, f, f * 1.02, "sin", a, 4), tone(d * 0.5, f * 2, f * 2, "sin", a * 0.25, 5), bub(f * 2.2, 0.025, a * 0.5))
+    slosh = lambda d, a: noise(d, 300, 2800, a, 1) * (0.5 + 0.5 * np.sin(2 * np.pi * 6.5 * T(d) - 1)) * hump(d, 0.7)
+    N = [349, 440, 523, 587, 698, 880, 1047, 1175]
+    w = {}
+    w["move"] = cloth(0.05, 0.3)
+    w["rot"] = mix(cloth(0.09, 0.5), (zip_(0.14), 0.02))
+    w["hold"] = mix(*[(bell(0.025, 2300 + 300 * i, 0.2, ((1, 1), (1.6, .5))), 0.02 * i) for i in range(4)], (tone(0.08, 420, 190, "tri", 0.4, 5), 0.10), (noise(0.03, 600, 4000, 0.3, 5), 0.10))      # the dial, and it clunks in
+    w["lock"] = mix(cloth(0.10, 0.9), tone(0.13, 150, 74, "sin", 0.8, 5))
+    w["hard"] = clip(mix(cloth(0.05, 1.0), (boom(0.34, 122, 42, 1.1, 5.5), 0.028), (lpf(noise(0.18, 150, 2600, 1.0, 5), 2200), 0.028), (zip_(0.4), 0.05), (tum(2, 0.35), 0.13)), 1.5)
+    for k in range(1, 5):                                  # the drum turns: longer and faster with every line
+        n = 2 + 2 * k
+        sp = [0.11, 0.095, 0.084, 0.076][k - 1]
+        w[f"c{k}"] = clip(mix(boom(0.36 + 0.05 * k, 95, 38, 0.8, 5), tum(n, 0.65, sp, 118 + 9 * k), slosh(n * sp + 0.15, 0.55), (am(lpf(noise(n * sp + 0.1, 120, 900, 0.5, 1), 800), 1 / sp, 0.7), 0.0),
+                              *[(suds(N[i + (k > 2)], 0.3, 0.36), 0.03 + 0.07 * i) for i in range(k + 2)], *([(bell(0.6, 1568, 0.3, ((1, 1), (2, .3))), n * sp + 0.03)] if k == 4 else [])), 1.5)      # done: ding
+    w["kaboom"] = clip(mix(boom(1.7, 80, 21, 1.2, 2.2), slosh(1.4, 1.0), noise(0.9, 80, 2200, 0.8, 4), tum(13, 0.8, 0.12, 100), pour(1.3, 34, lambda: bub(rnd(400, 1800), rnd(0.03, 0.07), rnd(0.15, 0.35)), 0.8), (mix(*[zip_(0.5)] * 1), 0.4), (zip_(0.5), 0.8), (cloth(0.7, 0.8), 0.5)), 1.9)
+    return level(w)
+
+
+@sset(69)
+def sub():
+    deep = lambda x, hz=1900: lpf(x, hz)
+    ping = lambda f, d, a: tone(d, f, f * 0.998, "sin", a, 4)
+    hull = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (1.71, .7), (2.63, .5), (4.1, .25))), deep(noise(0.03, 150, 2200, a * 0.7, 5)))
+    air = lambda d, n, a: pour(d, n, lambda: bub(rnd(220, 900), rnd(0.03, 0.08), a * rnd(0.4, 1)), 0.8)
+    whale = lambda d, f0, f1, a: lpf(fade(np.sin(2 * np.pi * np.cumsum((f0 + (f1 - f0) * hump(d, 1.4)) * (1 + 0.02 * np.sin(2 * np.pi * 5 * T(d)))) / SR + 0.0) * hump(d, 0.7) * a, 0.03, 0.08) + 0.35 * tone(d, f0 * 2, f1 * 2, "sin", a, 1) * hump(d, 0.8), 1500)
+    w = {}
+    w["move"] = deep(mix(hull(980, 0.035, 0.1), noise(0.02, 300, 2400, 0.12, 5)), 2600)              # a switch on the panel
+    w["rot"] = mix(deep(mix(hull(520, 0.07, 0.22), noise(0.05, 200, 1800, 0.25, 3))), (bub(430, 0.05, 0.16), 0.04))
+    w["hold"] = echo(ping(1175, 0.15, 0.3), 0.14, 0.42, 2)
+    w["lock"] = mix(hull(196, 0.2, 0.5), boom(0.15, 125, 50, 0.8, 5), deep(noise(0.08, 80, 900, 0.5, 5)))
+    w["hard"] = clip(mix(deep(noise(0.03, 300, 3000, 0.8, 4), 2600), (boom(0.5, 102, 28, 1.2, 4.2), 0.028), (hull(98, 0.6, 0.6), 0.028), (hull(233, 0.4, 0.3), 0.04), (air(0.35, 9, 0.3), 0.1)), 1.7)
+    for k in range(1, 5):                                  # tanks blown: the bubbles go up past the hull, and the scope answers k times
+        d = 0.42 + 0.14 * k
+        w[f"c{k}"] = clip(mix(boom(0.5 + 0.08 * k, 86, 26, 1.0, 3.8), deep(noise(d, 90, 1700, 0.8, 2.5), 1600), air(d, 9 + 8 * k, 0.4), *[(ping([740, 880, 1109, 1319][i], 0.34, 0.42), 0.09 + 0.105 * i) for i in range(k)],
+                              *([(whale(0.8, 150, 290, 0.5), 0.25)] if k == 4 else [])), 1.55)
+    w["kaboom"] = clip(mix(boom(2.1, 66, 16, 1.25, 1.8), deep(noise(1.9, 40, 1300, 1.1, 2.6)), (hull(73, 1.8, 0.6), 0.05), (hull(131, 1.3, 0.4), 0.3), (whale(1.5, 95, 230, 0.6), 0.35), air(1.9, 46, 0.45), *[(ping(880, 0.3, 0.25), 0.25 * i) for i in range(4)]), 2.0)
+    return level(w)
+
+
+@sset(70)
+def haunt():
+    BOARD = ((420, 160, 1.0), (980, 260, 0.7), (2100, 380, 0.3))
+    def creak(d, f0, f1, a):                               # a board, or a hinge: stick and slip
+        t = T(d)
+        ph = np.cumsum(f0 + (f1 - f0) * hump(d, 0.7)) / SR
+        saw = np.exp(-9 * (ph % 1)) - 0.12
+        y = np.fft.rfft(saw)
+        f = np.fft.rfftfreq(len(saw), 1 / SR)
+        return fade(np.fft.irfft(y * sum(q * np.exp(-((f - c) / b) ** 2) for c, b, q in BOARD), len(saw)) * a * 3 * hump(d, 0.5), 0.004, 0.02)
+    clock = lambda f, a: mix(tone(0.07, f, f, "sin", a, 7), noise(0.005, 900, 6000, a * 0.6, 4))
+    slam = lambda a, d=0.4: mix(boom(d, 130, 44, a, 5), noise(0.12, 120, 1800, a * 0.8, 5), (noise(0.06, 300, 3500, a * 0.35, 5), 0.06), (noise(0.05, 300, 3500, a * 0.2, 5), 0.13))
+    ooh = lambda d, f, a, up=0.25: fade(np.sin(2 * np.pi * np.cumsum(f * (1 + up * hump(d)) * (1 + 0.018 * np.sin(2 * np.pi * 5.4 * T(d)))) / SR) * hump(d, 0.8) * a, 0.03, 0.05)
+    org = lambda f, d, a: lpf(am(tone(d, f, f, "saw", a * 0.6, 1.2) + tone(d, f * 1.008, f * 1.008, "saw", a * 0.5, 1.2), 5, 0.35), 2200)
+    MN = [220, 262, 311, 330, 440, 523, 622, 659]
+    w = {}
+    w["move"] = clock(505, 0.2)
+    w["rot"] = creak(0.12, 38, 62, 0.5)
+    w["hold"] = mix(clock(505, 0.35), (clock(430, 0.35), 0.13))
+    w["lock"] = mix(slam(0.6, 0.16), creak(0.10, 50, 40, 0.25))
+    w["hard"] = clip(mix(creak(0.03, 90, 90, 0.6), (slam(1.1, 0.42), 0.028), (org(110, 0.3, 0.3), 0.03), (creak(0.2, 45, 30, 0.3), 0.16)), 1.6)
+    for k in range(1, 5):                                  # a door, a run on the organ upstairs, and the wail goes with the lines
+        w[f"c{k}"] = clip(mix(slam(0.75, 0.4 + 0.06 * k), *[(org(MN[i], 0.24 if i < k + 1 else 0.4 + 0.08 * k, 0.4), 0.075 * i) for i in range(k + 2)], (org(MN[(k + 1) % 8] * 1.189, 0.35 + 0.08 * k, 0.24), 0.075 * (k + 1)),
+                              (ooh(0.42 + 0.14 * k, 392 + 60 * k, 0.24), 0.1), *([(creak(0.5, 36, 70, 0.3), 0.4)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(slam(1.2, 1.7), noise(1.6, 60, 1500, 0.9, 3), *[(org(f, 1.3, 0.32), 0.04) for f in (110, 156, 220, 311, 370)], (ooh(1.5, 330, 0.4, 0.8), 0.15), (ooh(1.3, 494, 0.25, 0.5), 0.35), (creak(0.9, 30, 75, 0.4), 0.7), *[(slam(0.6, 0.3), 0.33 * i) for i in range(1, 5)]), 2.0)
+    return level(w)
+
+
+@sset(71)
+def sushi():
+    chop = lambda a, f=415: mix(noise(0.022, 700, 8000, a, 5), tone(0.05, f, f * 0.95, "sin", a * 0.8, 6), tone(0.03, f * 2.02, f * 2, "sin", a * 0.4, 7))
+    hashi = lambda f, a: mix(tone(0.03, f, f, "sin", a, 7), tone(0.022, f * 1.5, f * 1.5, "sin", a * 0.6, 8), noise(0.003, 2500, 10000, a * 0.5, 3))
+    bowl = lambda f, d, a: bell(d, f, a, ((1, 1), (2.93, .4), (5.2, .15)))
+    koto = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.0, .7), (3.0, .5), (4.01, .35), (5.02, .2), (6.03, .15))), noise(0.012, 500, 4000, a * 0.6, 5))        # a string and the skin under it
+    rice = lambda d, a: lpf(noise(d, 250, 2600, a, 4), 2400)
+    shime = lambda a: mix(tone(0.12, 540, 460, "sin", a, 6), noise(0.03, 900, 7000, a * 0.6, 5))
+    N = [440, 494, 523, 659, 698, 880, 988, 1047]
+    w = {}
+    w["move"] = hashi(1870, 0.17)
+    w["rot"] = mix(hashi(1650, 0.24), (hashi(2100, 0.24), 0.045))
+    w["hold"] = mix(bowl(1319, 0.2, 0.3), (hashi(1870, 0.12), 0.06), (bowl(988, 0.2, 0.26), 0.09))
+    w["lock"] = mix(rice(0.09, 0.9), tone(0.12, 170, 84, "sin", 0.8, 5), chop(0.16))
+    w["hard"] = clip(mix(chop(0.5, 700), (chop(1.0, 330), 0.028), (boom(0.32, 132, 44, 1.1, 5.8), 0.028), (rice(0.14, 0.8), 0.03), (bowl(1319, 0.25, 0.14), 0.05)), 1.6)
+    for k in range(1, 5):                                  # sliced: a chop a line, the strings run up, the little drum rolls at four
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 100, 38, 0.85, 5), *[(chop(0.8, 380 + 40 * i), 0.07 * i) for i in range(k)], *[(koto(N[i + (k > 1)], 0.42, 0.34), 0.035 + 0.055 * i) for i in range(k + 3)], (bowl(1760, 0.5, 0.16), 0.055 * (k + 3)), (noise(0.2 + 0.05 * k, 1800, 7000, 0.16, 3), 0.05),
+                              *([(shime(0.4 + 0.05 * i), 0.36 + 0.05 * i - 0.0012 * i * i) for i in range(9)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(1.6, 84, 22, 1.2, 2.3), noise(1.1, 90, 2600, 0.8, 4), *[(chop(0.9, 260 + 260 * rnd()), 0.5 * rnd() ** 1.3) for _ in range(9)], *[(bowl(500 + 1500 * rnd(), 0.6, 0.35), 0.08 + 1.1 * rnd()) for _ in range(14)], pour(1.5, 24, lambda: hashi(rnd(1500, 2600), rnd(0.15, 0.4)), 0.8), *[(koto(N[7 - i] / 2, 0.8, 0.3), 0.06 * i) for i in range(8)]), 1.9)
+    return level(w)
+
+
+@sset(72)
+def volcano():
+    log = lambda f, d, a: mix(tone(d, f * 1.12, f, "sin", a, 7), tone(d * 0.5, f * 2.2, f * 2.15, "sin", a * 0.45, 8), noise(0.012, 500, 4500, a * 0.5, 5))
+    def steel(f, d, a, g=-0.12):                           # the bar slides up to the note
+        t = T(d)
+        fr = f * (1 + g * np.exp(-t * 16)) * (1 + 0.007 * np.sin(2 * np.pi * 5.6 * t))
+        ph = 2 * np.pi * np.cumsum(fr) / SR
+        return fade(sum(np.sin(ph * k) / k ** 1.4 * np.exp(-t * (1.4 + 0.9 * k)) for k in range(1, 7)) * a, 0.012, 0.03)
+    lava = lambda d, a: mix(noise(d, 40, 420, a, 2.2), pour(d, 10 * d, lambda: lpf(tone(rnd(0.07, 0.14), rnd(70, 130), rnd(180, 320), "sin", a * 0.8, 3), 700), 1.2))
+    sea = lambda d, a: lpf(noise(d, 350, 5200, a, 0.8), 4600) * hump(d, 1.4)
+    N = [330, 392, 440, 494, 587, 659, 784, 880]
+    w = {}
+    w["move"] = log(655, 0.035, 0.2)
+    w["rot"] = mix(log(490, 0.06, 0.26), (log(655, 0.06, 0.24), 0.045))
+    w["hold"] = steel(587, 0.26, 0.34, -0.2)
+    w["lock"] = mix(log(185, 0.15, 0.8), noise(0.07, 100, 1300, 0.5, 5))
+    w["hard"] = clip(mix(log(700, 0.03, 0.6), (log(78, 0.4, 1.1), 0.028), (boom(0.4, 112, 34, 0.9, 5), 0.028), (noise(0.16, 80, 1700, 0.8, 5), 0.028), (lava(0.35, 0.35), 0.08)), 1.6)
+    for k in range(1, 5):                                  # logs, a steel chord sliding home, and the mountain grumbles more each time
+        d = 0.45 + 0.13 * k
+        w[f"c{k}"] = clip(mix(boom(0.45 + 0.09 * k, 88, 28, 0.95, 4), lava(d, 0.5 + 0.12 * k), *[(log([165, 220, 196, 247, 294, 330][i], 0.2, 0.55), 0.065 * i) for i in range(k + 2)], *[(steel(N[j], d, 0.3, -0.16), 0.06) for j in ([1, 3], [1, 3, 5], [2, 4, 6], [1, 3, 5, 7])[k - 1]],
+                              *([(sea(0.7, 0.4), 0.3)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(2.1, 66, 16, 1.3, 1.8), lava(2.0, 1.2), noise(1.8, 50, 1800, 0.9, 2.8), crackle(1.6, 60, 0.5), *[(log(90 + 25 * (i % 4), 0.35, 0.7), 0.11 * i) for i in range(10)], (sea(1.4, 0.6), 0.5)), 2.1)
+    return level(w)
+
+
+@sset(73)
+def train():
+    chuff = lambda a, f=1.0, d=0.15: mix(lpf(noise(d, 160 * f, 3000 * f, a, 4), 3200), tone(d * 0.8, 112 * f, 60, "sin", a * 0.5, 5))
+    joint = lambda a: mix(*[(mix(tone(0.04, 870, 850, "sin", a * 0.6, 7), noise(0.012, 700, 5500, a, 5)), x) for x in (0.0, 0.05)])
+    def whis(d, a, up=1.0, f=(392, 494, 587)):             # three pipes and too much steam
+        t = T(d)
+        g = (1 - 0.07 * np.exp(-t * 18)) * (1 - 0.05 * np.clip((t - d + 0.08) / 0.08, 0, 1)) * up
+        y = sum(np.sin(2 * np.pi * np.cumsum(x * g) / SR) + 0.3 * np.sin(4 * np.pi * np.cumsum(x * g) / SR) for x in f) / 3
+        return fade((y + noise(d, 700, 3800, 0.45, 0.3)) * a * (0.75 + 0.25 * np.minimum(t / 0.08, 1)), 0.015, 0.05)
+    coup = lambda a: mix(bell(0.2, 520, a, ((1, 1), (1.62, .7), (2.7, .5), (4.4, .25))), noise(0.012, 700, 6500, a, 4), boom(0.1, 170, 80, a, 6))      # the buffers meet
+    w = {}
+    w["move"] = joint(0.15)
+    w["rot"] = mix(tone(0.06, 1250, 1150, "tri", 0.2, 5), noise(0.012, 900, 6000, 0.3, 5), (tone(0.05, 700, 640, "tri", 0.24, 6), 0.045))         # the points are set
+    w["hold"] = whis(0.2, 0.4, 1.5)
+    w["lock"] = mix(coup(0.4), boom(0.12, 145, 62, 0.7, 6))
+    w["hard"] = clip(mix(noise(0.02, 1200, 8000, 0.6, 4), (coup(0.9), 0.028), (boom(0.36, 120, 36, 1.1, 5.2), 0.028), (chuff(0.7, 0.9, 0.24), 0.05)), 1.6)
+    for k in range(1, 5):                                  # she pulls away: chuffs closing up, the whistle, and all the way at four
+        n = 2 + k
+        at = [0.16 * (1 - 0.86 ** i) / 0.14 for i in range(n)]
+        w[f"c{k}"] = clip(mix(boom(0.4 + 0.06 * k, 96, 34, 0.8, 4.6), *[(chuff(0.9, 1 + 0.07 * i, 0.16), a) for i, a in enumerate(at)], *[(joint(0.2), a + 0.05) for a in at], (whis(0.22 + 0.09 * k, 0.55 + 0.05 * k), 0.06), *([(whis(0.42, 0.6, 1.0), 0.52)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(1.8, 78, 19, 1.2, 2.1), noise(1.5, 60, 2400, 1.0, 3), (noise(1.5, 2200, 9000, 0.6, 2.2), 0.05), whis(1.3, 0.7, 0.9), *[(coup(0.6), 0.02 + 1.2 * rnd() ** 1.4) for _ in range(9)], *[(chuff(0.7, 1.0), 0.17 * i) for i in range(8)]), 2.0)
+    return level(w)
+
+
+@sset(74)
+def candy():
+    def jel(f, d, a, dep=0.16, hz=15):                     # it wobbles, and settles
+        t = T(d)
+        return fade(np.sin(2 * np.pi * np.cumsum(f * (1 + dep * np.exp(-4 * t / d) * np.sin(2 * np.pi * hz * t))) / SR) * np.exp(-3.2 * t / d) * a, 0.002, 0.012)
+    sugar = lambda f, d, a: bell(d, f, a, ((1, 1), (2, .4), (4.02, .2), (6.1, .08)))
+    rock = lambda a, f=2150: mix(bell(0.035, f, a * 0.6, ((1, 1), (1.62, .6))), noise(0.005, 1500, 9000, a, 3))
+    crinkle = lambda d, a: pour(d, 90 * d, lambda: noise(rnd(0.003, 0.008), 2500, 10000, a * rnd(0.3, 1), 2), 0.9)
+    pop = lambda f, a: tone(0.05, f, f * 2.3, "sin", a, 3)
+    w = {}
+    w["move"] = jel(620, 0.05, 0.2, 0.2, 40)
+    w["rot"] = mix(jel(440, 0.09, 0.32, 0.25, 24), (rock(0.08), 0.0))
+    w["hold"] = mix(crinkle(0.13, 0.4), (pop(520, 0.35), 0.12))                               # out of its wrapper
+    w["lock"] = mix(jel(150, 0.24, 0.95, 0.3, 17), noise(0.02, 300, 3000, 0.3, 5), (jel(300, 0.16, 0.2, 0.3, 17), 0.01))
+    w["hard"] = clip(mix(rock(0.6), (boom(0.28, 135, 48, 1.0, 6), 0.028), (jel(92, 0.5, 1.0, 0.35, 14), 0.028), (jel(276, 0.36, 0.3, 0.35, 14), 0.028), (rock(0.35, 1700), 0.028)), 1.5)
+    for k in range(1, 5):                                  # sweets go pop one after another up the scale, and roll out of the jar
+        w[f"c{k}"] = clip(mix(boom(0.36 + 0.05 * k, 104, 42, 0.85, 5), jel(130, 0.34 + 0.08 * k, 0.6, 0.25, 13), *[(pop(MAJ[i] * 0.75, 0.42), 0.055 * i) for i in range(k + 2)], *[(sugar(MAJ[i + 1], 0.34, 0.34), 0.02 + 0.055 * i) for i in range(k + 2)],
+                              (pour(0.3 + 0.1 * k, 6 * k, lambda: rock(rnd(0.12, 0.3), rnd(1700, 3200)), 0.9), 0.14), *([(sugar(f, 0.6, 0.2), 0.36) for f in (1047, 1319, 1568, 2093)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(1.5, 84, 24, 1.2, 2.4), jel(66, 1.4, 1.0, 0.4, 9), noise(0.4, 200, 5000, 0.7, 5), pour(1.7, 110, lambda: rock(rnd(0.15, 0.5), rnd(1400, 3400)), 1.2), *[(pop(rnd(250, 900), 0.45), 0.07 * i + 0.03 * rnd()) for i in range(14)], (crinkle(1.0, 0.5), 0.2)), 1.9)
+    return level(w)
+
+
+@sset(75)
+def station():
+    latch = lambda a, f=690: mix(*[(mix(bell(0.09, f, a * 0.6, ((1, 1), (1.53, .8), (2.61, .5))), noise(0.008, 900, 6000, a, 4)), x) for x in (0.0, 0.042)])
+    psst = lambda d, a: noise(d, 1600, 9500, a, 4)
+    def servo(d, f0, f1, a):                               # a motor starts, turns, stops
+        t = T(d)
+        f = f0 + (f1 - f0) * hump(d, 0.6)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return fade((np.sin(ph) + 0.4 * np.sin(2.01 * ph) + 0.25 * np.sin(5 * ph)) * a * 0.6 * hump(d, 0.4), 0.004, 0.01)
+    crate = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (1.42, .8), (2.17, .5), (3.3, .3))), tone(d * 0.6, f * 0.5, f * 0.46, "sin", a * 0.7, 5))
+    tone_ = lambda f, d, a: mix(tone(d, f, f, "sin", a, 3), tone(d, f * 1.003, f * 1.003, "sin", a * 0.6, 3), tone(d * 0.6, f * 3, f * 3, "sin", a * 0.1, 5))
+    N = [370, 415, 494, 554, 622, 740, 831, 988]
+    w = {}
+    w["move"] = mix(psst(0.03, 0.2), tone(0.02, 1480, 1480, "sin", 0.05, 4))                   # a thruster, just touched
+    w["rot"] = servo(0.11, 260, 520, 0.34)
+    w["hold"] = mix(servo(0.13, 300, 440, 0.24), (latch(0.3), 0.12))
+    w["lock"] = mix(latch(0.5, 520), boom(0.13, 135, 58, 0.7, 6), crate(233, 0.14, 0.3))
+    w["hard"] = clip(mix(psst(0.03, 0.7), (boom(0.42, 108, 32, 1.1, 5), 0.028), (crate(147, 0.45, 0.6), 0.028), (latch(0.6, 560), 0.028), (psst(0.22, 0.3), 0.09)), 1.6)
+    for k in range(1, 5):                                  # clamps let go one by one, the hatch breathes out, and they drift
+        d = 0.4 + 0.14 * k
+        w[f"c{k}"] = clip(echo(mix(boom(0.45 + 0.08 * k, 88, 28, 0.9, 4.2), *[(latch(0.5, 520 + 60 * i), 0.075 * i) for i in range(k)], (psst(d, 0.42), 0.06), *[(tone_(N[(2 * i) % 7 + (i // 4)], d, 0.26), 0.05 + 0.07 * i) for i in range(k + 2)], (servo(d * 0.7, 180, 330 + 60 * k, 0.16), 0.08)), 0.16, 0.24, 2), 1.5)
+    w["kaboom"] = clip(echo(mix(boom(1.8, 74, 17, 1.25, 2), noise(1.4, 60, 1900, 0.9, 3.2), psst(1.4, 0.6), *[(crate(90 + 400 * rnd(), 0.7, 0.4), 0.9 * rnd() ** 1.3) for _ in range(12)], *[(mix(tone(0.13, 740, 740, "tri", 0.2, 0.5), (tone(0.13, 554, 554, "tri", 0.2, 0.5), 0.15)), 0.3 * i) for i in range(4)]), 0.19, 0.22, 2), 2.0)
+    return level(w)
+
+
+@sset(76)
+def origami():
+    fold = lambda a, d=0.05: noise(d, 1500, 8500, a, 3) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * (70 + 60 * rnd()) * T(d))))
+    slide = lambda d, a: noise(d, 1100, 5800, a, 0.8) * hump(d, 1.6)
+    flap = lambda d, a, hz=11: noise(d, 700, 4500, a, 1) * np.abs(np.sin(np.pi * hz * T(d))) ** 2.5 * hump(d, 0.6)
+    koto = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.0, .6), (3.0, .35), (4.0, .22), (5.01, .1))), noise(0.005, 900, 5000, a * 0.3, 4))
+    block = lambda f, d, a: mix(tone(d, f * 1.06, f, "sin", a, 7), tone(d * 0.4, f * 2.5, f * 2.5, "sin", a * 0.25, 8))
+    bowl = lambda f, d, a: bell(d, f, a, ((1, 1), (1.004, .7), (2.71, .3), (5.1, .1)))
+    N = [294, 311, 392, 440, 466, 587, 622, 784]
+    w = {}
+    w["move"] = slide(0.045, 0.2)
+    w["rot"] = mix(fold(0.35), (fold(0.3, 0.035), 0.055))
+    w["hold"] = mix(slide(0.12, 0.4), (koto(587, 0.22, 0.22), 0.06))
+    w["lock"] = mix(block(196, 0.16, 0.9), fold(0.35, 0.04))
+    w["hard"] = clip(mix(slide(0.03, 0.8), (block(98, 0.34, 1.1), 0.028), (boom(0.3, 116, 46, 0.7, 6), 0.028), (fold(0.6, 0.07), 0.028), (koto(147, 0.5, 0.3), 0.03)), 1.4)
+    for k in range(1, 5):                                  # it opens out flat, crease by crease, and floats off; the koto says how much
+        d = 0.42 + 0.16 * k
+        w[f"c{k}"] = clip(mix(boom(0.42 + 0.06 * k, 92, 40, 0.7, 5), block(147, 0.3, 0.45), *[(fold(0.5, 0.045), 0.05 * i) for i in range(k + 1)], (flap(d, 0.45, 9 + k), 0.1), *[(koto(N[[0, 2, 3, 5, 6, 7][i]], 0.75, 0.36), 0.03 + 0.085 * i) for i in range(k + 1)], *([(bowl(294, 1.0, 0.22), 0.3)] if k == 4 else [])), 1.35)
+    w["kaboom"] = clip(mix(boom(1.8, 74, 22, 1.2, 2.2), block(82, 0.9, 0.7), (bowl(147, 1.9, 0.5), 0.02), (bowl(220, 1.7, 0.25), 0.1), flap(1.7, 1.0, 8), pour(1.2, 26, lambda: fold(rnd(0.3, 0.7)), 1.2), *[(koto(N[7 - i], 0.9, 0.3), 0.07 * i) for i in range(7)]), 1.8)
+    return level(w)
+
+
+@sset(77)
+def worms():
+    def squish(d, a, f0=26, f1=60):
+        t = T(d)
+        return lpf(noise(d, 180, 2600, a, 1.5) * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(f0 + (f1 - f0) * t / d) / SR)), 2000)
+    def squirm(d, f0, f1, a):                              # a small body pushes through
+        t = T(d)
+        f = f0 + (f1 - f0) * hump(d, 1) + 30 * np.sin(2 * np.pi * 13 * t)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return fade(np.tanh(1.6 * (np.sin(ph) + 0.4 * np.sin(2 * ph))) * a * hump(d, 0.6), 0.004, 0.015)
+    mud = lambda d, a: lpf(mix(tone(d, 135, 58, "sin", a, 5), noise(d * 0.7, 120, 1400, a * 0.7, 5)), 1500)
+    pebble = lambda a: mix(tone(0.03, rnd(1000, 1900), rnd(900, 1700), "sin", a, 7), noise(0.004, 1200, 6000, a * 0.6, 3))
+    plop = lambda f, a: tone(0.06, f, f * 2.2, "sin", a, 3)
+    def wah(f, d, a):                                      # the plunger opens
+        t = T(d)
+        fr = f * (1 - 0.05 * np.exp(-t * 20)) * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * t))
+        ph = np.cumsum(fr) / SR
+        c = 420 + 1000 * hump(d, 1.0)
+        return fade(sum(np.sin(2 * np.pi * ph * k) * (0.15 + np.exp(-((f * k - c) / 380) ** 2)) / k ** 0.4 for k in range(1, 13)) * a * 0.5, 0.012, 0.04)
+    N = [233, 294, 349, 392, 466, 587, 698, 784]
+    w = {}
+    w["move"] = mix(squish(0.04, 0.22, 40, 50), plop(420, 0.05)[:int(0.04 * SR)])
+    w["rot"] = squirm(0.11, 190, 380, 0.36)
+    w["hold"] = mix(squirm(0.14, 170, 300, 0.3), (plop(360, 0.4), 0.13))
+    w["lock"] = mix(mud(0.16, 0.9), squish(0.10, 0.6))
+    w["hard"] = clip(mix(squish(0.03, 0.8), (mud(0.34, 1.2), 0.028), (boom(0.34, 112, 38, 0.8, 5.5), 0.028), (squish(0.2, 0.9, 40, 22), 0.03), (pour(0.24, 9, lambda: pebble(rnd(0.1, 0.25))), 0.06)), 1.5)
+    for k in range(1, 5):                                  # out they come, plop plop, with a rude little fanfare
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 96, 38, 0.8, 5), squish(0.22 + 0.07 * k, 0.8, 18, 46), *[(plop(260 * 1.19 ** i, 0.55), 0.06 * i) for i in range(k + 2)], *[(wah(N[[0, 2, 4, 5, 6][i]], 0.10 if i < k else 0.24 + 0.09 * k, 0.6), 0.03 + 0.095 * i) for i in range(k + 1)],
+                              (pour(0.3 + 0.08 * k, 4 * k, lambda: pebble(rnd(0.08, 0.2))), 0.1)), 1.5)
+    w["kaboom"] = clip(mix(boom(1.7, 78, 20, 1.2, 2.2), mud(1.0, 1.0), squish(1.4, 1.1, 12, 34), pour(1.7, 46, lambda: pebble(rnd(0.12, 0.35))), *[(plop(rnd(130, 420), 0.5), 0.09 * i + 0.04 * rnd()) for i in range(14)], (wah(233, 0.9, 0.5) * np.linspace(1, 0.5, int(0.9 * SR)), 0.4), (wah(220, 0.8, 0.4), 0.42)), 1.9)
+    return level(w)
+
+
+@sset(78)
+def juke():
+    REEDS = ((560, 170, 0.8), (1080, 260, 1.0), (2100, 420, 0.4))
+    honk = lambda f, d, a: np.tanh(1.8 * (vox(d, f, REEDS, 1.0, 0.012, 0.04, 0.012, 1, -0.05))) * a
+    keyb = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.0, .55), (3.01, .4), (4.03, .22), (5.05, .16), (6.1, .1))), noise(0.006, 400, 3500, a * 0.4, 4))
+    slap = lambda f, a: mix(tone(0.13, f, f * 0.98, "tri", a, 4), (noise(0.014, 1100, 6500, a * 0.7, 5), 0.045))
+    snare = lambda a: mix(noise(0.13, 700, 8500, a, 5), tone(0.09, 270, 190, "sin", a * 0.7, 6), (noise(0.08, 900, 6000, a * 0.3, 5), 0.105))
+    click = lambda a: mix(noise(0.01, 900, 6500, a, 4), tone(0.03, 420, 330, "tri", a * 0.7, 6))
+    N = [294, 349, 370, 440, 523, 587, 698, 880]
+    w = {}
+    w["move"] = click(0.2)
+    w["rot"] = mix(slap(220, 0.4), (click(0.12), 0.0))
+    w["hold"] = mix(click(0.4), (mix(noise(0.09, 500, 3500, 0.2, 1), am(tone(0.09, 180, 180, "tri", 0.15, 1), 32, 0.8)), 0.02), (click(0.45), 0.12))         # the arm takes another record
+    w["lock"] = mix(slap(110, 0.8), boom(0.12, 140, 60, 0.7, 6), snare(0.2)[:int(0.12 * SR)])
+    w["hard"] = clip(mix(click(0.7), (boom(0.32, 128, 42, 1.1, 5.6), 0.028), (snare(0.8), 0.028), (slap(82, 0.7), 0.028), *[(keyb(f, 0.3, 0.16), 0.032) for f in (147, 175, 208)]), 1.6)
+    for k in range(1, 5):                                  # a lick on the piano, and the horns land on it with a snare a line
+        n = k + 2
+        ch = [(294, 370, 440), (294, 370, 523), (392, 494, 587), (440, 554, 659, 784)][k - 1]
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 100, 38, 0.9, 5), *[(snare(0.6), 0.085 * i) for i in range(k)], *[(keyb(N[i + (k > 2)] * 2, 0.26, 0.36), 0.05 * i) for i in range(n)], *[(honk(f, 0.2 + 0.09 * k, 0.32), 0.05 * n) for f in ch], *([(honk(f * 1.06, 0.1, 0.25), 0.05 * n - 0.09) for f in ch] if k >= 3 else [])), 1.55)
+    w["kaboom"] = clip(mix(boom(1.7, 82, 20, 1.2, 2.2), noise(1.4, 1800, 9000, 0.6, 2.6), *[(snare(0.8), 0.09 * i) for i in range(8)], *[(honk(f, 1.1, 0.24), 0.05) for f in (147, 220, 294, 370, 523)], *[(keyb(2093 * 0.89 ** i, 0.3, 0.26), 0.3 + 0.045 * i) for i in range(18)]), 2.0)
+    return level(w)
+
+
+@sset(79)
+def street():
+    spray = lambda d, a: noise(d, 2400, 9500, a, 0.7) * np.minimum(T(d) / 0.012, 1) * (0.92 + 0.08 * np.sin(2 * np.pi * 19 * T(d)))
+    ball = lambda a, f=2380: mix(bell(0.03, f * rnd(0.96, 1.04), a, ((1, 1), (1.52, .8), (2.7, .5))), noise(0.003, 2000, 9000, a * 0.6, 3))
+    shake = lambda n, a, sp=0.062: mix(*[(ball(a * (1 if i % 2 else 0.7)), sp * i + 0.006 * rnd()) for i in range(n)])
+    bk = lambda a, d=0.2: mix(tone(d, 180, 52, "sin", a, 5), noise(0.05, 90, 900, a * 0.5, 5))
+    ka = lambda a: mix(noise(0.11, 900, 5000, a, 5), tone(0.05, 280, 190, "sin", a * 0.5, 6))
+    def scr(d, f, a, n=2.0):                               # the record under a hand
+        t = T(d)
+        sp = np.sin(2 * np.pi * n / d * t / 2 + 0.3)
+        ph = 2 * np.pi * np.cumsum(f * np.abs(sp)) / SR
+        return fade((np.tanh(2 * (np.sin(ph) + 0.7 * np.sin(1.5 * ph) + 0.5 * np.sin(3 * ph))) * 0.6 + noise(d, 1200, 6000, 0.5, 0.5)) * np.abs(sp) ** 0.7 * a, 0.004, 0.012)
+    w = {}
+    w["move"] = ball(0.15)
+    w["rot"] = scr(0.10, 620, 0.34, 2)
+    w["hold"] = shake(4, 0.32)
+    w["lock"] = mix(bk(0.9, 0.14), spray(0.05, 0.22), ball(0.12))
+    w["hard"] = clip(mix(ball(0.6), (bk(1.2, 0.34), 0.028), (boom(0.34, 110, 38, 0.7, 5.5), 0.028), (ka(0.7), 0.028), (spray(0.16, 0.4), 0.05)), 1.6)
+    for k in range(1, 5):                                  # sprayed: shhh, longer with each line; boots and cats under it, the record cut in
+        d = 0.24 + 0.15 * k
+        w[f"c{k}"] = clip(mix(boom(0.4 + 0.06 * k, 96, 34, 0.9, 4.8), (spray(d, 0.42 + 0.04 * k), 0.03), *[((bk(0.8, 0.13) if i % 2 == 0 else ka(0.65)), 0.095 * i) for i in range(k + 1)], (scr(0.14 + 0.07 * k, 440 + 60 * k, 0.45, 1 + k), 0.06), *([(shake(6, 0.3), 0.55)] if k == 4 else [])), 1.55)
+    w["kaboom"] = clip(mix(boom(1.8, 82, 18, 1.25, 2.1), noise(1.2, 80, 2600, 0.8, 3.6), spray(1.4, 0.7) * np.linspace(1, 0.2, int(1.4 * SR)), (scr(0.6, 380, 0.7, 6), 0.02), *[((bk(0.8, 0.16) if i % 3 else ka(0.8)), 0.11 * i) for i in range(9)], (shake(14, 0.4, 0.085), 0.4)), 2.0)
+    return level(w)
+
+
+@sset(80)
+def library():
+    page = lambda d, a: noise(d, 900, 6200, a, 1) * hump(d, 1.0) * (0.7 + 0.3 * np.sin(2 * np.pi * 21 * T(d)))
+    book = lambda a, f=112, d=0.16: mix(tone(d, f * 1.3, f * 0.62, "sin", a, 6), lpf(noise(d * 0.6, 130, 1900, a * 0.7, 5), 1800), (noise(0.02, 600, 4000, a * 0.2, 4), 0.01))
+    tick = lambda f, a: mix(tone(0.03, f, f, "sin", a, 7), tone(0.02, f * 1.83, f * 1.83, "sin", a * 0.5, 8), noise(0.003, 1200, 7000, a * 0.6, 3))
+    def shh(d, a):                                         # and a finger on the lips
+        x = noise(d, 1700, 6800, a, 0.4)
+        return x * np.minimum(T(d) / 0.05, 1) * hump(d, 0.6)
+    pizz = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.0, .5), (3.0, .22), (4.0, .1))), noise(0.006, 300, 2500, a * 0.4, 4))
+    def bow(f, d, a):
+        t = T(d)
+        ph = np.cumsum(f * (1 + 0.006 * np.sin(2 * np.pi * 5.5 * t))) / SR
+        return fade(sum(np.sin(2 * np.pi * ph * k + k) / k * (1.3 if k in (2, 3, 5) else 1) for k in range(1, 12)) * a * 0.5, 0.05, 0.08)
+    N = [294, 349, 392, 440, 523, 587, 698, 784]
+    w = {}
+    w["move"] = page(0.045, 0.22)
+    w["rot"] = page(0.10, 0.42)
+    w["hold"] = mix(tick(1320, 0.3), (tick(960, 0.3), 0.14))
+    w["lock"] = mix(book(0.9), page(0.05, 0.15))
+    w["hard"] = clip(mix(page(0.03, 0.8), (book(1.2, 88, 0.34), 0.028), (boom(0.32, 118, 42, 0.8, 5.8), 0.028), (book(0.5, 140, 0.14), 0.09), (page(0.14, 0.3), 0.07)), 1.5)
+    for k in range(1, 5):                                  # books shut one on another, plucked strings; from three lines on it is too loud in here
+        w[f"c{k}"] = clip(mix(boom(0.4 + 0.05 * k, 96, 40, 0.7, 5), *[(book(0.75, 130 - 9 * i, 0.15), 0.075 * i) for i in range(k + 1)], (page(0.2 + 0.05 * k, 0.4), 0.02), *[(pizz(N[[0, 2, 3, 5, 6, 7][i]], 0.45, 0.42), 0.03 + 0.065 * i) for i in range(k + 2)],
+                              *([(bow(f, 0.36 + 0.06 * k, 0.16), 0.2) for f in (294, 440, 587)] if k >= 2 else []), *([(shh(0.18 + 0.12 * k, 0.34 + 0.05 * (k - 3)), 0.34)] if k >= 3 else [])), 1.45)
+    w["kaboom"] = clip(mix(boom(1.7, 78, 21, 1.2, 2.2), noise(0.8, 90, 1800, 0.8, 4), *[(book(0.8, rnd(75, 150), 0.22), 1.1 * rnd() ** 1.4) for _ in range(16)], pour(1.6, 14, lambda: page(rnd(0.08, 0.2), rnd(0.2, 0.5)), 0.8), (shh(0.8, 0.5), 1.0)), 1.9)
+    w["kaboom"] = w["kaboom"] - lpf(w["kaboom"], 16)                                         # (nothing under what can be heard)
+    return level(w)
+
+
+@sset(81)
+def camp():
+    log = lambda f, d, a: mix(tone(d, f * 1.12, f, "sin", a, 7), tone(d * 0.5, f * 2.62, f * 2.6, "sin", a * 0.35, 8), noise(0.014, 300, 3200, a * 0.5, 5))
+    spark = lambda a: noise(rnd(0.003, 0.012), 1100, 7500, a, 3)
+    fire = lambda d, a, n=60: mix(lpf(noise(d, 120, 1500, a * 0.45, 1.2), 1300) * (0.7 + 0.3 * np.sin(2 * np.pi * 7 * T(d))), pour(d, n * d, lambda: spark(a * rnd(0.3, 1.2)), 0.9))
+    string = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.0, .7), (3.0, .45), (4.01, .25), (5.02, .15), (6.03, .1))), noise(0.005, 800, 5000, a * 0.3, 3))
+    def reed(f, d, a):
+        t = T(d)
+        fr = f * (1 - 0.04 * np.exp(-t * 18))
+        y = sum(np.sin(2 * np.pi * np.cumsum(fr * g) / SR * k) / k ** 0.8 * np.exp(-((f * k - 1500) / 1300) ** 2) for k in range(1, 12) for g in (0.998, 1.003))
+        return fade(y * a * 0.45 * (1 - 0.25 * (0.5 + 0.5 * np.sin(2 * np.pi * 5 * t))), 0.025, 0.05)
+    N = [330, 392, 440, 494, 587, 659, 784, 880]
+    w = {}
+    w["move"] = mix(tone(0.03, 520, 470, "sin", 0.15, 6), noise(0.012, 700, 4500, 0.16, 5))        # a twig
+    w["rot"] = mix(log(330, 0.07, 0.35), (spark(0.2), 0.03), (spark(0.15), 0.055))
+    w["hold"] = mix(string(494, 0.2, 0.28), (string(659, 0.22, 0.28), 0.075))
+    w["lock"] = mix(log(170, 0.15, 0.9), fire(0.10, 0.3, 40))
+    w["hard"] = clip(mix(log(620, 0.03, 0.6), (log(92, 0.32, 1.1), 0.028), (boom(0.36, 112, 38, 0.8, 5.4), 0.028), (log(205, 0.14, 0.5), 0.07), (fire(0.4, 0.8, 70), 0.04)), 1.5)
+    for k in range(1, 5):                                  # sparks go up, the guitar is strummed, the mouth organ joins from two lines on
+        d = 0.36 + 0.13 * k
+        w[f"c{k}"] = clip(mix(boom(0.42 + 0.06 * k, 94, 35, 0.8, 4.8), log(150, 0.2, 0.5), fire(d, 0.9, 40 + 24 * k), *[(string(N[i] * (1 if i < 4 else 1), 0.6, 0.34), 0.03 + (0.06 - 0.008 * k) * i) for i in range(k + 3)], *([(reed(f, 0.2 + 0.1 * k, 0.32), 0.16) for f in ((494, 587) if k == 2 else (587, 740) if k == 3 else (659, 784, 988))] if k >= 2 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(1.8, 78, 19, 1.2, 2.1), noise(1.3, 70, 1700, 0.9, 3.4), fire(1.9, 1.2, 90), *[(log(110 + 200 * rnd(), 0.25, 0.7), 1.2 * rnd() ** 1.4) for _ in range(12)], (string(82, 1.2, 0.5), 0.03)), 1.95)
+    return level(w)
+
+
+@sset(82)
+def globe():
+    def comb(f, d, a):                                     # one tooth of the comb, the spring a little tired
+        t = T(d)
+        fr = f * (1 + 0.003 * np.sin(2 * np.pi * 3.1 * t + f))
+        ph = 2 * np.pi * np.cumsum(fr) / SR
+        return fade((np.sin(ph) + 0.3 * np.sin(2.005 * ph) * np.exp(-4 * t) + 0.22 * np.sin(6.27 * ph) * np.exp(-14 * t)) * np.exp(-4.2 * t / d) * a, 0.001, 0.02)
+    glass = lambda f, d, a: bell(d, f, a, ((1, 1), (2.32, .5), (4.25, .3), (6.63, .14)))
+    gear = lambda a: mix(noise(0.006, 1800, 7000, a, 4), tone(0.025, 1730, 1700, "sin", a * 0.4, 8))
+    glit = lambda d, a: pour(d, 70 * d, lambda: tone(rnd(0.03, 0.08), rnd(3200, 6800), rnd(3000, 6500), "sin", a * rnd(0.15, 0.6), 5), 0.8)
+    snow = lambda d, a: lpf(noise(d, 160, 1700, a, 4), 1600)
+    def whirl(d, a):                                       # the water goes round
+        t = T(d)
+        return lpf(noise(d, 250, 2200, a, 0.8), 2100) * (0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(9 - 6 * t / d) / SR)) * hump(d, 0.7)
+    N = [587, 698, 784, 880, 1047, 1175, 1397, 1568]
+    w = {}
+    w["move"] = glass(1760, 0.045, 0.14)
+    w["rot"] = mix(gear(0.34), (gear(0.28), 0.05))                                              # a notch of the key
+    w["hold"] = mix(whirl(0.14, 0.4), (comb(1175, 0.2, 0.18), 0.04))
+    w["lock"] = mix(snow(0.13, 0.7), tone(0.13, 165, 88, "sin", 0.8, 6), glass(932, 0.12, 0.14))
+    w["hard"] = clip(mix(glass(1245, 0.03, 0.4), (snow(0.28, 0.9), 0.028), (boom(0.34, 118, 44, 1.0, 5.6), 0.028), (glass(466, 0.4, 0.3), 0.028), (glit(0.3, 0.4), 0.05)), 1.45)
+    for k in range(1, 5):                                  # shaken: the water swirls, the box plays a turn, everything glitters
+        d = 0.42 + 0.16 * k
+        w[f"c{k}"] = clip(mix(boom(0.4 + 0.06 * k, 94, 40, 0.8, 5), snow(0.18, 0.6), (whirl(d, 0.42 + 0.06 * k), 0.0), *[(comb(N[[0, 2, 4, 5, 7, 6, 7][i]], 0.7, 0.36), 0.03 + 0.07 * i) for i in range(k + 2)], (glit(d + 0.2, 0.35 + 0.08 * k), 0.08), *([(comb(N[7] * 1.5, 0.8, 0.2), 0.46)] if k == 4 else [])), 1.4)
+    w["kaboom"] = clip(mix(boom(1.6, 80, 23, 1.2, 2.3), noise(0.5, 900, 9000, 0.8, 5), *[(glass(rnd(700, 3200), rnd(0.15, 0.5), 0.4), 0.8 * rnd() ** 1.5) for _ in range(22)], (whirl(1.6, 0.9), 0.05), (glit(1.6, 0.7), 0.1), *[(comb(N[7 - i], 0.6, 0.2), 0.45 + (0.09 + 0.012 * i) * i) for i in range(8)]), 1.85)
+    return level(w)
+
+
+@sset(83)
+def egypt():
+    def stone(d, a, f=150):                                # a slab is pushed
+        t = T(d)
+        return lpf(noise(d, 60, 900, a, 0.8) * (0.55 + 0.45 * np.sin(2 * np.pi * 34 * t + 3 * np.sin(2 * np.pi * 7 * t))) + np.sin(2 * np.pi * f * t) * 0.06 * a, 1100) * hump(d, 0.5)
+    thud = lambda f, d, a: mix(tone(d, f * 1.5, f, "sin", a, 5), lpf(noise(d * 0.5, 90, 1500, a * 0.6, 5), 1400))
+    gold = lambda f, d, a: bell(d, f, a, ((1, 1), (2.41, .5), (3.98, .32), (5.63, .2), (7.2, .1)))
+    sist = lambda a: mix(*[(mix(noise(0.03, 3200, 9000, a * 0.6, 4), bell(0.05, 3470, a * 0.3, ((1, 1), (1.29, .8), (1.77, .6)))), 0.035 * i) for i in range(3)])
+    sand = lambda d, a: noise(d, 1400, 6500, a, 2.4) * (0.8 + 0.2 * np.sin(2 * np.pi * 31 * T(d)))
+    pri = lambda f, d, a: vox(d, f, OH, a, 0.05, 0.12, 0.004, 3)
+    N = [294, 311, 370, 392, 440, 466, 587, 740]
+    w = {}
+    w["move"] = sand(0.04, 0.2)
+    w["rot"] = mix(stone(0.09, 0.7, 180), (tone(0.02, 640, 520, "sin", 0.12, 7), 0.0))
+    w["hold"] = mix(sist(0.4), (gold(784, 0.16, 0.12), 0.05))
+    w["lock"] = mix(thud(84, 0.18, 0.95), sand(0.08, 0.3), gold(587, 0.1, 0.08))
+    w["hard"] = clip(mix(sand(0.03, 0.7), (thud(56, 0.42, 1.2), 0.028), (boom(0.36, 104, 34, 0.8, 5.2), 0.028), (stone(0.2, 0.7), 0.06), (sand(0.3, 0.25), 0.1)), 1.5)
+    for k in range(1, 5):                                  # the seal gives, gold rings behind it, and from two lines the priests answer
+        d = 0.42 + 0.15 * k
+        w[f"c{k}"] = clip(echo(mix(boom(0.44 + 0.07 * k, 90, 31, 0.9, 4.6), thud(78, 0.22, 0.6), stone(0.22 + 0.08 * k, 0.8), *[(gold(N[[0, 2, 4, 6, 7, 5, 7][i]] * 2, 0.6, 0.26), 0.04 + 0.07 * i) for i in range(k + 2)], *([(pri(f, d, 0.4), 0.1) for f in ((147, 220), (147, 220, 294), (147, 185, 220, 294))[k - 2]] if k >= 2 else []), *[(sist(0.24), 0.14 * i) for i in range(k)]), 0.15, 0.2, 2), 1.45)
+    w["kaboom"] = clip(echo(mix(boom(1.8, 72, 18, 1.25, 2), stone(1.6, 1.3, 90), *[(thud(rnd(48, 110), rnd(0.2, 0.4), 0.7), 1.1 * rnd() ** 1.4) for _ in range(11)], (sand(1.7, 0.6), 0.1), *[(pri(f, 1.3, 0.4), 0.05) for f in (73, 110, 156)], *[(gold(rnd(900, 2600), 0.4, 0.16), 0.2 + 1.0 * rnd()) for _ in range(9)]), 0.21, 0.2, 2), 1.95)
+    return level(w)
+
+
+@sset(84)
+def dig():
+    sweep_ = lambda d, a: noise(d, 1300, 7000, a, 1) * hump(d, 1.2) * (0.72 + 0.28 * np.sin(2 * np.pi * 58 * T(d)))
+    rib = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.71, .32), (5.15, .16))) * np.exp(-3 * T(d) / d), noise(0.006, 700, 4500, a * 0.4, 4))
+    clack = lambda a, f=760: mix(tone(0.05, f, f * 0.98, "sin", a, 7), tone(0.035, f * 1.83, f * 1.8, "sin", a * 0.5, 8), noise(0.008, 600, 4500, a * 0.6, 4))
+    tink = lambda a: mix(bell(0.07, 2280, a * 0.6, ((1, 1), (1.51, .7), (2.43, .4))), noise(0.004, 1800, 8000, a, 3))
+    dirt = lambda d, a: lpf(noise(d, 130, 2200, a, 4.5), 2000)
+    clods = lambda d, n, a: pour(d, n, lambda: dirt(rnd(0.02, 0.06), a * rnd(0.3, 1)), 1.0)
+    def roar(d, f, a):                                     # a small one, pleased with itself
+        t = T(d)
+        fr = f * (0.75 + 0.5 * hump(d, 0.8)) * (1 + 0.03 * np.sin(2 * np.pi * 27 * t))
+        ph = np.cumsum(fr) / SR
+        y = sum(np.sin(2 * np.pi * ph * k) / k ** 0.6 * np.exp(-((fr * k - 700) / 520) ** 2) for k in range(1, 12))
+        return fade(np.tanh(1.5 * (y + noise(d, 200, 2200, 0.35, 0.5))) * a * hump(d, 0.5), 0.02, 0.05)
+    N = [294, 330, 392, 440, 494, 587, 659, 784]
+    w = {}
+    w["move"] = sweep_(0.045, 0.24)
+    w["rot"] = mix(clack(0.35, 690), (sweep_(0.06, 0.12), 0.02))
+    w["hold"] = mix(tink(0.32), (tink(0.36), 0.085))
+    w["lock"] = mix(dirt(0.12, 0.7), tone(0.15, 155, 78, "sin", 0.85, 6), clack(0.18, 520))
+    w["hard"] = clip(mix(tink(0.6), (dirt(0.26, 1.0), 0.028), (boom(0.34, 124, 42, 1.0, 5.6), 0.028), (clack(0.4, 430), 0.03), (clods(0.3, 8, 0.4), 0.07)), 1.5)
+    for k in range(1, 5):                                  # brushed clean, and the ribs ring one after another, up the back; at four it says thank you
+        w[f"c{k}"] = clip(mix(boom(0.36 + 0.05 * k, 102, 42, 0.8, 5), sweep_(0.18 + 0.05 * k, 0.55), *[(rib(N[i % 8] * (2 if i < 4 else 2), 0.32, 0.5), 0.05 + 0.052 * i) for i in range(k + 3)], (clods(0.3 + 0.08 * k, 5 * k, 0.4), 0.03), *[(clack(0.4, 600 + 110 * i), 0.09 * i) for i in range(k)], *([(roar(0.42, 210, 0.55), 0.42)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(boom(1.7, 82, 21, 1.25, 2.2), dirt(0.9, 1.1), clods(1.7, 46, 0.6), *[(clack(rnd(0.3, 0.7), rnd(380, 1100)), 1.2 * rnd() ** 1.3) for _ in range(24)], (roar(1.0, 120, 0.9), 0.12)), 1.95)
+    return level(w)
+
+
+@sset(85)
+def traffic():
+    HORN = ((520, 260, 0.9), (1150, 420, 1.0), (2300, 600, 0.5))
+    def honk(f, d, a, two=1.26):                           # two notes, as they come from the works
+        t = T(d)
+        y = sum(np.sign(np.sin(2 * np.pi * f * m * t)) * 0.4 + np.sin(2 * np.pi * f * m * t) * 0.6 for m in (1, two))
+        y = lpf(np.tanh(1.4 * y), 2600)
+        return fade((y - lpf(y, 200)) * a * 0.75, 0.007, 0.03)
+    tick = lambda a, f=1240: mix(noise(0.005, 1100, 6000, a, 4), tone(0.022, f, f, "sin", a * 0.6, 7))
+    door = lambda a, f=62: mix(tone(0.17, f * 2, f, "sin", a, 5.5), lpf(noise(0.08, 160, 2200, a * 0.7, 5), 2100), (noise(0.02, 600, 4000, a * 0.3, 4), 0.02))
+    skid = lambda d, f, a: np.tanh(2 * mix(tone(d, f * 1.2, f, "sin", 1, 0.2), tone(d, f * 1.6, f * 1.33, "sin", 0.6, 0.2))) * am(np.ones(int(d * SR)), 47, 0.4) * hump(d, 0.7) * a * 0.5
+    def motor(d, f0, f1, a):                               # and off
+        t = T(d)
+        f = f0 + (f1 - f0) * (t / d) ** 1.3
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return fade(lpf(np.tanh(2 * (np.sin(ph) + 0.6 * np.sin(2 * ph + 1) + 0.35 * np.sin(0.5 * ph) + 0.3 * np.sin(3 * ph))), 1500) * a * 0.6 * hump(d, 0.5), 0.01, 0.04)
+    F = [349, 392, 440, 523]
+    w = {}
+    w["move"] = tick(0.18)
+    w["rot"] = mix(tick(0.34), (tick(0.34, 890), 0.055))
+    w["hold"] = mix(tick(0.3, 700), (honk(587, 0.06, 0.3), 0.03), (honk(587, 0.07, 0.3), 0.115))        # excuse me
+    w["lock"] = mix(door(0.95), tick(0.15, 1500))
+    w["hard"] = clip(mix(skid(0.03, 1500, 0.6), (door(1.2, 48), 0.028), (boom(0.34, 116, 38, 0.9, 5.4), 0.028), (noise(0.14, 400, 3800, 0.6, 5), 0.028), (bell(0.16, 940, 0.16, ((1, 1), (1.47, .7), (2.6, .4))), 0.04)), 1.6)
+    for k in range(1, 5):                                  # one honks, two honk, they all honk; and drive off
+        d = 0.36 + 0.13 * k
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 98, 38, 0.8, 5), door(0.4, 70), *[(honk(F[i % 4], 0.10 if i < k - 1 else 0.17 + 0.05 * k, 0.72 - 0.05 * k), 0.02 + 0.125 * i) for i in range(k)], *([(honk(F[0], 0.2, 0.25), 0.395), (honk(F[1], 0.2, 0.2), 0.395)] if k == 4 else []), (motor(d, 70, 150 + 40 * k, 0.34), 0.06)), 1.5)
+    w["kaboom"] = clip(mix(boom(1.8, 80, 18, 1.25, 2.1), noise(1.0, 90, 3500, 0.9, 4), *[(door(0.7, rnd(44, 90)), 1.0 * rnd() ** 1.3) for _ in range(10)], (skid(0.5, 1100, 0.5), 0.0), *[(bell(rnd(0.2, 0.5), rnd(400, 1500), 0.3, ((1, 1), (1.47, .7), (2.6, .4))), 0.9 * rnd() ** 1.2) for _ in range(12)], (honk(330, 1.1, 0.4, 1.19) * np.linspace(1, 0.4, int(1.1 * SR)), 0.35), (motor(0.7, 90, 40, 0.5), 0.5)), 2.0)
+    return level(w)
+
+
+@sset(88)
+def mayan():
+    jade = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.57, .42), (4.9, .26), (7.7, .1))), noise(0.004, 1500, 8000, a * 0.4, 3))
+    wood = lambda f, d, a: mix(tone(d, f * 1.12, f, "sin", a, 6), tone(d * 0.5, f * 2.55, f * 2.52, "sin", a * 0.4, 8), noise(0.008, 400, 3000, a * 0.4, 4))
+    turtle = lambda a: mix(tone(0.035, 1020, 1000, "sin", a, 6), tone(0.02, 2210, 2200, "sin", a * 0.5, 7), noise(0.004, 1200, 6000, a * 0.6, 3))
+    stone = lambda d, a: lpf(noise(d, 90, 1800, a, 4.5), 1700)
+    rain = lambda d, a: pour(d, 130 * d, lambda: noise(rnd(0.002, 0.006), 2200, 8500, a * rnd(0.2, 0.8), 3), 0.8)
+    def clay(f, d, a):                                     # two holes, one breath
+        t = T(d)
+        fr = f * (1 - 0.06 * np.exp(-t * 24))
+        y = np.sin(2 * np.pi * np.cumsum(fr) / SR) + 0.4 * np.sin(2 * np.pi * np.cumsum(fr * 1.006) / SR) + 0.12 * np.sin(4 * np.pi * np.cumsum(fr) / SR)
+        return fade((y + noise(d, f, f * 3, 0.16, 0.5)) * a * 0.7, 0.02, 0.05)
+    def shell(f, d, a):                                    # the conch
+        t = T(d)
+        ph = 2 * np.pi * np.cumsum(f * (1 - 0.1 * np.exp(-t * 9))) / SR
+        return fade((np.sin(ph) + 0.55 * np.sin(2 * ph) + 0.3 * np.sin(3 * ph) + 0.12 * np.sin(4 * ph)) * a * 0.6 * hump(d, 0.4), 0.04, 0.08)
+    N = [587, 698, 784, 880, 1047, 1175, 1397, 1568]
+    w = {}
+    w["move"] = turtle(0.16)
+    w["rot"] = mix(jade(1175, 0.11, 0.3), turtle(0.12))
+    w["hold"] = mix(rain(0.16, 0.6), (clay(1175, 0.12, 0.16), 0.03))
+    w["lock"] = mix(wood(124, 0.18, 0.95), stone(0.08, 0.45), jade(784, 0.12, 0.1))
+    w["hard"] = clip(mix(turtle(0.6), (wood(74, 0.4, 1.2), 0.028), (boom(0.34, 118, 44, 0.8, 5.4), 0.028), (stone(0.2, 0.8), 0.028), (jade(587, 0.3, 0.2), 0.03)), 1.5)
+    for k in range(1, 5):                                  # up the steps: jade a step a line, the trunk under it, the flutes; the shell at four
+        w[f"c{k}"] = clip(mix(boom(0.4 + 0.06 * k, 94, 40, 0.8, 4.8), *[(wood(196 * 1.12 ** i, 0.2, 0.55), 0.075 * i) for i in range(k + 1)], *[(jade(N[i], 0.55, 0.36), 0.03 + 0.06 * i) for i in range(k + 2)], (stone(0.25, 0.4), 0.0), *([(clay(f, 0.16 + 0.08 * k, 0.28), 0.18) for f in (587, 880)] if k >= 2 else []), (rain(0.4 + 0.1 * k, 0.35), 0.12), *([(shell(196, 0.75, 0.5), 0.3), (shell(294, 0.7, 0.3), 0.33)] if k == 4 else [])), 1.45)
+    w["kaboom"] = clip(mix(boom(1.8, 74, 19, 1.25, 2.1), stone(1.3, 1.1), *[(wood(rnd(58, 170), 0.3, 0.8), 0.085 * i + 0.02 * rnd()) for i in range(12)], *[(jade(rnd(600, 1900), 0.4, 0.2), 0.9 * rnd()) for _ in range(9)], (rain(1.7, 0.6), 0.1), (shell(98, 1.3, 0.7), 0.1)), 1.95)
+    return level(w)
+
+
+@sset(89)
+def beer():
+    clink = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (1.46, .9), (2.31, .7), (3.27, .4), (4.4, .25))), noise(0.006, 900, 7000, a * 0.6, 4))
+    thump = lambda a, f=96: mix(tone(0.17, f * 1.7, f, "sin", a, 6), tone(0.06, 385, 370, "sin", a * 0.35, 7), lpf(noise(0.04, 200, 2600, a * 0.6, 5), 2400))
+    foam = lambda d, a: noise(d, 2300, 8500, a, 1.2) * hump(d, 0.6) * (0.85 + 0.15 * np.sin(2 * np.pi * 27 * T(d)))
+    glug = lambda f, a: tone(0.055, f, f * 1.7, "sin", a, 3)
+    def brass(f, d, a, br=2.2):
+        t = T(d)
+        ph = np.cumsum(f * (1 - 0.05 * np.exp(-t * 30))) / SR
+        b = br * (0.6 + 0.9 * np.exp(-t * 9))
+        return fade(sum(np.sin(2 * np.pi * ph * k) * np.exp(-((k - 1) / b) ** 2) for k in range(1, 9)) * a * 0.6, 0.014, 0.05)
+    def box(f, d, a):                                      # squeezed
+        t = T(d)
+        return fade(sum(np.sin(2 * np.pi * f * m * k * t + k) / k for k in range(1, 9) for m in (1, 1.0075)) * a * 0.3, 0.02, 0.05)
+    N = [349, 440, 523, 698, 880, 1047]
+    w = {}
+    w["move"] = mix(glug(520, 0.16)[:int(0.04 * SR)], noise(0.01, 700, 4000, 0.1, 5))
+    w["rot"] = clink(1280, 0.09, 0.22)
+    w["hold"] = mix(*[(glug(300 + 45 * i, 0.4), 0.05 * i) for i in range(3)])
+    w["lock"] = mix(thump(0.95), clink(1420, 0.12, 0.12))
+    w["hard"] = clip(mix(noise(0.02, 700, 5000, 0.6, 4), (thump(1.25, 60), 0.028), (boom(0.32, 118, 42, 0.8, 5.6), 0.028), (clink(1050, 0.28, 0.3), 0.03), (clink(1390, 0.22, 0.2), 0.05), (foam(0.24, 0.3), 0.08)), 1.5)
+    for k in range(1, 5):                                  # prost: a round of steins, oom and pah, foam over the edge
+        d = 0.4 + 0.13 * k
+        pah = [(349, 440), (349, 440, 523), (349, 440, 587), (349, 440, 523, 698)][k - 1]
+        w[f"c{k}"] = clip(mix(boom(0.38 + 0.05 * k, 98, 40, 0.8, 5), *[(clink(1180 * 1.13 ** i, 0.4, 0.4), 0.055 * i) for i in range(k + 1)], (brass(87, 0.16 + 0.02 * k, 0.7), 0.02), *[(brass(f, 0.14 + 0.09 * k, 0.24, 2.6), 0.17) for f in pah], *[(box(f, 0.14 + 0.09 * k, 0.24), 0.17) for f in pah], (foam(d, 0.4), 0.1)), 1.5)
+    w["kaboom"] = clip(mix(boom(1.7, 82, 21, 1.25, 2.2), noise(0.5, 200, 5000, 0.8, 5), *[(clink(rnd(700, 2600), rnd(0.15, 0.45), 0.4), 1.0 * rnd() ** 1.4) for _ in range(24)], *[(thump(0.7, rnd(60, 120)), 0.12 * i) for i in range(7)], (foam(1.6, 0.8), 0.15), (brass(87, 0.8, 0.6) * np.linspace(1, 0.5, int(0.8 * SR)), 0.1), (brass(82, 0.7, 0.4), 0.12)), 1.95)
+    return level(w)
+
+
+@sset(92)
+def xray():
+    gc = lambda a: mix(noise(0.0035, 1500, 8000, a, 3), tone(0.008, 2350, 2300, "sin", a * 0.5, 6))
+    rollg = lambda d, n, a: pour(d, n, lambda: gc(a * rnd(0.4, 1)), 0.8)
+    bone = lambda f, d, a: mix(bell(d, f, a, ((1, 1), (2.02, .12), (3.41, .42), (6.8, .16))) * np.exp(-1.5 * T(d) / d), noise(0.005, 700, 5000, a * 0.35, 4))
+    def hum(d, a, f=98):                                   # the tube, under load
+        t = T(d)
+        return fade(np.tanh(1.6 * (np.sin(2 * np.pi * f * t) + 0.45 * np.sin(4 * np.pi * f * t) + 0.35 * np.sin(6 * np.pi * f * t) + 0.12 * np.sin(14 * np.pi * f * t))) * a * hump(d, 0.4), 0.01, 0.03)
+    relay = lambda a: mix(noise(0.012, 700, 5500, a, 4), tone(0.05, 310, 240, "sin", a * 0.7, 6), (noise(0.01, 900, 6500, a * 0.7, 4), 0.045))
+    glow = lambda f, d, a: mix(tone(d, f, f, "sin", a, 2.6), tone(d, f * 1.004, f * 1.004, "sin", a * 0.5, 2.6), tone(d * 0.5, f * 3, f * 3, "sin", a * 0.12, 5))
+    plate = lambda d, a: bell(d, 196, a, ((1, 1), (1.71, .8), (2.6, .6), (3.9, .4))) * am(np.ones(int(d * SR)), 23, 0.5)
+    N = [466, 587, 698, 784, 932, 1175, 1397, 1568]
+    w = {}
+    w["move"] = mix(gc(0.2), tone(0.028, 1175, 1150, "sin", 0.07, 5))
+    w["rot"] = mix(gc(0.3), (gc(0.4), 0.03), (hum(0.07, 0.16, 196), 0.0))
+    w["hold"] = mix(relay(0.42), (glow(880, 0.12, 0.12), 0.05))
+    w["lock"] = mix(relay(0.4), tone(0.16, 132, 58, "sin", 0.95, 6), bone(466, 0.1, 0.12))
+    w["hard"] = clip(mix(gc(0.7), (boom(0.4, 104, 34, 1.15, 5.2), 0.028), (relay(0.8), 0.028), (plate(0.32, 0.45), 0.03), (hum(0.2, 0.3), 0.04)), 1.55)
+    for k in range(1, 5):                                  # exposed: the hum comes up, the shutter falls, bones light up along the back, the counter goes wild
+        d = 0.4 + 0.15 * k
+        w[f"c{k}"] = clip(mix(boom(0.42 + 0.07 * k, 88, 32, 0.9, 4.6), relay(0.55), (hum(d, 0.2), 0.02), *[(bone(N[[0, 2, 4, 5, 6, 7][i]], 0.45, 0.6), 0.04 + 0.066 * i) for i in range(k + 2)], (rollg(d, 9 * k, 0.4), 0.05), *[(glow(f, d, 0.14 + 0.02 * k), 0.1) for f in (466, 698, 1175)[:max(1, k - 1)]]), 1.5)
+    w["kaboom"] = clip(mix(boom(1.8, 74, 18, 1.25, 2.1), noise(0.7, 120, 5000, 0.8, 5), (hum(1.3, 0.9, 49), 0.0), rollg(1.8, 120, 0.7), *[(bone(rnd(300, 1500), 0.3, 0.4), 1.0 * rnd() ** 1.4) for _ in range(18)], (plate(0.9, 0.5), 0.05), (tone(1.0, 1400, 90, "sin", 0.22, 2), 0.1)), 1.95)
+    return level(w)
+
+
+@sset(93)
+def wire():
+    sq = lambda f, d, a, k=3: lpf(tone(d, f, f, "sq", a, k), 5200)
+    pen = lambda a, up=False: mix(noise(0.012, 900, 6000, a, 4), tone(0.035, 520 if not up else 420, 240 if not up else 900, "sin", a * 0.8, 5))
+    def step(f0, f1, d, a, n=9):                           # the motor goes there in steps, each with its own note
+        k = np.minimum((T(d) / d * n).astype(int), n - 1)
+        f = f0 * (f1 / f0) ** (k / max(1, n - 1))
+        ph = np.cumsum(f) / SR
+        x = np.where(ph % 1 < 0.28, 1.0, -0.39) * (0.65 + 0.35 * np.exp(-((T(d) * n / d) % 1) * 4))
+        return fade(lpf(x, 4200) * a * 0.6, 0.002, 0.008)
+    def beam(f0, f1, d, a):                                # and the beam goes there at once
+        t = T(d)
+        f = f0 * (f1 / f0) ** (t / d)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return fade(np.sin(ph + 1.6 * np.exp(-5 * t / d) * np.sin(2 * ph)) * a * np.exp(-2 * t / d), 0.002, 0.02)
+    crt = lambda a: mix(noise(0.03, 700, 6500, a, 5), (noise(0.02, 700, 6500, a * 0.5, 5), 0.018), tone(0.09, 160, 60, "sin", a, 5))
+    N = [440, 523, 587, 659, 784, 880, 1047, 1175]
+    w = {}
+    w["move"] = sq(880, 0.022, 0.12, 2)
+    w["rot"] = step(330, 660, 0.08, 0.32, 3)
+    w["hold"] = mix(pen(0.4, True), (step(440, 294, 0.07, 0.16, 3), 0.04), (pen(0.45), 0.13))
+    w["lock"] = mix(pen(0.6), boom(0.14, 150, 60, 0.85, 6), sq(147, 0.07, 0.3))
+    w["hard"] = clip(mix(beam(2400, 900, 0.03, 0.5), (tone(0.36, 240, 40, "sin", 1.2, 5), 0.028), (sq(73, 0.24, 0.5, 4), 0.028), (pen(0.7), 0.028), (noise(0.09, 800, 6000, 0.45, 5), 0.028)), 1.55)
+    for k in range(1, 5):                                  # plotted: a run of steps a line, corner to corner, a beep at every corner
+        n = k + 2
+        w[f"c{k}"] = clip(mix(tone(0.4 + 0.06 * k, 130, 38, "sin", 1.0, 5), pen(0.45), (step(196, 392 * (1 + 0.5 * k), 0.12 + 0.085 * k, 0.42, 5 + 4 * k), 0.02), *[(sq(N[(2 * i) % 7 + i // 4], 0.09, 0.3, 2), 0.03 + 0.07 * i) for i in range(n)], *[(beam(N[i], N[i], 0.4, 0.2), 0.03 + 0.07 * i) for i in range(n)], (pen(0.4, True), 0.05 + 0.07 * n), *([(beam(f, f, 0.5, 0.24), 0.05 + 0.07 * n) for f in (587, 880, 1175)] if k == 4 else [])), 1.5)
+    w["kaboom"] = clip(mix(tone(1.7, 150, 20, "sin", 1.3, 2.1), crt(1.0), noise(1.1, 150, 5000, 0.8, 4), step(1760, 55, 1.1, 0.6, 30), *[(sq(rnd(200, 1700), 0.05, 0.3), 1.2 * rnd() ** 1.2) for _ in range(20)], *[(pen(0.5, i % 2 > 0), 0.1 * i) for i in range(10)], (beam(2900, 60, 1.0, 0.35), 0.4)), 2.0)
     return level(w)
