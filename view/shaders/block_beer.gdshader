@@ -6,12 +6,13 @@ render_mode cull_back, fog_disabled;
 #include "relief.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
-varying flat float turn;
-varying flat float part;      // 0 the mat behind, 1 the mug, 2 its handle, 3 the foam
-varying flat float sd;
-varying vec3 op;
-varying vec3 on;
-varying float gone;
+varying flat vec3 own_;
+#define turn own_.x
+#define part own_.y      // 0 the mat behind, 1 the mug, 2 its handle, 3 the foam
+#define sd own_.z
+varying vec4 op_;
+#define op op_.xyz
+#define gone op_.w
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 // Seven mugs, each on a mat of its colour: 0 cut glass with raspberry in it, 1 glazed stoneware with a heart, 2 the dimpled one, full of gold,
 // 3 enamelled tin, 4 one with a face, 5 fluted green glass, 6 staves and copper hoops. Foam on all of them: it slops when something lands,
@@ -79,7 +80,7 @@ void vertex() {
 	}
 	mat3 rel_m = mat3(MODELVIEW_MATRIX) * m;
 	rx = normalize(rel_m[0]); ry = normalize(rel_m[1]); rz = normalize(rel_m[2]);
-	on = n;
+	RELIEF_ON(n);
 	VERTEX = morph_shape(v, at);
 	NORMAL = m * n;
 	bk_light.a = 0.0;

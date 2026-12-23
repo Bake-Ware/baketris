@@ -6,13 +6,15 @@ render_mode cull_back, fog_disabled, unshaded;
 #include "traffic_veh.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece
-varying flat float turn;
 varying flat vec4 way_;       // xy which way it goes, z where on it this square's middle is, w a seed
-varying flat vec2 lim;        // how far it goes, back and front
+varying flat vec4 lt_;
+#define turn lt_.z
+#define what int(lt_.w)      // which vehicle
+#define lim lt_.xy      // how far it goes, back and front
 varying flat vec4 sig;        // what of its lamps is on
-varying flat int what;
-varying vec3 op;
-varying float part;           // 0 the road below, 1 the vehicle
+varying vec4 op_;
+#define op op_.xyz
+#define part op_.w      // 0 the road below, 1 the vehicle
 // Every piece a bit of a jam seen from above: a bendy bus, a camper, four taxis, or two that stand bumper to bumper: vans, open cars with a dog
 // at the wheel, farmers' lorries, breakdown lorries. One whose other half has gone is a small car. They brake when something lands. A cleared
 // row blows its horns, and it opens from its two ends: away they go.
@@ -33,33 +35,33 @@ void vertex() {
 	bool pre = (own & plc.y) != 0;
 	int to = plc.x == 2 ? own & ~plc.y : plc.y;                // the side its other half is on
 	bool two = plc.x == 2 ? (to == 1 || to == 2 || to == 4 || to == 8) : pre;
-	what = 7;
+	lt_.w = 7.0;
 	vec2 f = side(plc.y);
 	if (plc.x == 0) f = -f;
 	way_ = vec4(f, 0.0, sd);
 	lim = vec2(-0.455, 0.455);
 	if (n == 0) {
 		way_.xy = vec2(0.0, 1.0);
-		if (bk_kind == 2) what = 2;
+		if (bk_kind == 2) lt_.w = 2.0;
 	} else if (bk_kind == 1 && n == 2) {                          // the camper: where in its square of four
-		what = 1;
+		lt_.w = 1.0;
 		way_.xy = vec2(bk_has(bk.y, 1) ? -0.5 : 0.5, bk_has(bk.y, 8) ? 0.5 : -0.5);
 		lim = vec2(-0.93, 0.93);
 	} else if (bk_kind == 0) {
-		what = 0;
+		lt_.w = 0.0;
 		way_.z = 1.5 - float(plc.x);
 		bool ef = !bk_has(bk.y, f.x > 0.5 ? 8 : f.x < -0.5 ? 4 : f.y > 0.5 ? 1 : 2), er = !bk_has(bk.y, f.x > 0.5 ? 4 : f.x < -0.5 ? 8 : f.y > 0.5 ? 2 : 1);
 		lim = vec2(er ? way_.z - 0.46 : -9.0, ef ? way_.z + 0.46 : 9.0);
-	} else if (bk_kind == 2) what = 2;
+	} else if (bk_kind == 2) lt_.w = 2.0;
 	else if (two) {
-		what = bk_kind == 1 ? 3 : bk_kind;
+		lt_.w = float(bk_kind == 1 ? 3 : bk_kind);
 		bool first = plc.x == 0 || plc.x == 2;
 		f = first ? -side(to) : side(to);
 		way_ = vec4(f, first ? 0.5 : -0.5, sd);
 		lim = vec2(-0.945, 0.945);
 	}
 	float sg = mid.x < 0.0 ? -1.0 : 1.0;
-	if (dying > 0.5) { way_ = vec4(sg, 0.0, 0.0, sd); lim = vec2(-0.455, 0.455); what = bk_kind == 2 ? 2 : 7; }
+	if (dying > 0.5) { way_ = vec4(sg, 0.0, 0.0, sd); lim = vec2(-0.455, 0.455); lt_.w = float(bk_kind == 2 ? 2 : 7); }
 	// lamps: some of them want to get out, all brake when something comes down on them
 	float t = clock * 1.45 + sd * 0.61, want = step(0.62, fract(sd * 0.273 + floor(clock * 0.11 + sd * 0.13) * 0.37));
 	float bl = step(fract(t), 0.5) * want;

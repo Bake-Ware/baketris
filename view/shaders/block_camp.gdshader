@@ -5,13 +5,16 @@ render_mode cull_disabled, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece
-varying flat float turn;
-varying flat ivec3 plc;
-varying flat vec2 ax;         // which way the log here lies; 0,0: it is looked at from its sawn end
-varying vec3 op;
+varying flat vec4 pt_;
+#define plc ivec3(pt_.xyz)
+#define turn pt_.w
+varying flat vec3 as_;
+#define seed as_.z
+#define ax as_.xy      // which way the log here lies; 0,0: it is looked at from its sawn end
+varying vec4 op_;
+#define op op_.xyz
+#define cool op_.w      // a clear: 0 as it was, 1 an ember, 2 gone out
 varying vec3 on;
-varying float cool;           // a clear: 0 as it was, 1 an ember, 2 gone out
-varying flat float seed;
 // Firewood: every piece logs laid together: what runs straight lies, where it turns one looks at the sawn end with its rings. Each of the seven another tree.
 // Between them it glows, the more the warmer it gets. A clear: they catch fire, fall to embers and go up as sparks.
 int bits(float b) { int i = int(b + 0.5); return (i & 1) + ((i >> 1) & 1) + ((i >> 2) & 1) + ((i >> 3) & 1); }
@@ -19,7 +22,7 @@ vec2 side(int b) { return b == 1 ? vec2(0.0, 1.0) : (b == 2 ? vec2(0.0, -1.0) : 
 const float R = 0.482;
 void vertex() {
 	BLOCK_INST(INSTANCE_CUSTOM);
-	plc = block_place(inst.a);
+	pt_.xyz = vec3(block_place(inst.a));                             // plc
 	vec3 bn = NORMAL;
 	int own = int(bk.y + 0.5), n = bits(bk.y);
 	bool v2 = (own & 3) == 3, h2 = (own & 12) == 12;

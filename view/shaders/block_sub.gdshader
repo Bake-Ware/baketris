@@ -6,13 +6,15 @@ render_mode cull_back, fog_disabled, unshaded;
 #include "sub.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a its place in its piece (block_place)
-varying flat float turn;
-varying flat vec3 at_;        // its number in the piece from the head on, the piece's own number, a seed
+varying flat vec4 att_;
+#define turn att_.w
+#define at_ att_.xyz      // its number in the piece from the head on, the piece's own number, a seed
 varying flat vec3 mid_;
-varying vec3 op;
+varying vec4 op_;
+#define op op_.xyz
+#define bub op_.w
 varying vec3 on;
 varying vec3 wn;
-varying float bub;
 // Plates of the hull, enamelled, riveted, a weld where one goes on in the next; and each kind keeps something behind its glass, or something to
 // turn: 0 a tank with a string of lights that live, 1 a port with a fish, 2 a port with a jelly and lamps on its arms, 3 a tube an eel
 // lives in, 4 louvres before a lamp, 5 depth gauges, 6 valves. The sonar's beam sweeps the stack: what glows, glows up in it.

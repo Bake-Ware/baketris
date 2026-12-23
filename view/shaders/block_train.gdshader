@@ -9,7 +9,6 @@ uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
 varying vec3 op;
-varying vec3 on;
 varying flat vec4 way_;       // xy which way this one goes, z what it is, w how far its wheels have turned
 // Every piece a little train in one colour: an engine at its head, three wagons of its kind behind it, wheels along its lower edge, dark round it.
 // A cleared row is a train of its own: the engine takes up the slack, wagon by wagon, and it goes, faster and faster, and off the rails.
@@ -18,7 +17,7 @@ void vertex() {
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = bn;
+	RELIEF_ON(bn);
 	RELIEF_AXES;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	turn = morph_glow(at);

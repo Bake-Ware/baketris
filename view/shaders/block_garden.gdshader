@@ -5,16 +5,18 @@ render_mode cull_disabled, fog_disabled, unshaded;
 #include "block.gdshaderinc"
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
-varying flat float turn;
+varying flat vec3 own_;
+#define turn own_.x
+#define leaf_ own_.y      // 0 the bush, 1 a petal, 2 a green leaf, 3 a flower's heart
+#define lh own_.z      // its own number
 varying vec3 op;
 varying vec3 on;
 // Plants, one kind a colour: a dark bush, and on it leaves and petals of real shape (BlockMesh.plant), put
 // where each kind has them by the corners: 0 roses, 1 cornflowers, 2 marigolds, 3 blue-green succulents,
 // 4 lavender, 5 fern, 6 poppies. They sway, shiver when something lands, and open as the energy climbs.
-varying flat float leaf_;     // 0 the bush, 1 a petal, 2 a green leaf, 3 a flower's heart
-varying vec2 luv;             // along it 0..1, across it -1..1
-varying flat float lh;        // its own number
-varying float lz;             // how far out of the bush
+varying vec3 luv_;
+#define lz luv_.z            // how far out of the bush
+#define luv luv_.xy      // along it 0..1, across it -1..1
 varying vec3 lit;             // the light on it, worked out at its corners: so many small leaves are dear any other way
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 

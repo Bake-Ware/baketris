@@ -7,9 +7,9 @@ render_mode cull_back, fog_disabled;
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
-varying vec3 op;
-varying vec3 on;
-varying float crack;          // a cleared one: how far gone, its own time
+varying vec4 op_;
+#define op op_.xyz
+#define crack op_.w      // a cleared one: how far gone, its own time
 global uniform vec4 gust;     // x a thing has landed (1, going), yz where
 // Seven sweets: 0 a stick of rock with its stripes wound round it, 1 blue glass with a ribbon pulled through it, 2 a humbug, 3 a gum rolled in
 // sugar, 4 liquorice in layers, 5 gums cast as little bears, 6 jellied slices of orange. All of it gives: what lands goes through the
@@ -28,7 +28,7 @@ void vertex() {
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = bn;
+	RELIEF_ON(bn);
 	RELIEF_AXES;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	turn = morph_glow(at);

@@ -8,9 +8,9 @@ render_mode cull_back, fog_disabled;
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
-varying vec3 op;
-varying vec3 on;
-varying float hotk;           // a cleared one: how long since it began to go
+varying vec4 op_;
+#define op op_.xyz
+#define hotk op_.w      // a cleared one: how long since it began to go
 // Logs carved by hand and painted: every piece has a face on its head, a face of its colour's own, and its colour's carving down the
 // rest of it. Rope holds its blocks together. There is fire inside: the eyes know how the game goes.
 // A row erupts, from its middle outwards: it cracks, glows, and is thrown into the air as the mountain throws its stones.
@@ -19,7 +19,7 @@ void vertex() {
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = bn;
+	RELIEF_ON(bn);
 	RELIEF_AXES;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	turn = morph_glow(at);

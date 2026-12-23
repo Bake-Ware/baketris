@@ -7,9 +7,9 @@ render_mode cull_back, fog_disabled;
 uniform float piece = 0.0;    // 1: the falling piece
 varying flat vec4 inst;       // rgb the colour, a a seed
 varying flat float turn;
-varying vec3 op;
-varying vec3 on;
-varying float loose;          // a cleared one: how far gone
+varying vec4 op_;
+#define op op_.xyz
+#define loose op_.w      // a cleared one: how far gone
 // Freight. Every piece is one container in a pale frame with bumpers at its corners: 0 ribbed, a stripe round it, 1 a tank behind a round
 // hatch, 2 a crate with a warning on it, 3 quilted foil held by straps, 4 a reactor's cells behind glass, 5 a garden on its way,
 // 6 a tool chest, grilles and handles. A cleared row lets go of its clamps: the crates burst, hang there a moment, turning, as nothing
@@ -19,7 +19,7 @@ void vertex() {
 	vec3 bn = NORMAL;
 	VERTEX = block_join(VERTEX, bn);
 	op = VERTEX;
-	on = bn;
+	RELIEF_ON(bn);
 	RELIEF_AXES;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	turn = morph_glow(at);

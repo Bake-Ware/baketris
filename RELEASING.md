@@ -10,6 +10,9 @@ name, and the Android version code (`major * 10000 + minor * 100 + patch`: 1.7.0
 2. `GODOT=/path/to/godot-4.7.1 tools/release.sh 1.7.0`. It sets the version if it is not set yet, runs the headless
    tests (`tools/test.sh`), builds every target this machine can, and writes `dist/1.7.0/` with
    `baketris-1.7.0-<target>.<ext>` and `SHA256SUMS`. Try the builds.
+   Before that, every release's themes run once under a phone's limits: `tools/phone.sh OUT` (needs a display server's worth of a GPU, sway, and
+   Vulkan's profiles layer: the package `vulkan-profiles`, installed or unpacked, see `tools/headless.sh`). It fails if the engine refuses a
+   shader there; look at its pictures too, a refused one leaves things in one blank colour. `tests/test_shaders.gd` counts the same on every push.
 3. Commit, then tag and push: `git tag v1.7.0 && git push origin main v1.7.0`.
 4. The Release workflow builds everything again from the tag and attaches it to the GitHub Release
    `v1.7.0`: `deck.tar.gz`, `linux-x86_64.tar.gz`, `windows-x86_64.zip`, `macos.zip`, `android.apk` (and
