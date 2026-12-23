@@ -4,6 +4,7 @@ extends RefCounted
 ## two of them can be worked on at once; Themes, Clears, Plates and Songs read theirs out of it. What a theme is made of is in
 ## view/more/<file>.gd (block_mesh, chunk_mesh, build), its shaders are block_<file>, back_<file>, pass_<file>..., its style is <file>.
 ##   join: Joins'. group: Themes.GROUPS'. clear: one of Clears.WAYS, or one of its own, written out the same way
+##   tex: (if any) its painted pictures, assets/tex/<name>.webp: in a browser they come in its pack.
 ##   pal: I O T S Z J L. ui, fx: as in Themes.UI and Themes.FX. plate: Plates'.
 
 const F := Joins.FUSE
@@ -190,7 +191,7 @@ const OF := [
 	},
 	# -- 90 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "MUTATION", "file": "mutation", "join": F, "group": 6, "clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.90, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.6}, "plate": Plates.SCREEN,
+		"name": "MUTATION", "file": "mutation", "tex": ["mutation_city", "mutation_near"], "join": F, "group": 6, "clear": {"how": 10, "cut": "balls", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.90, 0.0), "in": "ffffff", "dust": 0.0, "extra": 0.6}, "plate": Plates.SCREEN,
 		"pal": ["f03a62", "3a7ec8", "e8a834", "22b0a0", "8a58c0", "90a83c", "e85c20"],
 		"ui": {"text": "fff0ec", "dim": "b08890", "accent": "ff3a30", "hot": "ff2018", "rad": 0, "panel": "0a0610dc", "line": "c02028"},
 		"fx": {"grav": 22.0, "size": 0.26, "emis": 0.3, "metal": 0.1, "spark": "ff5040", "sgrav": 6.0, "spower": 2.2},
@@ -221,6 +222,11 @@ const OF := [
 
 static func col(k: String) -> Array:
 	return OF.map(func(d: Dictionary) -> Variant: return d[k])
+
+
+## A theme's painted pictures (most have none).
+static func pictures(t: int) -> Array:
+	return OF[t - FIRST].get("tex", []) if t >= FIRST else []
 
 
 static func made(t: int) -> bool:

@@ -23,10 +23,13 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 	Act.shaken(root, out, BlockMesh.rounded(0.16, 0.15, 3), 160, [[Vector3(-13, 14, -5), Vector3(6, 6, 2)], [Vector3(13, 14, -5), Vector3(6, 6, 2)]], {"col": Color("ff2a78"), "col2": Color("18c8e8")}, -2.4, 3.4)
 	Themes._motes(root, 60, {"col": Color("ffd8a0"), "col2": Color("9ab8ff"), "size": 0.05, "power": 0.5, "drift": Vector3(0.25, -0.15, 0.0), "sway": 0.4})
 	var inks := [Color("ff3a88"), Color("18c8e8"), Color("ffc81e"), Color("94e428")]
-	var st := {"n": 0, "was": 99.0}
+	var st := {"n": 0, "was": 99.0, "boom": 99.0, "booms": 0}
 	out.tick.append(func(_time: float, _heat: float, _beat: float) -> void:
+		if World.boom_t < st.boom:                       # (each blast's paint lands somewhere else, a smash's too)
+			st.booms = (st.booms + 1) % 64
+		st.boom = World.boom_t
 		back.set_shader_parameter("boom_t", World.boom_t)
-		back.set_shader_parameter("boom_n", float(World.blasts))
+		back.set_shader_parameter("boom_n", float(st.booms))
 		back.set_shader_parameter("drive", World.drive)
 		if World.clear_t < st.was:
 			st.n += 1

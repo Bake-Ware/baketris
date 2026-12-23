@@ -417,8 +417,13 @@ func want(t: int) -> void:
 func _begin() -> void:
 	for k in range(wanted.size() - 1, -1, -1):
 		var t := wanted[k]
-		if tasks.size() < 2 and not built.has(t) and not tasks.has(t) and _shaders_in(t):
+		if tasks.size() < 2 and not built.has(t) and not tasks.has(t) and _shaders_in(t) and _pictures_in(t):
 			tasks[t] = WorkerThreadPool.add_task(_assemble_task.bind(t))
+
+
+## (a browser) A theme with painted pictures waits for its pack, or goes without them if it cannot be fetched.
+func _pictures_in(t: int) -> bool:
+	return More.pictures(t).is_empty() or Packs.want(Packs.theme_pack(t)) or Packs.failed(Packs.theme_pack(t))
 
 
 func _shaders_in(t: int) -> bool:
@@ -640,6 +645,8 @@ func _pump(dt: float) -> void:
 	if paced:
 		_read_a_shader()
 	_begin()
+	if not Kit.late.is_empty():
+		Kit.paint_late()
 	for t: int in built:
 		var b: Dictionary = built[t]
 		match b.state:

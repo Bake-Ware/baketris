@@ -36,10 +36,12 @@ static func hose(points: PackedVector3Array, r: float, no: float, steel: bool, s
 
 static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> void:
 	Kit.flat(env, Color("05030a"))
-	var city := Kit.m("back_mutation", {"city": Kit.picture("mutation_city")})
+	var city := Kit.m("back_mutation")
+	Kit.paint(city, "city", "mutation_city")
 	var mid := Themes._mesh(root, Themes._quad(Vector2(41.0, 25.6) * 2.4), city, Vector3(0, 10.5, -34))
 	mid.set_meta("back", true)
-	var near := Kit.m("mutation_near", {"sheet": Kit.picture("mutation_near")})
+	var near := Kit.m("mutation_near")
+	Kit.paint(near, "sheet", "mutation_near")
 	near.render_priority = -6
 	Themes._mesh(root, Themes._quad(Vector2(41.0 * 1.24, 25.6 * 1.08) * 1.45), near, Vector3(0, 10.5, -11.0))
 	# the high road that sweeps past, and signs on the towers
