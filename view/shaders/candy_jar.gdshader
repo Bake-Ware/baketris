@@ -92,7 +92,13 @@ void fragment() {
 	c += vec3(1.0, 0.96, 0.90) * bar * 0.30;
 	c += vec3(1.0, 0.70, 0.60) * smoothstep(0.03, 0.0, abs(n.x - 0.80)) * 0.14 * (1.0 - globe);
 	if (globe < 0.5 && op.y > H * 0.43) c = mix(c, vec3(0.45, 0.32, 0.30), 0.35);
-	c *= 0.74 + 0.35 * drive * (0.4 + 0.6 * beat) + 0.5 * jump;
+	if (drive > 0.0) {                                                    // in the dark every jar is a lamp, lit through from below, one after another
+		float wave = 0.55 + 0.45 * sin(clock * 2.2 + heat_t * 0.9 - cu.z * 40.0);
+		vec3 own = globe > 0.5 ? vec3(1.0, 0.35, 0.55) : hue(cu.z * 7.0);
+		vec3 lit = (c * 1.5 + own * 0.20 + vec3(0.03)) * mix(1.25, 0.55, smoothstep(-0.5, 0.5, op.y / H)) * (0.60 + 0.65 * wave + 0.30 * beat);
+		c = mix(c, lit * in_ + (own * 0.10 + 0.25 * vec3(0.85, 0.75, 1.0) * smoothstep(0.70, 0.96, fr)) * (1.0 - in_), drive);
+	}
+	c *= 0.74 + 0.10 * drive * beat + 0.5 * jump;
 	c *= mix(vec3(1.0), vec3(1.0, 0.5, 0.45), mood.x * 0.4);
 	ALBEDO = shown(c);
 }

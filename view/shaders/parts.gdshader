@@ -24,5 +24,6 @@ void fragment() {
 	ALBEDO = shown(c);
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
-	EMISSION = shown(tint.rgb * (0.05 * (1.0 - 0.6 * dim) + tint.a * power * mix(vec3(1.0), tint.a > 1.0 ? vec3(3.2, 1.9, 0.8) : vec3(1.0), dim)));
+	vec3 lamp_ = vec3(1.25, 0.44, 0.055) * (0.55 + 0.45 * min(power, 1.4));                 // (a window at night: deep orange, not white)
+	EMISSION = shown(tint.a > 1.0 && dim > 0.0 ? mix(tint.rgb * tint.a * power, lamp_, dim) : tint.rgb * (0.05 * (1.0 - 0.6 * dim) + tint.a * power));
 }

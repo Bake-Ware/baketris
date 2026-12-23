@@ -70,6 +70,7 @@ void fragment() {
 	float bd = length(bl);
 	c = mix(c, vec3(1.0, 0.78, 0.36) * (0.45 + 0.8 * on_), smoothstep(0.0165, 0.0135, bd));
 	c += vec3(1.0, 0.52, 0.14) * exp(-bd * 34.0) * 0.55 * on_;
+	c *= mix(vec3(1.0), vec3(0.30, 0.16, 0.42), drive * (1.0 - smoothstep(0.05, 0.0, bd)));        // the lights go out; the bulbs stay
 	c *= 0.70 * (1.0 + 0.25 * mood.w + 0.4 * boom);
 	c = mix(c, c * vec3(1.0, 0.42, 0.40), mood.x * 0.5);
 	ALBEDO = shown(c);

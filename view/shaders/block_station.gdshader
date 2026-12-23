@@ -49,6 +49,13 @@ void vertex() {
 	bk_light.rgb = block_lights((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * bn), step(0.9, piece));
 }
 float box2(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+// crumpled foil: flat facets that meet in creases, as folds that cross at odd angles leave it
+float foil(vec2 p) {
+	p += 0.16 * vec2(vnoise(p * 1.1 + 3.0), vnoise(p * 1.1 + 19.0));
+	float a = abs(fract(dot(p, vec2(0.93, 0.61))) - 0.5), b = abs(fract(dot(p, vec2(-0.55, 1.37)) + 0.31) - 0.5);
+	float c = abs(fract(dot(p, vec2(1.71, -0.83)) + 0.13) - 0.5), d = abs(fract(dot(p, vec2(0.37, 2.30)) + 0.70 + a) - 0.5);
+	return max(max(a, b * 0.95), c * 0.9) * 1.1 + 0.32 * abs(a - c) + 0.22 * d;
+}
 // a face, its height and what it is made of there. q across and along the piece, p in its square, m from the middle of a four
 struct Sk { float h; vec3 c; float metal; float gloss; vec3 e; };
 Sk skin(int kd, vec2 p, vec2 al, vec2 tq, vec3 b, vec2 m, vec3 col, float sd, int nth, bool single) {
@@ -104,18 +111,15 @@ Sk skin(int kd, vec2 p, vec2 al, vec2 tq, vec3 b, vec2 m, vec3 col, float sd, in
 			s.h += 0.02;
 		}
 	} else if (kd == 3) {                                             // foil in quilts, two straps
-		vec2 g = tq * 3.0;
-		vec2 f = abs(fract(g) - 0.5) * 2.0;
-		float puff = sqrt(max(1.0 - f.x * f.x, 0.0)) * sqrt(max(1.0 - f.y * f.y, 0.0));
-		float cr = vnoise(tq * 11.0) - 0.5 + 0.6 * (vnoise(tq * 23.0 + 5.0) - 0.5);
-		s.h = 0.085 * puff + 0.050 * cr;
-		s.c = mix(col * 0.55, col * 1.25 + vec3(0.05, 0.10, 0.08), clamp(0.45 + 1.1 * cr + 0.25 * puff, 0.0, 1.0));
-		s.metal = 0.85; s.gloss = 0.95;
-		float strap = abs(abs(fract(al.x + 0.5) - 0.5) - 0.0) - 0.075;
-		if (strap < 0.0) {
-			s.h = 0.10; s.c = vec3(0.055, 0.060, 0.070) * (0.8 + 0.4 * step(0.5, fract(al.y * 14.0))); s.metal = 0.0; s.gloss = 0.3;
-			float bk_ = box2(vec2(al.x - floor(al.x + 0.5), al.y), vec2(0.10, 0.085), 0.02);
-			if (bk_ < 0.0) { s.h = 0.13; s.c = vec3(0.60, 0.62, 0.66); s.metal = 0.8; s.gloss = 0.9; if (abs(al.y) < 0.022) { s.c = vec3(0.06); s.h = 0.10; } }
+		float h1 = foil(tq);
+		s.h = 0.20 * h1;
+		s.c = mix(col * 0.62, col * 1.10 + vec3(0.02, 0.05, 0.04), clamp(h1 * 1.25, 0.0, 1.0));
+		s.metal = 0.7; s.gloss = 0.80;
+		if (nth == 1 || nth == 2) {                                         // one strap a square, in the middle of it, in its own colour
+			float st = abs(al.x) - 0.070;
+			if (st < 0.0) { s.h = 0.13; s.c = col * 0.26; s.metal = 0.0; s.gloss = 0.35; }
+			else s.c *= mix(0.55, 1.0, smoothstep(0.0, 0.05, st));
+			if (box2(al, vec2(0.105, 0.080), 0.025) < 0.0) { s.h = 0.16; s.c = mix(vec3(0.62, 0.65, 0.68), col, 0.25); s.metal = 0.7; s.gloss = 0.9; }
 		}
 	} else if (kd == 4) {                                             // cells that glow behind glass, one after another
 		float w = box2(vec2(al.x - floor(al.x + 0.5), al.y), vec2(0.27, 0.20), 0.09);
@@ -137,7 +141,7 @@ Sk skin(int kd, vec2 p, vec2 al, vec2 tq, vec3 b, vec2 m, vec3 col, float sd, in
 		s.c = col * 0.70; s.h = 0.055;
 		if (w < 0.0) { s.h = 0.055; if (w > -0.022) { s.c = vec3(0.03, 0.04, 0.04); } }
 		else {
-			float dep = 0.0; vec3 lf = vec3(0.010, 0.030, 0.016);
+			float dep = 0.0; vec3 lf = col * 0.26;
 			for (int i = 0; i < 3; i++) {
 				float fi = float(i);
 				vec2 g = tq * (3.6 - 0.55 * fi) + fi * 3.7, gi = floor(g);

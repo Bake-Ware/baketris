@@ -201,6 +201,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 			st.drive = World.drive
 			for m: ShaderMaterial in [back, jar, globe, taffy, bear, pass_]:
 				m.set_shader_parameter("drive", World.drive)
+			stuff.set_shader_parameter("dim", World.drive * 0.75)
 		for i in lamps.size():
 			var l: Array = lamps[i]
 			(l[0] as Node3D).rotation.z = 0.03 * sin(time * 0.9 + i) + 0.45 * boom * sin(World.boom_t * 5.0 + i) * World.boom_side + 0.08 * World.drive * sin(time * 4.0 + i * 2.0)

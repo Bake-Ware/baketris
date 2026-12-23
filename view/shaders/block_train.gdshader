@@ -79,11 +79,11 @@ void fragment() {
 	if (wx && a.x > a.y) { along = 0.5 - a.x; across = p.y; }
 	else if (wy && a.y >= a.x) { along = 0.5 - a.y; across = p.x; }
 	if (along >= 0.0 && along < 0.080 && abs(across) < 0.23) {
-		float b1 = abs(abs(across) - 0.165) - (along < 0.018 ? 0.050 : 0.026), b2 = abs(across) - (along < 0.040 ? 0.040 : 0.024);
-		float b = min(b1, b2);
-		if (b < 0.0) { c = b2 < b1 ? vec3(0.80, 0.48, 0.12) : vec3(0.42, 0.43, 0.46); gl = 1.2; em = 0.0; lean = (abs(f.x) > 0.5 == (wx && a.x > a.y) ? u : f) * 0.5 * sign(b + 0.012); }
-		else if (b < 0.022) { c *= 0.35; em *= 0.4; }
+		if (abs(across) < 0.045) { c = col * 0.20; gl = 0.4; em = 0.0; lean = vec2(0.0); }          // one hook
 	}
+	float in_ = -body_at(p, 0.03).z;                                          // dark only where one train ends and another begins
+	c *= mix(0.22, 1.0, smoothstep(0.004, 0.040, in_));
+	em *= smoothstep(0.004, 0.040, in_);
 	vec3 n = normalize(vec3(lean, 1.0));
 	if (front < 0.5) {                                                // its roof, its ends
 		c = col * (0.42 + 0.25 * step(0.5, on.y)) * (0.8 + 0.3 * vnoise(tq * 7.0));

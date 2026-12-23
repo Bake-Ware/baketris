@@ -83,6 +83,35 @@ float bear(vec2 p) {                                                   // one of
 	h -= 0.55 * smoothstep(0.026, 0.012, length(vec2(x - 0.072, p.y - 0.195)));
 	return h;
 }
+// sugar: grains of three sizes, each a small stone with its own facet. xy which way it leans, z whether there is one, w how light it is.
+// Where one would be less than a dot of the screen it is only a paler skin.
+vec4 sugar_(vec2 p, float px, float much) {
+	vec4 s = vec4(0.0);
+	for (int k = 0; k < 3; k++) {
+		float f = k == 0 ? 6.0 : k == 1 ? 9.3 : 14.7;
+		vec2 g = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * p * f + float(k) * 7.7, i = floor(g);
+		if (k == 1) { g = p * f + 3.3; i = floor(g); }
+		float h = ihash(i + float(k) * 19.0), h2 = ihash(i + 51.0 + float(k) * 7.0);
+		vec2 q = fract(g) - 0.5 - 0.17 * vec2(sin(h * 40.0), cos(h * 67.0));
+		float a = atan(q.y, q.x) + h * 30.0;
+		float R = (0.15 + 0.15 * h2) * (0.90 + 0.10 * cos(a * 5.0));
+		float w = px * f;
+		float on_ = step(1.0 - 0.80 * much, h2) * smoothstep(R + w * 0.7, R - w * 0.7, length(q));
+		on_ = mix(on_, 0.22 * much, smoothstep(0.22, 0.45, w));
+		vec2 d = vec2(cos(h * 90.0), sin(h * 90.0));
+		vec4 n = vec4(d * 0.42 + q * 1.3, on_, 0.35 + 0.65 * clamp(0.5 + dot(d, vec2(-0.5, 0.6)) + dot(q, vec2(-1.2, 1.4)), 0.0, 1.0));
+		s = on_ > 0.0 ? mix(s, n, vec4(on_, on_, 0.0, on_)) + vec4(0.0, 0.0, max(on_ - s.z, 0.0), 0.0) : s;
+	}
+	return s;
+}
+// ... and here and there one flashes, a small star
+float glint(vec2 p, float px) {
+	vec2 g = p * 2.6, i = floor(g);
+	float h = ihash(i + 9.0);
+	vec2 q = abs(fract(g) - 0.5 - 0.28 * vec2(sin(h * 50.0), cos(h * 71.0)));
+	float k = pow(0.5 + 0.5 * sin(clock * (1.1 + h) + h * 60.0), 14.0);
+	return k * (smoothstep(0.10, 0.0, length(q)) + smoothstep(0.018 + px, 0.0, min(q.x, q.y)) * smoothstep(0.22, 0.0, max(q.x, q.y)));
+}
 void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
@@ -98,6 +127,7 @@ void fragment() {
 	float rd = clamp(1.0 + b.z / 0.5, 0.0, 1.0);                         // 0 along its middle, 1 at its skin
 	vec2 lean = b.xy * pow(rd, 2.6) * 1.35;                             // a pillow all over
 	vec3 c = col;
+	float twink = kd == 3 || kd == 6 ? glint(tq, px) : 0.0;
 	float gloss = 1.0, clear_ = 0.6, sugar = 0.0, own = 0.0, e = 0.008 + px * 0.4;
 	vec3 deep = col * col * 0.8;
 	// light goes in at the upper left and comes out thick at the lower right
@@ -137,13 +167,10 @@ void fragment() {
 		clear_ = 0.45; gloss = 1.35;
 	} else if (kd == 3) {                                          // a gum in sugar
 		c = mix(deep * 0.55 + col * 0.15, col * 1.12 + vec3(0.02, 0.05, 0.04), through);
-		vec2 g = tq * 11.0, i = floor(g);
-		float h = ihash(i), h2 = ihash(i + 51.0);
-		vec2 q = fract(g) - 0.5;
-		float facet = dot(q, vec2(cos(h * 40.0), sin(h * 40.0)));
-		sugar = step(0.30, h2) * step(max(abs(q.x), abs(q.y)), 0.34 + 0.12 * h) * (0.50 + 0.50 * smoothstep(0.35, 0.0, rd - 0.55));
-		c = mix(c, mix(col, vec3(1.0), 0.70), sugar * (0.30 + 0.45 * h));
-		lean += vec2(cos(h * 40.0), sin(h * 40.0)) * sugar * 0.55;
+		vec4 gr = sugar_(tq, px, 1.0);
+		sugar = gr.z * (0.55 + 0.45 * smoothstep(0.30, 0.0, rd - 0.55));
+		c = mix(c, mix(col, vec3(1.0), 0.62), sugar * (0.28 + 0.42 * gr.w));
+		lean += gr.xy * sugar;
 		clear_ = 0.75; gloss = 0.35;
 	} else if (kd == 4) {                                          // liquorice: black, white, its own colour, laid flat
 		float y = (b.z + 0.5) * 2.0;                                      // 0 the middle, 1 the skin: the layers go round with it
@@ -178,12 +205,10 @@ void fragment() {
 		c = mix(c, col * 0.92, rind);
 		c = mix(c, col * 0.55, rind * smoothstep(-0.05, 0.0, b.z));
 		lean = mix(lean * 0.7, lean + vec2(cos(a * 6.2832), sin(a * 6.2832)) * (smoothstep(0.05, 0.0, abs(r - 0.36)) * 0.5), 0.8);
-		vec2 g = tq * 11.0;
-		float h = ihash(floor(g) + 5.0);
-		vec2 q = fract(g) - 0.5;
-		sugar = step(0.55, h) * step(max(abs(q.x), abs(q.y)), 0.32) * mix(0.35, 0.9, rind);
-		c = mix(c, vec3(1.0, 0.95, 0.88), sugar * 0.6);
-		lean += vec2(cos(h * 40.0), sin(h * 40.0)) * sugar * 0.4;
+		vec4 gr = sugar_(tq, px, 0.42);
+		sugar = gr.z * mix(0.45, 0.9, rind);
+		c = mix(c, vec3(1.0, 0.95, 0.88), sugar * (0.25 + 0.40 * gr.w));
+		lean += gr.xy * sugar * 0.8;
 		clear_ = mix(0.25, 0.85, in_); gloss = mix(0.7, 1.2, in_);
 	}
 	vec3 n = normalize(vec3(lean, 1.0));
@@ -197,7 +222,7 @@ void fragment() {
 	vec2 wq = (n.xy - vec2(-0.40, 0.46)) * vec2(1.0, 0.86);
 	float win = smoothstep(0.17, 0.13, max(abs(wq.x), abs(wq.y))) * (1.0 - 0.8 * smoothstep(0.028, 0.012, min(abs(wq.x), abs(wq.y))));
 	float g1 = pow(max(dot(n, h1), 0.0), 38.0), rim = pow(max(dot(n, normalize(vec3(0.62, -0.48, 0.62))), 0.0), 10.0);
-	float tw = step(0.93, ihash(floor(tq * 11.0) + 9.0)) * pow(0.5 + 0.5 * sin(clock * 2.4 + ihash(floor(tq * 11.0)) * 60.0), 9.0) * step(0.1, sugar);
+	float tw = twink * sugar;
 	vec3 EMI = c * (0.16 + clear_ * (0.16 + 0.34 * through) + 0.05 * heat * beat * 0.5) + col * rim * clear_ * 0.55;
 	EMI += vec3(1.0, 0.97, 0.95) * front * (gloss * (win * 0.34 + g1 * 0.20) + tw * 0.9);
 	EMI += col * clear_ * heat * 0.045 * (0.6 + 0.4 * sin(clock * 3.0 + (op.x + bk_org.x) * 0.8 + (op.y + bk_org.y) * 0.9));

@@ -260,6 +260,13 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 	Themes._motes(root, 110, {"col": Color("ffdca0"), "col2": Color("fff0d0"), "size": 0.06, "power": 0.5, "drift": Vector3(0.15, 0.1, 0.0), "sway": 0.6})
 	Act.weather(root, out, 260, {"col": Color("ff9a30"), "col2": Color("ffe090"), "size": 0.11, "power": 2.0, "drift": Vector3(6.0, 2.0, 0.4), "sway": 1.0, "centre": Vector3(0, 3, -4), "box": Vector3(46, 14, 12)}, func() -> float: return World.drive)
 	Act.shaken(root, out, tree, 26, [[Vector3(-13, 1.0, -5.5), Vector3(6, 1, 2)], [Vector3(13, 1.0, -5.5), Vector3(6, 1, 2)]], {"col": Color("2a5a24"), "col2": Color("4a7a2a"), "lit": 0.1, "grav": 24.0, "out_": Vector3(5, 22, 5)}, -2.5, 3.0)
+	# what the windows throw about them at night
+	var halo := Kit.m("glow", {"col": Color("ff9030"), "power": 0.0, "shape": 2})
+	halo.render_priority = -5
+	var hx := []
+	for d: Array in [[-17.0, 1.2, -5.5, 5.0], [-13.4, -1.2, -5.6, 6.5], [-10.2, -1.4, -6.2, 5.0], [-7.2, -1.0, -5.4, 6.0], [12.8, -0.8, -6.0, 6.5], [18.6, -1.4, -4.7, 6.0], [8.6, -1.4, -4.8, 8.0]]:
+		hx.append(Transform3D(Basis().scaled(Vector3.ONE * float(d[3])), Vector3(d[0], d[1], d[2])))
+	Themes._multi(root, Themes._quad(Vector2.ONE), halo, hx)
 	var dims := [toy, town, land, ground, arch]
 	var pass_ := Kit.m("pass_train")
 	var st := {"far": 0.0, "near": 0.3, "loop": 6.0, "n": 0, "puff": 0.0, "push": 0.0}
@@ -323,6 +330,7 @@ static func build(_t: int, root: Node3D, env: Environment, out: Dictionary) -> v
 		var dark: float = clampf(World.drive * 1.15, 0.0, 1.0) * (1.0 - 0.6 * boom)
 		for m: ShaderMaterial in dims:
 			m.set_shader_parameter("dim", dark)
+		halo.set_shader_parameter("power", dark * (0.45 + 0.12 * beat))
 		back.set_shader_parameter("boom", boom)
 		back.set_shader_parameter("drive", World.drive)
 		pass_.set_shader_parameter("drive", World.drive)

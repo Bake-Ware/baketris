@@ -62,6 +62,13 @@ vec3 rice(vec2 p) {
 	}
 	return best;
 }
+// a squeezed dab: how high it stands
+float dab(vec2 p) {
+	float r = length(p), a = atan(p.y, p.x);
+	float t = cos(a * 6.0 + r * 15.0);
+	float u = r / (0.265 * (1.0 + 0.10 * t));
+	return max(1.0 - u * u, 0.0) * 0.26 + 0.045 * t * smoothstep(1.0, 0.75, u) * smoothstep(0.10, 0.45, u) + 0.16 * exp(-r * r * 130.0);
+}
 void fragment() {
 	vec3 col = inst.rgb;
 	float sd = inst.a * 57.0;
@@ -110,16 +117,17 @@ void fragment() {
 		c += vec3(0.75, 0.55, 0.85) * exp(-pow((y + 0.30) * 13.0, 2.0)) * 0.22;       // the sheen where they meet
 		lean += vec2(0.0, 0.35) * exp(-pow((y + 0.20) * 6.0, 2.0));
 		gloss = 1.25;
-		if (length(m) < 0.40) {                                        // cut chives, in a heap
-			vec2 g = m * 8.0, i = floor(g);
-			float h = ihash(i + 3.0);
-			vec2 e = fract(g) - 0.5 - 0.22 * vec2(sin(h * 40.0), cos(h * 71.0));
-			float r = length(e);
-			float in_ = step(0.18, h) * smoothstep(0.42 + px * 8.0, 0.42, r) * step(length(i + 0.5), 2.9);
-			c = mix(c, mix(vec3(0.10, 0.42, 0.06), vec3(0.55, 0.85, 0.30), step(0.20, r)) * (0.7 + 0.5 * h), in_);
-			c *= 1.0 - 0.35 * step(length(i + 0.5), 2.9) * (1.0 - in_);
-			lean = mix(lean, e * 1.2, in_);
-			gloss *= 1.0 - 0.6 * in_;
+		vec2 w = m - vec2(0.03, 0.02);                                   // wasabi, squeezed out of a bag: ridges that wind up to a tip
+		float sh = length((w - vec2(0.045, -0.060)) * vec2(1.0, 1.1));
+		c *= 1.0 - 0.55 * smoothstep(0.34, 0.20, sh);
+		if (length(w) < 0.33) {
+			float h = dab(w), e = 0.010 + px * 0.5;
+			vec2 g = -vec2(dab(w + vec2(e, 0.0)) - h, dab(w + vec2(0.0, e)) - h) / e;
+			float in_ = smoothstep(0.0, 0.05 + px, h);
+			vec3 wc = mix(vec3(0.10, 0.30, 0.035), vec3(0.46, 0.74, 0.17), clamp(0.35 + 1.6 * h + dot(g, vec2(-0.16, 0.22)), 0.0, 1.0));
+			c = mix(c, wc, in_);
+			lean = mix(lean, clamp(g * 0.55, vec2(-1.1), vec2(1.1)), in_);
+			gloss *= 1.0 - 0.72 * in_;
 		}
 	} else if (kd == 2) {                                          // omelette: rolled in layers, browned; a belt of nori over it
 		float lay = abs(fract(b.z * 9.0 + 0.4 * vnoise(tq * 4.0)) - 0.5);
