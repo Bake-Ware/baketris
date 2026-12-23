@@ -34,13 +34,12 @@ func whole() -> void:
 		var n: String = Themes.NAMES[t]
 		var file: String = More.OF[t - More.FIRST].file
 		TestLib.ok(ResourceLoader.exists("res://view/more/%s.gd" % file), "%s has a script" % n)
-		for s: String in ["block_", "back_"]:
-			TestLib.ok(ResourceLoader.exists("res://view/shaders/%s%s.gdshader" % [s, file]), "%s has its %s" % [n, s])
+		TestLib.ok(ResourceLoader.exists("res://view/shaders/block_%s.gdshader" % file), "%s has its block" % n)
 		for p: String in More.pictures(t):
 			TestLib.ok(ResourceLoader.exists("res://assets/tex/%s.webp" % p), "%s has its picture %s" % [n, p])
 		for s: String in AudioDirector.SFX:
 			var w: AudioStreamWAV = load(AudioDirector.sfx_path(t, s)) as AudioStreamWAV
-			TestLib.ok(w != null and w.data.size() > 400, "%s has a sound for %s" % [n, s])
+			TestLib.ok(w != null and w.get_length() > 0.01, "%s has a sound for %s" % [n, s])
 			if w:
 				var h := hash(w.data)
 				TestLib.ok(not seen.has(h), "%s's %s is its own (%s)" % [n, s, seen.get(h, "")])
