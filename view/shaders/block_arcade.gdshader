@@ -51,7 +51,7 @@ void fragment() {
 	float slot = floor(clock * 17.0);
 	float bad = step(0.86, ihash(vec2(floor(clock * 0.45 + sd), sd * 7.0))) * step(ihash(vec2(slot, sd * 13.0)), 0.45) * step(fract(clock * 0.45 + sd), 0.35);
 	float hit = step(0.12, id_.z) * step(ihash(vec2(slot, sd * 5.0)), id_.z * 0.95);
-	float power = 1.0 - 0.72 * max(bad, hit);
+	float power = 1.0 - 0.28 * max(bad, hit);          // (never dark: yellow, orange and brown must stay apart)
 	vec3 c;
 	if (on.z > 0.5) {
 		vec3 hi = mix(col, vec3(1.0, 0.98, 0.94), 0.62), lo = bk_kind == 2 || bk_kind == 6 ? vec3(col.r * 0.80, col.g * 0.72, col.b * 0.5) : col * col * 0.42 + col * 0.12;
@@ -103,7 +103,7 @@ void fragment() {
 		bool side = abs(bq.x) > abs(bq.y);
 		float way_ = side ? (bq.x > 0.0 ? -bw.y : bw.y) : (bq.y > 0.0 ? bw.x : -bw.x);
 		float run = fract(way_ * 4.0 / 3.0 - T * 1.15);
-		float lit = mix(0.16, 1.0, smoothstep(0.02, 0.12, run) * smoothstep(0.72, 0.60, run)) * power;
+		float lit = mix(0.16, 1.0, smoothstep(0.02, 0.12, run) * smoothstep(0.72, 0.60, run));
 		float r = length(p - b);
 		vec3 glass = mix(vec3(1.0, 0.86, 0.58), col, 0.30);
 		vec3 bulb = glass * (0.22 + 1.15 * lit) * (1.0 - 0.30 * smoothstep(0.02, 0.075, r)) + vec3(1.0, 0.95, 0.85) * smoothstep(0.045, 0.0, r) * lit * 0.55;
