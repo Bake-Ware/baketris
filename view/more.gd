@@ -20,7 +20,8 @@ const OF := [
 	},
 	# -- 66 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "TERRARIUM", "file": "terra", "join": F, "group": 6, "clear": "petals", "plate": Plates.SOFT,
+		"name": "TERRARIUM", "file": "terra", "join": F, "group": 6,
+		"clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 0.85, 0.0), "in": "ffffff", "dust": 1.2, "extra": 0.8}, "plate": Plates.SOFT,
 		"pal": ["d8486a", "3f8fc0", "e0b030", "28a888", "8a5cb8", "7cb82c", "dc6028"],
 		"ui": {"text": "f2ffe4", "dim": "a0b890", "accent": "b8f060", "hot": "ff7a4a", "rad": 20, "panel": "0c1c10dc", "line": "6a9a58"},
 		"fx": {"grav": 8.0, "size": 0.22, "emis": 0.15, "metal": 0.0, "spark": "d8ffb0", "sgrav": -2.0, "spower": 0.9},
