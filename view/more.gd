@@ -154,7 +154,7 @@ const OF := [
 	},
 	# -- 85 -------------------------------------------------------------------------------------------------------------
 	{
-		"name": "TRAFFIC JAM", "file": "traffic", "join": P, "group": 0, "clear": "slice", "plate": Plates.FLIP,
+		"name": "TRAFFIC JAM", "file": "traffic", "join": P, "group": 0, "clear": {"how": Clears.OWN, "cut": "", "a": Vector4(0, 0, 0, 0), "b": Vector4(1.0, 0.0, 1.0, 0.0), "in": "ffffff", "dust": 0.9, "extra": 0.6}, "plate": Plates.FLIP,
 		"pal": ["e83c70", "2a80e0", "f8c020", "14b09c", "8c50d0", "84c028", "f4521c"],
 		"ui": {"text": "ffffff", "dim": "b0b8c0", "accent": "ffd82a", "hot": "ff3a2a", "rad": 8, "panel": "14181cdc", "line": "f0c020"},
 		"fx": {"grav": 24.0, "size": 0.2, "emis": 0.3, "metal": 0.5, "spark": "ffd870", "sgrav": 14.0, "spower": 2.2},
